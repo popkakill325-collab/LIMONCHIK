@@ -21,7 +21,7 @@ namespace NeonCity.Editor
         static NeonCityVehicleInstaller()
         {
             EditorSceneManager.sceneOpened += HandleSceneOpened;
-            EditorApplication.delayCall += InstallIfStarterSceneIsAlreadyOpen;
+            EditorApplication.update += InstallIfStarterSceneIsAlreadyOpen;
         }
 
         static void HandleSceneOpened(Scene scene, OpenSceneMode mode)
@@ -43,6 +43,8 @@ namespace NeonCity.Editor
                 EditorApplication.isCompiling ||
                 EditorApplication.isUpdating)
                 return;
+
+            EditorApplication.update -= InstallIfStarterSceneIsAlreadyOpen;
 
             Scene activeScene = SceneManager.GetActiveScene();
             if (activeScene.IsValid() && activeScene.path == ScenePath)
