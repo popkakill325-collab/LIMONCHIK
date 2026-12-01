@@ -48,6 +48,9 @@ namespace NeonCity.Editor
 
         static void EnsureStarterContent()
         {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
             {
                 QueueSetup();
@@ -350,6 +353,12 @@ namespace NeonCity.Editor
         [MenuItem("Neon City/Open Starter Scene")]
         static void OpenStarterScene()
         {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogWarning("Neon City: stop Play Mode before opening the starter scene.");
+                return;
+            }
+
             EnsureStarterContent();
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
@@ -402,12 +411,19 @@ namespace NeonCity.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Scene starterScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            NeonCityVehicleInstaller.InstallInScene(starterScene);
         }
 
         [MenuItem("Neon City/Rebuild Starter Scene")]
         static void RebuildStarterScene()
         {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogWarning("Neon City: stop Play Mode before rebuilding the starter scene.");
+                return;
+            }
+
             EnsureFolder("Assets/NeonCity", "Config");
             EnsureFolder("Assets/NeonCity", "Rendering");
             EnsureFolder("Assets", "Scenes");
