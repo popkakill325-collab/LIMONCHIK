@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace NeonCity.Editor
 {
+    [InitializeOnLoad]
     public static class NeonCityVehicleInstaller
     {
         const string ScenePath = "Assets/Scenes/NeonCity.unity";
@@ -16,6 +17,37 @@ namespace NeonCity.Editor
         // The truck prefab is authored in metre-sized Unity units.
         const float CityVehicleScale = 5f;
         const float SpawnLaneOffset = -WorldMath.LANE;
+
+        static NeonCityVehicleInstaller()
+        {
+            EditorSceneManager.sceneOpened += HandleSceneOpened;
+            EditorApplication.delayCall += InstallIfStarterSceneIsAlreadyOpen;
+        }
+
+        static void HandleSceneOpened(Scene scene, OpenSceneMode mode)
+        {
+            if (scene.path != ScenePath)
+                return;
+
+            EditorApplication.delayCall += () =>
+            {
+                if (!EditorApplication.isPlayingOrWillChangePlaymode &&
+                    scene.IsValid() && scene.isLoaded)
+                    InstallInScene(scene);
+            };
+        }
+
+        static void InstallIfStarterSceneIsAlreadyOpen()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                EditorApplication.isCompiling ||
+                EditorApplication.isUpdating)
+                return;
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.IsValid() && activeScene.path == ScenePath)
+                InstallInScene(activeScene);
+        }
 
         [MenuItem("Neon City/Install Ezereal Vehicle")]
         static void InstallFromMenu()
