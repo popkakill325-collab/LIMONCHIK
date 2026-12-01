@@ -26,7 +26,7 @@ namespace NeonCity.Editor
                 return;
             }
 
-            if (EditorSceneManager.GetActiveScene().path != ScenePath)
+            if (SceneManager.GetActiveScene().path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                     return;
@@ -40,7 +40,7 @@ namespace NeonCity.Editor
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             }
 
-            InstallInScene(EditorSceneManager.GetActiveScene());
+            InstallInScene(SceneManager.GetActiveScene());
         }
 
         public static void InstallInScene(Scene scene)
