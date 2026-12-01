@@ -411,8 +411,7 @@ namespace NeonCity.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
-            Scene starterScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            NeonCityVehicleInstaller.InstallInScene(starterScene);
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
 
         [MenuItem("Neon City/Rebuild Starter Scene")]
