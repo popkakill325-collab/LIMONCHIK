@@ -63,7 +63,7 @@ namespace NeonCity.Editor
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                     return;
 
-                if (!System.IO.File.Exists(ScenePath))
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
                 {
                     Debug.LogError("Neon City: starter scene was not found. Use Neon City > Open Starter Scene first.");
                     return;
