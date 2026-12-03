@@ -13,15 +13,19 @@ namespace NeonCity.Tests
         [UnityTest]
         public IEnumerator BakedCityLoadsFromPackedBundlesPrefetchesAndReleasesChunks()
         {
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 0/6: loading the NeonCity bootstrap scene.");
             AsyncOperation sceneLoad = SceneManager.LoadSceneAsync("NeonCity", LoadSceneMode.Single);
             Assert.That(sceneLoad, Is.Not.Null, "NeonCity must be enabled in Build Settings.");
             yield return sceneLoad;
+            Debug.Log("[ChunkStreamer CI] PASS 0/6: bootstrap scene loaded.");
 
             ChunkStreamer streamer = null;
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 1/6: waiting for ChunkStreamer initialization.");
             yield return WaitUntil(
                 () => (streamer = UnityEngine.Object.FindAnyObjectByType<ChunkStreamer>()) != null,
                 30f,
                 "NeonCity scene did not create its ChunkStreamer.");
+            Debug.Log("[ChunkStreamer CI] PASS 1/6: ChunkStreamer exists.");
 
             Assert.That(streamer.enabled, Is.True, "ChunkStreamer was disabled during Awake.");
             Assert.That(streamer.config, Is.Not.Null, "WorldConfig is not assigned.");
@@ -45,6 +49,8 @@ namespace NeonCity.Tests
                     "Manifest contains duplicate Addressables addresses.");
             }
 
+            Debug.Log("[ChunkStreamer CI] PASS 2/6: 225 manifest entries and unique addresses validated.");
+
             Vector2Int initialCenter = new Vector2Int(
                 Mathf.FloorToInt(streamer.target.position.x / WorldMath.CH),
                 Mathf.FloorToInt(streamer.target.position.z / WorldMath.CH));
@@ -53,15 +59,20 @@ namespace NeonCity.Tests
                 for (int z = -streamer.config.loadRadius; z <= streamer.config.loadRadius; z++)
                     initialRegion.Add(new Vector2Int(initialCenter.x + x, initialCenter.y + z));
 
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 2/6: waiting for initial preload of " +
+                      initialRegion.Count + " near-player chunks.");
             yield return WaitUntil(
                 () => streamer.LoadedChunkCount == initialRegion.Count,
                 90f,
-                "Initial preload did not load the complete near-player chunk square from packed bundles.");
+                () => "Initial preload timed out. Expected " + initialRegion.Count + " chunks. " +
+                      DescribeLoadedChunks(streamer));
+            Debug.Log("[ChunkStreamer CI] PASS 2/6: initial preload completed.");
 
             foreach (Vector2Int coordinate in initialRegion)
                 Assert.That(streamer.Chunks.ContainsKey(coordinate), Is.True,
                     "Initial preload is missing chunk " + coordinate + ".");
 
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 3/6: validating render meshes, collision meshes and chunk metadata.");
             int totalRoadSegments = 0;
             foreach (KeyValuePair<Vector2Int, ChunkView> pair in streamer.Chunks)
             {
@@ -96,6 +107,7 @@ namespace NeonCity.Tests
 
             Assert.That(totalRoadSegments, Is.GreaterThan(0),
                 "Loaded chunks did not preserve road metadata.");
+            Debug.Log("[ChunkStreamer CI] PASS 3/6: loaded chunks contain geometry, collision and road/shop metadata.");
 
             HashSet<Vector2Int> loadedAfterMove = new HashSet<Vector2Int>();
             HashSet<Vector2Int> unloadedAfterMove = new HashSet<Vector2Int>();
@@ -111,6 +123,7 @@ namespace NeonCity.Tests
             };
 
             Vector2Int newCenter = new Vector2Int(5, initialCenter.y);
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 4/6: moving target and checking forward prefetch.");
 
             // The test runner uses a headless Editor and frame pacing can vary substantially.
             // Keep the movement direction branch deterministic; this test targets directional
@@ -133,7 +146,9 @@ namespace NeonCity.Tests
                 45f,
                 () => "Streamer did not load the new center and the chunk two cells ahead while moving. " +
                       DescribeStreamingState(streamer, newCenter, forwardPrefetch));
+            Debug.Log("[ChunkStreamer CI] PASS 4/6: new center and forward-prefetch chunk are loaded.");
 
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 5/6: verifying unload events for the previous area.");
             foreach (Vector2Int coordinate in initialRegion)
             {
                 Assert.That(streamer.Chunks.ContainsKey(coordinate), Is.False,
@@ -145,6 +160,9 @@ namespace NeonCity.Tests
             Assert.That(loadedAfterMove.Contains(forwardPrefetch), Is.True,
                 "Direction-aware prefetch did not raise ChunkLoaded for the forward chunk.");
 
+            Debug.Log("[ChunkStreamer CI] PASS 5/6: old-area chunks were unloaded and unload events were raised.");
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 6/6: moving outside the baked city and waiting for all handles to release.");
+
             streamer.target.position = new Vector3(
                 WorldMath.CH * 12f,
                 streamer.target.position.y,
@@ -153,7 +171,8 @@ namespace NeonCity.Tests
             yield return WaitUntil(
                 () => streamer.LoadedChunkCount == 0,
                 45f,
-                "Streamer did not release all loaded chunks after the target left the baked city.");
+                () => "Out-of-bounds unload timed out. " + DescribeLoadedChunks(streamer));
+            Debug.Log("[ChunkStreamer CI] PASS 6/6: all chunks released outside the baked city.");
 
             foreach (Vector2Int coordinate in loadedAfterMove)
                 Assert.That(unloadedAfterMove.Contains(coordinate), Is.True,
@@ -161,6 +180,23 @@ namespace NeonCity.Tests
 
             Assert.That(streamer.LoadedChunkCount, Is.Zero,
                 "Addressables chunk handles remain represented by loaded runtime chunks.");
+        }
+
+        static string DescribeLoadedChunks(ChunkStreamer streamer)
+        {
+            List<string> loaded = new List<string>();
+            foreach (KeyValuePair<Vector2Int, ChunkView> pair in streamer.Chunks)
+                loaded.Add(pair.Key.x + "," + pair.Key.y);
+            loaded.Sort(StringComparer.Ordinal);
+
+            string targetPosition = streamer.target != null
+                ? streamer.target.position.ToString()
+                : "<null>";
+
+            return "loaded count: " + streamer.LoadedChunkCount +
+                   "; target position: " + targetPosition +
+                   "; active seed: " + streamer.ActiveSeed +
+                   "; loaded coordinates: [" + string.Join("; ", loaded) + "]";
         }
 
         static string DescribeStreamingState(
