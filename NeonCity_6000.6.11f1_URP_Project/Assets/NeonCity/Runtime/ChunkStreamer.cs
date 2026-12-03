@@ -53,6 +53,12 @@ namespace NeonCity
         bool hasPreviousDirection;
         bool needsSchedule = true;
 
+        const float InitialRetryDelay = 1f;
+        const float MaxRetryDelay = 30f;
+        float retryDelay = InitialRetryDelay;
+        float retryAt;
+        bool hasLoadRetry;
+
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
         public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
@@ -100,23 +106,28 @@ namespace NeonCity
                 return;
 
             Vector3 position = target.position;
-            Vector3 velocity = hasPreviousTargetPosition
-                ? (position - previousTargetPosition) / Mathf.Max(Time.deltaTime, 0.0001f)
+            Vector3 displacement = hasPreviousTargetPosition
+                ? position - previousTargetPosition
                 : Vector3.zero;
 
             previousTargetPosition = position;
             hasPreviousTargetPosition = true;
 
-            Vector2 planarVelocity = new Vector2(velocity.x, velocity.z);
-            bool movingFast = planarVelocity.sqrMagnitude >= prefetchSpeedThreshold * prefetchSpeedThreshold;
-            Vector2 direction = movingFast ? planarVelocity.normalized : Vector2.zero;
+            float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector2 planarDisplacement = new Vector2(displacement.x, displacement.z);
+            float minimumPrefetchDisplacement = prefetchSpeedThreshold * deltaTime;
+            bool movingFast = planarDisplacement.sqrMagnitude >=
+                              minimumPrefetchDisplacement * minimumPrefetchDisplacement;
+            Vector2 direction = movingFast ? planarDisplacement.normalized : Vector2.zero;
             Vector2Int center = ChunkAt(position);
 
-            if (!hasPreviousChunkCenter || center != previousChunkCenter)
+            bool centerChanged = !hasPreviousChunkCenter || center != previousChunkCenter;
+            if (centerChanged)
             {
                 previousChunkCenter = center;
                 hasPreviousChunkCenter = true;
                 needsSchedule = true;
+                UnloadOneOutsideRadius(center);
             }
 
             if (movingFast != previousMovingFast)
@@ -140,7 +151,14 @@ namespace NeonCity
                 hasPreviousDirection = false;
             }
 
-            UnloadOneOutsideRadius(center);
+            if (hasLoadRetry)
+            {
+                if (Time.unscaledTime < retryAt)
+                    return;
+
+                hasLoadRetry = false;
+                needsSchedule = true;
+            }
 
             if (busy || preloading || !needsSchedule)
                 return;
@@ -246,6 +264,7 @@ namespace NeonCity
                     Debug.LogError("ChunkStreamer: failed to load chunk " + coordinate + " (" + address + ").", this);
 
                 busy = false;
+                ScheduleLoadRetry();
                 yield break;
             }
 
@@ -263,13 +282,24 @@ namespace NeonCity
                 Debug.LogError("Chunk prefab has no ChunkView: " + address, completedHandle.Result);
                 ReleaseHandle(completedHandle);
                 busy = false;
+                ScheduleLoadRetry();
                 yield break;
             }
 
+            hasLoadRetry = false;
+            retryDelay = InitialRetryDelay;
             chunks[coordinate] = view;
             handles[coordinate] = completedHandle;
             RaiseLoaded(view);
             busy = false;
+            needsSchedule = true;
+        }
+
+        void ScheduleLoadRetry()
+        {
+            hasLoadRetry = true;
+            retryAt = Time.unscaledTime + retryDelay;
+            retryDelay = Mathf.Min(retryDelay * 2f, MaxRetryDelay);
             needsSchedule = true;
         }
 
@@ -394,6 +424,9 @@ namespace NeonCity
             hasPreviousChunkCenter = false;
             hasPreviousDirection = false;
             previousMovingFast = false;
+            hasLoadRetry = false;
+            retryAt = 0f;
+            retryDelay = InitialRetryDelay;
             ReleasePendingHandle();
             ReleaseAllLoadedChunks();
         }
