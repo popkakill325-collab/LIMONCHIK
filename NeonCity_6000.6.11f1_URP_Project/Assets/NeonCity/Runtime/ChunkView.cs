@@ -13,6 +13,7 @@ namespace NeonCity
         public int cx;
         public int cz;
         public RoadLine[] roadSegments = new RoadLine[0];
+        public Vector3[] shopPoints = new Vector3[0];
 
         [NonSerialized] public ChunkData data;
         [NonSerialized] public readonly List<Mesh> meshes = new List<Mesh>();

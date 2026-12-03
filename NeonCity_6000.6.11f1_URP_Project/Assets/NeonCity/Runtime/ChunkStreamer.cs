@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using static NeonCity.WorldMath;
@@ -16,6 +17,17 @@ namespace NeonCity
     [DisallowMultipleComponent]
     public sealed class ChunkStreamer : MonoBehaviour
     {
+        static readonly ProfilerMarker UpdateMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.Update");
+        static readonly ProfilerMarker UnloadScanMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.UnloadScan");
+        static readonly ProfilerMarker CandidateSelectionMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.SelectCandidate");
+        static readonly ProfilerMarker StartLoadMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.StartAddressablesInstantiate");
+
+        const int MaxUnloadChecksPerFrame = 32;
+
         public WorldConfig config;
         public Transform target;
 
@@ -28,6 +40,8 @@ namespace NeonCity
         readonly Dictionary<Vector2Int, ChunkView> chunks = new Dictionary<Vector2Int, ChunkView>();
         readonly Dictionary<Vector2Int, AsyncOperationHandle<GameObject>> handles =
             new Dictionary<Vector2Int, AsyncOperationHandle<GameObject>>();
+        readonly List<Vector2Int> unloadCandidates = new List<Vector2Int>(32);
+        int unloadCandidateIndex;
 
         AsyncOperationHandle<GameObject> pendingHandle;
         bool hasPendingHandle;
@@ -36,6 +50,29 @@ namespace NeonCity
         bool preloading;
         int loadRadius;
         int unloadRadius;
+
+        [Header("Directional prefetch")]
+        [Min(0f)] public float prefetchSpeedThreshold = 18f;
+        [Range(0, 2)] public int directionalPrefetchRings = 1;
+
+        Vector3 previousTargetPosition;
+        bool hasPreviousTargetPosition;
+
+        // Candidate selection is only repeated when the streaming plan can have changed.
+        // A successful load dirties the plan so the next missing chunk is selected.
+        Vector2Int previousChunkCenter;
+        bool hasPreviousChunkCenter;
+        bool previousMovingFast;
+        Vector2 previousDirection;
+        bool hasPreviousDirection;
+        bool needsSchedule = true;
+        bool needsUnloadScan;
+
+        const float InitialRetryDelay = 1f;
+        const float MaxRetryDelay = 30f;
+        float retryDelay = InitialRetryDelay;
+        float retryAt;
+        bool hasLoadRetry;
 
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
@@ -80,34 +117,125 @@ namespace NeonCity
 
         void Update()
         {
+            using (UpdateMarker.Auto())
+                UpdateStreaming();
+        }
+
+        void UpdateStreaming()
+        {
             if (!initialized || target == null)
                 return;
 
-            Vector2Int center = ChunkAt(target.position);
-            UnloadOneOutsideRadius(center);
+            Vector3 position = target.position;
+            Vector3 displacement = hasPreviousTargetPosition
+                ? position - previousTargetPosition
+                : Vector3.zero;
 
-            if (busy || preloading)
+            previousTargetPosition = position;
+            hasPreviousTargetPosition = true;
+
+            float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector2 planarDisplacement = new Vector2(displacement.x, displacement.z);
+            float minimumPrefetchDisplacement = prefetchSpeedThreshold * deltaTime;
+            bool movingFast = planarDisplacement.sqrMagnitude >=
+                              minimumPrefetchDisplacement * minimumPrefetchDisplacement;
+            Vector2 direction = movingFast ? planarDisplacement.normalized : Vector2.zero;
+            Vector2Int center = ChunkAt(position);
+
+            bool centerChanged = !hasPreviousChunkCenter || center != previousChunkCenter;
+            if (centerChanged)
+            {
+                previousChunkCenter = center;
+                hasPreviousChunkCenter = true;
+                needsSchedule = true;
+                BeginUnloadScan();
+            }
+
+            if (movingFast != previousMovingFast)
+            {
+                previousMovingFast = movingFast;
+                needsSchedule = true;
+            }
+
+            if (movingFast)
+            {
+                // A direction change can alter which outer-ring chunk should be prefetched.
+                // Ignore tiny frame-to-frame noise to avoid rescanning while moving steadily.
+                if (!hasPreviousDirection || Vector2.Dot(direction, previousDirection) < 0.985f)
+                    needsSchedule = true;
+
+                previousDirection = direction;
+                hasPreviousDirection = true;
+            }
+            else
+            {
+                hasPreviousDirection = false;
+            }
+
+            if (needsUnloadScan)
+            {
+                using (UnloadScanMarker.Auto())
+                    needsUnloadScan = UnloadOneOutsideRadius(center);
+            }
+
+            if (hasLoadRetry)
+            {
+                if (Time.unscaledTime < retryAt)
+                    return;
+
+                hasLoadRetry = false;
+                needsSchedule = true;
+            }
+
+            if (busy || preloading || !needsSchedule)
                 return;
+
+            needsSchedule = false;
 
             Vector2Int best = default;
             int bestDistance = int.MaxValue;
+            float bestScore = float.MaxValue;
             string bestAddress = null;
+            int scanRadius = Mathf.Min(loadRadius + (movingFast ? directionalPrefetchRings : 0), unloadRadius);
 
-            for (int dx = -loadRadius; dx <= loadRadius; dx++)
+            using (CandidateSelectionMarker.Auto())
             {
-                for (int dz = -loadRadius; dz <= loadRadius; dz++)
+                for (int dx = -scanRadius; dx <= scanRadius; dx++)
                 {
-                    Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
-                    if (chunks.ContainsKey(candidate) ||
-                        !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
-                        continue;
-
-                    int distance = dx * dx + dz * dz;
-                    if (distance < bestDistance)
+                    for (int dz = -scanRadius; dz <= scanRadius; dz++)
                     {
-                        bestDistance = distance;
-                        best = candidate;
-                        bestAddress = address;
+                        int ring = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
+                        bool insideCore = ring <= loadRadius;
+                        Vector2 offset = new Vector2(dx, dz);
+                        float forwardDot = movingFast && offset.sqrMagnitude > 0f
+                            ? Vector2.Dot(direction, offset.normalized)
+                            : 0f;
+                        bool forwardPrefetch = movingFast && !insideCore &&
+                                               ring <= scanRadius && forwardDot >= 0.35f;
+
+                        if (!insideCore && !forwardPrefetch)
+                            continue;
+
+                        Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
+                        if (chunks.ContainsKey(candidate) ||
+                            !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
+                            continue;
+
+                        int distance = dx * dx + dz * dz;
+
+                        // When moving, prioritize chunks in front of the target over lateral and
+                        // rear neighbors. Give the first forward prefetch ring enough priority to
+                        // load immediately after the near forward cell instead of after the whole
+                        // surrounding square has been filled.
+                        float score = distance - (movingFast ? forwardDot * 1.5f : 0f) -
+                                      (forwardPrefetch ? 2.5f : 0f);
+                        if (score < bestScore)
+                        {
+                            bestScore = score;
+                            bestDistance = distance;
+                            best = candidate;
+                            bestAddress = address;
+                        }
                     }
                 }
             }
@@ -140,12 +268,14 @@ namespace NeonCity
             }
 
             preloading = false;
+            needsSchedule = true;
         }
 
         IEnumerator LoadRoutine(Vector2Int coordinate, string address)
         {
             busy = true;
-            pendingHandle = Addressables.InstantiateAsync(address, transform, false, true);
+            using (StartLoadMarker.Auto())
+                pendingHandle = Addressables.InstantiateAsync(address, transform, false, false);
             hasPendingHandle = true;
 
             yield return pendingHandle;
@@ -165,6 +295,7 @@ namespace NeonCity
                     Debug.LogError("ChunkStreamer: failed to load chunk " + coordinate + " (" + address + ").", this);
 
                 busy = false;
+                ScheduleLoadRetry();
                 yield break;
             }
 
@@ -172,6 +303,7 @@ namespace NeonCity
             {
                 ReleaseHandle(completedHandle);
                 busy = false;
+                needsSchedule = true;
                 yield break;
             }
 
@@ -181,33 +313,65 @@ namespace NeonCity
                 Debug.LogError("Chunk prefab has no ChunkView: " + address, completedHandle.Result);
                 ReleaseHandle(completedHandle);
                 busy = false;
+                ScheduleLoadRetry();
                 yield break;
             }
 
+            hasLoadRetry = false;
+            retryDelay = InitialRetryDelay;
             chunks[coordinate] = view;
             handles[coordinate] = completedHandle;
             RaiseLoaded(view);
             busy = false;
+            needsSchedule = true;
         }
 
-        void UnloadOneOutsideRadius(Vector2Int center)
+        void ScheduleLoadRetry()
         {
-            Vector2Int key = default;
-            bool found = false;
+            hasLoadRetry = true;
+            retryAt = Time.unscaledTime + retryDelay;
+            retryDelay = Mathf.Min(retryDelay * 2f, MaxRetryDelay);
+            needsSchedule = true;
+        }
 
-            foreach (KeyValuePair<Vector2Int, ChunkView> pair in chunks)
+        void BeginUnloadScan()
+        {
+            unloadCandidates.Clear();
+            unloadCandidates.AddRange(chunks.Keys);
+            unloadCandidateIndex = 0;
+            needsUnloadScan = unloadCandidates.Count > 0;
+        }
+
+        bool UnloadOneOutsideRadius(Vector2Int center)
+        {
+            int checks = 0;
+            while (unloadCandidateIndex < unloadCandidates.Count &&
+                   checks < MaxUnloadChecksPerFrame)
             {
-                if (Mathf.Abs(pair.Key.x - center.x) > unloadRadius ||
-                    Mathf.Abs(pair.Key.y - center.y) > unloadRadius)
-                {
-                    key = pair.Key;
-                    found = true;
-                    break;
-                }
+                Vector2Int coordinate = unloadCandidates[unloadCandidateIndex++];
+                checks++;
+
+                // The snapshot can outlive an entry if another lifecycle path released it.
+                if (!chunks.ContainsKey(coordinate))
+                    continue;
+
+                if (Mathf.Abs(coordinate.x - center.x) <= unloadRadius &&
+                    Mathf.Abs(coordinate.y - center.y) <= unloadRadius)
+                    continue;
+
+                // Keep unloading incremental: release at most one instance per frame.
+                UnloadChunk(coordinate);
+                break;
             }
 
-            if (found)
-                UnloadChunk(key);
+            bool hasMoreCandidates = unloadCandidateIndex < unloadCandidates.Count;
+            if (!hasMoreCandidates)
+            {
+                unloadCandidates.Clear();
+                unloadCandidateIndex = 0;
+            }
+
+            return hasMoreCandidates;
         }
 
         void UnloadChunk(Vector2Int coordinate)
@@ -306,6 +470,17 @@ namespace NeonCity
             StopAllCoroutines();
             busy = false;
             preloading = false;
+            needsSchedule = true;
+            hasPreviousTargetPosition = false;
+            hasPreviousChunkCenter = false;
+            hasPreviousDirection = false;
+            previousMovingFast = false;
+            needsUnloadScan = false;
+            unloadCandidates.Clear();
+            unloadCandidateIndex = 0;
+            hasLoadRetry = false;
+            retryAt = 0f;
+            retryDelay = InitialRetryDelay;
             ReleasePendingHandle();
             ReleaseAllLoadedChunks();
         }

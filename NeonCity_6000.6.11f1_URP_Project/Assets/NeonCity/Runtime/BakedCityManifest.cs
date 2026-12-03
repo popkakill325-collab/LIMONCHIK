@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NeonCity
@@ -20,6 +22,46 @@ namespace NeonCity
         public int maxChunkZ;
         public BakedChunkEntry[] chunks = new BakedChunkEntry[0];
 
+        [NonSerialized] Dictionary<Vector2Int, string> addressLookup;
+
+        void OnEnable()
+        {
+            addressLookup = null;
+        }
+
+        void OnValidate()
+        {
+            // The manifest is edited as a serialized array in the Inspector.
+            // Rebuild lazily after validation so the runtime index never goes stale.
+            addressLookup = null;
+        }
+
+        void EnsureAddressLookup()
+        {
+            if (addressLookup != null)
+                return;
+
+            int capacity = chunks != null ? chunks.Length : 0;
+            var lookup = new Dictionary<Vector2Int, string>(capacity);
+
+            if (chunks != null)
+            {
+                for (int i = 0; i < chunks.Length; i++)
+                {
+                    BakedChunkEntry entry = chunks[i];
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.address))
+                        continue;
+
+                    // Preserve the original array lookup behavior: the first valid
+                    // entry for a coordinate wins if a malformed manifest has duplicates.
+                    if (!lookup.ContainsKey(entry.coordinate))
+                        lookup.Add(entry.coordinate, entry.address);
+                }
+            }
+
+            addressLookup = lookup;
+        }
+
         public bool Contains(int chunkX, int chunkZ)
         {
             return chunkX >= minChunkX && chunkX <= maxChunkX &&
@@ -28,23 +70,8 @@ namespace NeonCity
 
         public bool TryGetAddress(int chunkX, int chunkZ, out string address)
         {
-            Vector2Int coordinate = new Vector2Int(chunkX, chunkZ);
-            if (chunks != null)
-            {
-                for (int i = 0; i < chunks.Length; i++)
-                {
-                    BakedChunkEntry entry = chunks[i];
-                    if (entry != null && entry.coordinate == coordinate &&
-                        !string.IsNullOrWhiteSpace(entry.address))
-                    {
-                        address = entry.address;
-                        return true;
-                    }
-                }
-            }
-
-            address = null;
-            return false;
+            EnsureAddressLookup();
+            return addressLookup.TryGetValue(new Vector2Int(chunkX, chunkZ), out address);
         }
     }
 }
