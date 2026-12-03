@@ -62,9 +62,28 @@ namespace NeonCity.Editor
             Debug.Log("[NeonCity CI][1/4] City bake stage started (" +
                       (bakeCacheHit ? "compatible cache hit" : "cache miss; generating city") + ").");
             System.Diagnostics.Stopwatch bakeTimer = System.Diagnostics.Stopwatch.StartNew();
-            BakedCityManifest manifest = bakeCacheHit
-                ? LoadAndValidateCachedBake(projectRoot)
-                : NeonCityCityBakeWindow.BakeCityForCi();
+            BakedCityManifest manifest;
+            if (bakeCacheHit)
+            {
+                try
+                {
+                    manifest = LoadAndValidateCachedBake(projectRoot);
+                }
+                catch (Exception cacheException)
+                {
+                    // A cache hit is only a performance optimization. Never let an incomplete
+                    // or incompatible restored cache block the authoritative deterministic bake.
+                    Debug.LogWarning(
+                        "[NeonCity CI][CACHE] Restored bake cache failed integrity validation. " +
+                        "Discarding it and rebuilding all 225 chunks. Cause: " + cacheException);
+                    manifest = NeonCityCityBakeWindow.BakeCityForCi();
+                    bakeCacheHit = false;
+                }
+            }
+            else
+            {
+                manifest = NeonCityCityBakeWindow.BakeCityForCi();
+            }
             bakeTimer.Stop();
             bakeElapsed = bakeTimer.Elapsed;
             Debug.Log("[NeonCity CI][1/4] City bake stage complete in " +
@@ -79,7 +98,8 @@ namespace NeonCity.Editor
             AddressableAssetGroup chunkGroup = settings.FindGroup(ChunkGroupName);
             if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
                 throw new InvalidOperationException(
-                    "Addressables chunk group must contain exactly " + ExpectedChunkCount + " entries.");
+                    "Addressables chunk group must contain exactly " + ExpectedChunkCount +
+                    " entries. " + DescribeChunkGroup(chunkGroup));
 
             ProjectConfigData.GenerateBuildLayout = true;
             AssetDatabase.SaveAssets();
@@ -260,6 +280,33 @@ namespace NeonCity.Editor
                       " city chunks); Linux Player built (" + report.summary.totalSize + " bytes).");
         }
 
+        static string DescribeChunkGroup(AddressableAssetGroup group)
+        {
+            if (group == null)
+                return "Addressables group is missing from the loaded settings.";
+
+            string assetPath = AssetDatabase.GetAssetPath(group);
+            int serializedGuidCount = CountSerializedGroupEntries(assetPath, "- m_GUID:");
+            int serializedAddressCount = CountSerializedGroupEntries(assetPath, "m_Address:");
+            return "Group='" + group.Name + "', in-memory entries=" + group.entries.Count +
+                   ", serialized GUID entries=" + serializedGuidCount +
+                   ", serialized addresses=" + serializedAddressCount +
+                   ", asset='" + assetPath + "'.";
+        }
+
+        static int CountSerializedGroupEntries(string assetPath, string marker)
+        {
+            if (string.IsNullOrWhiteSpace(assetPath) || !File.Exists(assetPath))
+                return -1;
+
+            int count = 0;
+            foreach (string line in File.ReadLines(assetPath))
+                if (line.TrimStart().StartsWith(marker, StringComparison.Ordinal))
+                    count++;
+
+            return count;
+        }
+
         static BakedCityManifest LoadAndValidateCachedBake(string projectRoot)
         {
             const string configPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
@@ -299,7 +346,8 @@ namespace NeonCity.Editor
                 : null;
             if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
                 throw new InvalidOperationException(
-                    "Bake cache hit, but the chunk Addressables group does not contain exactly 225 entries.");
+                    "Bake cache hit, but the chunk Addressables group does not contain exactly 225 entries. " +
+                    DescribeChunkGroup(chunkGroup));
 
             HashSet<string> registeredAddresses = new HashSet<string>();
             foreach (AddressableAssetEntry addressableEntry in chunkGroup.entries)

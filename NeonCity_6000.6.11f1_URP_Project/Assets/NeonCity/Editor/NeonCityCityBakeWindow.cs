@@ -528,6 +528,38 @@ namespace NeonCity.Editor
                 AssetDatabase.DeleteAsset(buildFolder);
             }
 
+            // The chunk group is dedicated to the active bake. Reconcile it against the
+            // actual chunk prefabs instead of assuming every historical entry was removed
+            // with its old build folder. This prevents orphaned Addressables entries from
+            // accumulating across repeated bakes or restored caches.
+            AddressableAssetGroup chunkGroup = settings.FindGroup(AddressableGroupName);
+            if (chunkGroup != null)
+            {
+                string activeChunksFolder = activeBuildRoot + "/Chunks";
+                HashSet<string> activeChunkGuids = new HashSet<string>();
+                if (AssetDatabase.IsValidFolder(activeChunksFolder))
+                {
+                    string[] activePrefabGuids =
+                        AssetDatabase.FindAssets("t:Prefab", new[] { activeChunksFolder });
+                    foreach (string guid in activePrefabGuids)
+                        activeChunkGuids.Add(guid);
+                }
+
+                List<AddressableAssetEntry> existingChunkEntries =
+                    new List<AddressableAssetEntry>(chunkGroup.entries);
+                foreach (AddressableAssetEntry entry in existingChunkEntries)
+                {
+                    if (entry != null && !activeChunkGuids.Contains(entry.guid))
+                        settings.RemoveAssetEntry(entry.guid);
+                }
+
+                EditorUtility.SetDirty(chunkGroup);
+                if (chunkGroup.entries.Count != activeChunkGuids.Count)
+                    throw new InvalidOperationException(
+                        "Addressables chunk group reconciliation failed. Active prefabs: " +
+                        activeChunkGuids.Count + ", group entries: " + chunkGroup.entries.Count + ".");
+            }
+
             if (sharedGroup != null && desiredSharedGuids != null)
             {
                 List<AddressableAssetEntry> existingEntries =

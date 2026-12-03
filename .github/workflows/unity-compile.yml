@@ -77,7 +77,7 @@ jobs:
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
             NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: neon-city-bake-v2-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          key: neon-city-bake-v3-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -219,7 +219,7 @@ jobs:
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
             NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: neon-city-bake-v2-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          key: neon-city-bake-v3-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
       - name: Export bake-cache state to the Unity build
         env:
           BAKE_CACHE_HIT: ${{ steps.baked-city-cache.outputs.cache-hit }}
@@ -246,13 +246,9 @@ jobs:
             if grep -Fq 'm_GroupName: NeonCity Baked Chunks' "$file"; then
               found=1
               echo "Chunk group asset: $file"
-              awk '
-                /^m_SerializeEntries:/ { inside=1; next }
-                inside && /^m_ReadOnly:/ { inside=0 }
-                inside && /m_GUID:/ { guids++ }
-                inside && /m_Address:/ { addresses++ }
-                END { printf "Serialized entry GUIDs: %d; addresses: %d\\n", guids, addresses }
-              ' "$file"
+              entry_guids=$(grep -cE '^[[:space:]]*-[[:space:]]+m_GUID:' "$file" || true)
+              entry_addresses=$(grep -cE '^[[:space:]]+m_Address:' "$file" || true)
+              echo "Serialized chunk entry GUIDs: $entry_guids; addresses: $entry_addresses"
               grep -nE 'm_GroupName:|m_GUID:|m_Address:' "$file" | head -n 8
             fi
           done < <(find "$root" -type f -name '*.asset' -print)
