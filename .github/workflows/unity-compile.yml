@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: true
 
@@ -36,7 +36,7 @@ jobs:
           df -h /
 
       - name: Cache Unity Library
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: NeonCity_6000.6.11f1_URP_Project/Library
           key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
@@ -70,14 +70,14 @@ jobs:
 
       - name: Restore pre-baked city and packed Addressables content
         id: baked-city-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
             NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**', '.github/workflows/unity-compile.yml') }}
+          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/BakedCityManifest.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**', '.github/workflows/unity-compile.yml') }}
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload fast validation logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unity-fast-validation-logs
           path: artifacts-fast-ci
@@ -157,12 +157,12 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: true
 
       - name: Cache Unity Library
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: NeonCity_6000.6.11f1_URP_Project/Library
           key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
@@ -191,14 +191,14 @@ jobs:
 
       - name: Restore pre-baked city and packed Addressables content
         id: baked-city-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
             NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**', '.github/workflows/unity-compile.yml') }}
+          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/BakedCityManifest.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**', '.github/workflows/unity-compile.yml') }}
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -240,7 +240,7 @@ jobs:
 
       - name: Save reusable baked city and packed Addressables cache
         if: success() && steps.baked-city-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
@@ -268,7 +268,7 @@ jobs:
 
       - name: Upload Linux Player, Addressables report and validation logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: neon-city-linux-player-and-addressables
           path: |
