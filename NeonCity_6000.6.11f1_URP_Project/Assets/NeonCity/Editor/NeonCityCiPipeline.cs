@@ -2,11 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using Build.Reporting;
+using UnityEditor.Build.Reporting;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
 using UnityEditor.AddressableAssets.Settings;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace NeonCity.Editor
@@ -31,6 +32,20 @@ namespace NeonCity.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
                 throw new InvalidOperationException(
                     "GameCI must activate StandaloneLinux64 before calling the CI build method.");
+
+            EditorBuildSettingsScene[] enabledScenes =
+                EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
+            if (enabledScenes.Length == 0)
+                throw new InvalidOperationException("No enabled scenes are configured in Build Settings.");
+
+            string bootstrapScenePath = enabledScenes[0].path;
+            if (!File.Exists(Path.Combine(projectRoot, bootstrapScenePath)))
+                throw new FileNotFoundException(
+                    "The first enabled Build Settings scene is missing: " + bootstrapScenePath);
+
+            // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
+            // its temporary scene additively, which requires an already-saved scene to exist.
+            EditorSceneManager.OpenScene(bootstrapScenePath, OpenSceneMode.Single);
 
             Debug.Log("Neon City CI: starting deterministic 225-chunk bake.");
             BakedCityManifest manifest = NeonCityCityBakeWindow.BakeCityForCi();
@@ -65,16 +80,66 @@ namespace NeonCity.Editor
                 throw new FileNotFoundException(
                     "Addressables Build Layout report was not generated.", buildLayoutPath);
 
-            string bundleRoot = Path.Combine(addressablesRoot, "aa",
-                EditorUserBuildSettings.activeBuildTarget.ToString());
-            if (!Directory.Exists(bundleRoot))
-                throw new DirectoryNotFoundException(
-                    "Addressables bundle output directory was not found: " + bundleRoot);
-
-            string[] bundles = Directory.GetFiles(bundleRoot, "*.bundle", SearchOption.AllDirectories);
-            if (bundles.Length < ExpectedChunkCount)
+            // Use the build result's bundle records as the source of truth. Addressables
+            // profile paths may contain an intermediate platform folder (for example
+            // aa/Linux/StandaloneLinux64), so reconstructing a path from BuildTarget is brittle.
+            var bundleBuildResults = addressablesResult.AssetBundleBuildResults;
+            if (bundleBuildResults == null || bundleBuildResults.Count == 0)
                 throw new InvalidOperationException(
-                    "Expected at least 225 packed chunk bundles; found " + bundles.Length + ".");
+                    "Addressables reported success but returned no AssetBundle build results.");
+
+            var chunkBundleResults = bundleBuildResults
+                .Where(bundle => bundle != null &&
+                                 bundle.SourceAssetGroup != null &&
+                                 string.Equals(bundle.SourceAssetGroup.Name, chunkGroup.Name,
+                                     StringComparison.Ordinal))
+                .ToArray();
+
+            if (chunkBundleResults.Length != ExpectedChunkCount)
+                throw new InvalidOperationException(
+                    "Expected exactly " + ExpectedChunkCount +
+                    " chunk bundles in group '" + chunkGroup.Name +
+                    "', found " + chunkBundleResults.Length + ".");
+
+            string[] bundlePaths = bundleBuildResults
+                .Where(bundle => bundle != null && !string.IsNullOrWhiteSpace(bundle.FilePath))
+                .Select(bundle => Path.GetFullPath(
+                    Path.IsPathRooted(bundle.FilePath)
+                        ? bundle.FilePath
+                        : Path.Combine(projectRoot, bundle.FilePath)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (bundlePaths.Length != bundleBuildResults.Count)
+                throw new InvalidOperationException(
+                    "Addressables build results contain missing or duplicate bundle file paths. " +
+                    "Results: " + bundleBuildResults.Count + ", unique paths: " + bundlePaths.Length + ".");
+
+            string[] missingBundlePaths = bundlePaths.Where(path => !File.Exists(path)).ToArray();
+            if (missingBundlePaths.Length > 0)
+                throw new FileNotFoundException(
+                    "Addressables reported " + bundlePaths.Length +
+                    " bundles, but " + missingBundlePaths.Length +
+                    " output files are missing. First missing file: " + missingBundlePaths[0]);
+
+            string[] chunkBundlePaths = chunkBundleResults
+                .Where(bundle => !string.IsNullOrWhiteSpace(bundle.FilePath))
+                .Select(bundle => Path.GetFullPath(
+                    Path.IsPathRooted(bundle.FilePath)
+                        ? bundle.FilePath
+                        : Path.Combine(projectRoot, bundle.FilePath)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (chunkBundlePaths.Length != ExpectedChunkCount)
+                throw new InvalidOperationException(
+                    "Expected " + ExpectedChunkCount +
+                    " distinct chunk bundle files, found " + chunkBundlePaths.Length + ".");
+
+            Debug.Log("Neon City CI: Addressables runtime settings: " + addressablesResult.OutputPath);
+            Debug.Log("Neon City CI: validated " + chunkBundlePaths.Length +
+                      " chunk bundles and " + bundlePaths.Length + " total bundle files.");
+            Debug.Log("Neon City CI: sample chunk bundle output: " + chunkBundlePaths[0]);
 
             int packedPlayModeIndex = -1;
             for (int i = 0; i < settings.DataBuilders.Count; i++)
@@ -94,11 +159,6 @@ namespace NeonCity.Editor
             settings.ActivePlayModeDataBuilderIndex = packedPlayModeIndex;
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
-
-            EditorBuildSettingsScene[] enabledScenes =
-                EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
-            if (enabledScenes.Length == 0)
-                throw new InvalidOperationException("No enabled scenes are configured in Build Settings.");
 
             Directory.CreateDirectory(buildDirectory);
             BuildPlayerOptions buildOptions = new BuildPlayerOptions
@@ -133,7 +193,8 @@ namespace NeonCity.Editor
             validation.AppendLine("Seed: " + manifest.seed);
             validation.AppendLine("Baked chunks: " + manifest.chunks.Length);
             validation.AppendLine("Addressables chunk entries: " + chunkGroup.entries.Count);
-            validation.AppendLine("Addressables bundles: " + bundles.Length);
+            validation.AppendLine("Addressables chunk bundle files: " + chunkBundlePaths.Length);
+            validation.AppendLine("Addressables total bundle files: " + bundlePaths.Length);
             validation.AppendLine("Build Layout: " + buildLayoutPath);
             validation.AppendLine("Play Mode data builder: " + settings.DataBuilders[packedPlayModeIndex].name);
             validation.AppendLine("Player: " + playerPath);
@@ -141,8 +202,9 @@ namespace NeonCity.Editor
             validation.AppendLine("Player build result: " + report.summary.result);
             File.WriteAllText(reportPath, validation.ToString());
 
-            Debug.Log("Neon City CI: Addressables built (" + bundles.Length +
-                      " bundles); Linux Player built (" + report.summary.totalSize + " bytes).");
+            Debug.Log("Neon City CI: Addressables built (" + bundlePaths.Length +
+                      " bundles, including " + chunkBundlePaths.Length +
+                      " city chunks); Linux Player built (" + report.summary.totalSize + " bytes).");
         }
     }
 }

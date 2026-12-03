@@ -11,7 +11,7 @@ permissions:
   checks: write
 
 concurrency:
-  group: unity-compile-\${{ github.ref }}
+  group: unity-compile-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,9 +35,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: NeonCity_6000.6.11f1_URP_Project/Library
-          key: unity-library-\${{ runner.os }}-6000.6.11f1-\${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
           restore-keys: |
-            unity-library-\${{ runner.os }}-6000.6.11f1-
+            unity-library-${{ runner.os }}-6000.6.11f1-
 
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v2
@@ -58,9 +58,9 @@ jobs:
       - name: Validate Unity license configuration
         shell: bash
         env:
-          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [[ -n "$UNITY_LICENSE" ]]; then
             echo "Manual Unity license file secret is present."
@@ -77,15 +77,16 @@ jobs:
       - name: Compile and run EditMode tests
         uses: game-ci/unity-test-runner@v4.4.0
         env:
-          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           GAME_CI_UNITY_LICENSING_METHOD: personal
         with:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           cliVersion: v0.1.73
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
           customParameters: -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
@@ -114,9 +115,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: NeonCity_6000.6.11f1_URP_Project/Library
-          key: unity-library-\${{ runner.os }}-6000.6.11f1-\${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
           restore-keys: |
-            unity-library-\${{ runner.os }}-6000.6.11f1-
+            unity-library-${{ runner.os }}-6000.6.11f1-
 
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v2
@@ -132,9 +133,9 @@ jobs:
       - name: Validate Unity license configuration
         shell: bash
         env:
-          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [[ -n "$UNITY_LICENSE" ]]; then
             echo "Manual Unity license file secret is present."
@@ -145,12 +146,15 @@ jobs:
             exit 1
           fi
 
+      - name: Verify the Unity Linux IL2CPP builder image exists
+        run: docker pull unityci/editor:ubuntu-6000.6.11f1-linux-il2cpp-4
+
       - name: Bake city, build Addressables and Linux Player
         uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           GAME_CI_UNITY_LICENSING_METHOD: personal
         with:
           projectPath: NeonCity_6000.6.11f1_URP_Project
@@ -159,15 +163,16 @@ jobs:
           buildName: NeonCity
           buildsPath: build
           buildMethod: NeonCity.Editor.NeonCityCiPipeline.BuildLinuxPlayer
+          containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
 
       - name: Run PlayMode streaming tests against packed Addressables bundles
         uses: game-ci/unity-test-runner@v4.4.0
         env:
-          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           GAME_CI_UNITY_LICENSING_METHOD: personal
         with:
           projectPath: NeonCity_6000.6.11f1_URP_Project
@@ -187,6 +192,7 @@ jobs:
           path: |
             build/StandaloneLinux64/NeonCity/**
             build/NeonCity-CI-validation.txt
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/aa/**
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/buildlayout.json
             NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json
             artifacts-playmode/**
