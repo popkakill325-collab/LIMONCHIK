@@ -1,0 +1,571 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Build;
+using UnityEditor.AddressableAssets.Settings;
+using UnityEditor.AddressableAssets.Settings.GroupSchemas;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NeonCity.Editor
+{
+    public sealed class NeonCityCityBakeWindow : EditorWindow
+    {
+        const string BakedRoot = "Assets/NeonCity/BakedCity";
+        const string AddressableGroupName = "NeonCity Baked Chunks";
+        const double EditorWorkBudgetMs = 8.0;
+
+        WorldConfig config;
+        int seed = 314159;
+        int minChunkX = -3;
+        int maxChunkX = 2;
+        int minChunkZ = -3;
+        int maxChunkZ = 2;
+
+        IEnumerator bakeRoutine;
+        bool baking;
+        float progress;
+        string status = "Ready";
+        Scene previousActiveScene;
+        Scene bakeScene;
+        bool hasBakeScene;
+        GameObject temporaryRoot;
+
+        readonly Dictionary<Material, Material> materialAssets = new Dictionary<Material, Material>();
+        readonly HashSet<Material> temporaryMaterials = new HashSet<Material>();
+
+        [MenuItem("Neon City/Bake City")]
+        static void OpenWindow()
+        {
+            NeonCityCityBakeWindow window = GetWindow<NeonCityCityBakeWindow>("Bake City");
+            window.minSize = new Vector2(390f, 340f);
+            window.Show();
+        }
+
+        [MenuItem("Neon City/Build Addressables Content for Active Platform")]
+        static void BuildAddressablesContent()
+        {
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            if (settings == null)
+            {
+                EditorUtility.DisplayDialog(
+                    "Neon City",
+                    "Addressables settings were not found. Run Neon City > Bake City first.",
+                    "OK");
+                return;
+            }
+
+            try
+            {
+                AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult result);
+                if (result == null || !string.IsNullOrEmpty(result.Error))
+                {
+                    string error = result != null ? result.Error : "Unknown Addressables build error.";
+                    EditorUtility.DisplayDialog("Neon City", "Addressables build failed:\n" + error, "OK");
+                    Debug.LogError("Neon City Addressables build failed: " + error);
+                    return;
+                }
+
+                EditorUtility.DisplayDialog(
+                    "Neon City",
+                    "Addressables content was built for the active build target. You can now build the player.",
+                    "OK");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Neon City", "Addressables build failed. See Console.", "OK");
+            }
+        }
+
+        void OnGUI()
+        {
+            EditorGUILayout.LabelField("Editor-Baked City Chunks", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                "The city is generated and converted to prefab assets here in the Editor. During gameplay, the streamer only loads and releases those baked prefabs.",
+                MessageType.Info);
+
+            using (new EditorGUI.DisabledScope(baking))
+            {
+                config = (WorldConfig)EditorGUILayout.ObjectField(
+                    "World Config", config, typeof(WorldConfig), false);
+
+                if (config != null)
+                    seed = EditorGUILayout.IntField("Generation Seed", seed);
+
+                EditorGUILayout.Space(4);
+                EditorGUILayout.LabelField("Chunk bounds (inclusive)", EditorStyles.boldLabel);
+                minChunkX = EditorGUILayout.IntField("Min X", minChunkX);
+                maxChunkX = EditorGUILayout.IntField("Max X", maxChunkX);
+                minChunkZ = EditorGUILayout.IntField("Min Z", minChunkZ);
+                maxChunkZ = EditorGUILayout.IntField("Max Z", maxChunkZ);
+
+                int width = Math.Max(0, maxChunkX - minChunkX + 1);
+                int depth = Math.Max(0, maxChunkZ - minChunkZ + 1);
+                int total = width * depth;
+                float chunkMeters = WorldMath.CH * 0.2f;
+
+                EditorGUILayout.Space(4);
+                EditorGUILayout.LabelField("Chunks", total.ToString());
+                EditorGUILayout.LabelField(
+                    "Approximate footprint",
+                    (width * chunkMeters).ToString("0") + " × " +
+                    (depth * chunkMeters).ToString("0") + " m");
+
+                if (total > 0 && total <= 4096)
+                {
+                    EditorGUILayout.HelpBox(
+                        "Default 6×6 = 36 chunks. Increase bounds for a larger finite map. At the current 0.2 m/world-unit scale, 15×15 chunks is about 2.07 km².",
+                        MessageType.None);
+                }
+                else
+                {
+                    EditorGUILayout.HelpBox("Choose a valid region containing 1–4096 chunks.", MessageType.Warning);
+                }
+
+                EditorGUILayout.Space(8);
+                using (new EditorGUI.DisabledScope(
+                           config == null || total <= 0 || total > 4096 ||
+                           maxChunkX < minChunkX || maxChunkZ < minChunkZ ||
+                           EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (GUILayout.Button("BAKE CITY", GUILayout.Height(34)))
+                        StartBake();
+                }
+            }
+
+            if (baking)
+            {
+                EditorGUILayout.Space(8);
+                EditorGUILayout.LabelField(status);
+                Rect rect = EditorGUILayout.GetControlRect(false, 18f);
+                EditorGUI.ProgressBar(rect, progress, Mathf.RoundToInt(progress * 100f) + "%");
+                if (GUILayout.Button("Cancel Bake"))
+                    CancelBake();
+            }
+            else
+            {
+                EditorGUILayout.Space(8);
+                EditorGUILayout.LabelField("Status", status);
+                EditorGUILayout.HelpBox(
+                    "After baking, press Play to stream chunks in the Editor. Before making a player build, use Neon City > Build Addressables Content for Active Platform.",
+                    MessageType.None);
+            }
+        }
+
+        void OnEnable()
+        {
+            if (config != null)
+                return;
+
+            string[] guids = AssetDatabase.FindAssets("t:WorldConfig");
+            if (guids.Length == 0)
+                return;
+
+            string path = AssetDatabase.GUIDToAssetPath(guids[0]);
+            config = AssetDatabase.LoadAssetAtPath<WorldConfig>(path);
+            if (config != null)
+                seed = config.seed;
+        }
+
+        void OnDisable()
+        {
+            if (baking)
+                CancelBake();
+        }
+
+        void StartBake()
+        {
+            if (baking || config == null || EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
+            int total = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
+            if (total <= 0 || total > 4096)
+                return;
+
+            materialAssets.Clear();
+            temporaryMaterials.Clear();
+            progress = 0f;
+            status = "Preparing bake...";
+            bakeRoutine = BakeRoutine();
+            baking = true;
+            EditorApplication.update += EditorTick;
+        }
+
+        IEnumerator BakeRoutine()
+        {
+            string buildId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff");
+            string buildRoot = BakedRoot + "/Builds/" + buildId;
+            string chunksFolder = buildRoot + "/Chunks";
+            string meshesFolder = buildRoot + "/Meshes";
+            string materialsFolder = buildRoot + "/Materials";
+            string manifestPath = buildRoot + "/CityManifest.asset";
+
+            List<BakedChunkEntry> manifestEntries = new List<BakedChunkEntry>();
+            List<string> prefabPaths = new List<string>();
+            List<string> prefabAddresses = new List<string>();
+
+            previousActiveScene = SceneManager.GetActiveScene();
+
+            try
+            {
+                EnsureAssetFolder(chunksFolder);
+                EnsureAssetFolder(meshesFolder);
+                EnsureAssetFolder(materialsFolder);
+
+                NoiseUtil.Seed = seed;
+                bakeScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                hasBakeScene = bakeScene.IsValid();
+                if (hasBakeScene)
+                    EditorSceneManager.SetActiveScene(bakeScene);
+
+                int total = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
+                int completed = 0;
+
+                for (int cz = minChunkZ; cz <= maxChunkZ; cz++)
+                {
+                    for (int cx = minChunkX; cx <= maxChunkX; cx++)
+                    {
+                        status = "Generating chunk " + cx + ", " + cz;
+                        progress = completed / (float)total;
+
+                        ChunkData data = new ChunkData(cx, cz);
+                        IEnumerator generation = new ChunkGenerator(data).Run();
+                        while (generation.MoveNext())
+                            yield return null;
+
+                        temporaryRoot = new GameObject("Baked Chunk " + cx + "," + cz);
+                        SceneManager.MoveGameObjectToScene(temporaryRoot, bakeScene);
+
+                        ChunkView view = temporaryRoot.AddComponent<ChunkView>();
+                        view.cx = cx;
+                        view.cz = cz;
+                        view.roadSegments = data.roads.ToArray();
+
+                        status = "Building meshes for chunk " + cx + ", " + cz;
+                        IEnumerator build = new ChunkBuilder(config).Build(data, view);
+                        while (build.MoveNext())
+                            yield return null;
+
+                        string chunkMeshFolder = meshesFolder + "/Chunk_" + cx + "_" + cz;
+                        EnsureAssetFolder(chunkMeshFolder);
+                        PersistMeshesAndMaterials(
+                            temporaryRoot,
+                            view,
+                            chunkMeshFolder,
+                            materialsFolder);
+
+                        string prefabPath = chunksFolder + "/Chunk_" + cx + "_" + cz + ".prefab";
+                        PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out bool saved);
+                        if (!saved)
+                            throw new InvalidOperationException("Failed to save baked prefab: " + prefabPath);
+
+                        string address = "NeonCity/" + buildId + "/Chunk_" + cx + "_" + cz;
+                        manifestEntries.Add(new BakedChunkEntry
+                        {
+                            coordinate = new Vector2Int(cx, cz),
+                            address = address
+                        });
+                        prefabPaths.Add(prefabPath);
+                        prefabAddresses.Add(address);
+
+                        DestroyTemporaryRoot();
+                        completed++;
+                        progress = completed / (float)total;
+                        yield return null;
+                    }
+                }
+
+                status = "Registering Addressables...";
+                AddressableAssetSettings settings = GetOrCreateAddressablesSettings();
+                AddressableAssetGroup group = GetOrCreateChunkGroup(settings);
+
+                for (int i = 0; i < prefabPaths.Count; i++)
+                {
+                    string guid = AssetDatabase.AssetPathToGUID(prefabPaths[i]);
+                    if (string.IsNullOrEmpty(guid))
+                        throw new InvalidOperationException("Could not obtain asset GUID: " + prefabPaths[i]);
+
+                    AddressableAssetEntry entry = settings.CreateOrMoveEntry(guid, group);
+                    entry.address = prefabAddresses[i];
+                    settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, entry, true);
+                    progress = 0.95f + 0.04f * ((i + 1f) / prefabPaths.Count);
+                    yield return null;
+                }
+
+                BakedCityManifest manifest = CreateInstance<BakedCityManifest>();
+                manifest.name = "CityManifest";
+                manifest.buildId = buildId;
+                manifest.seed = seed;
+                manifest.minChunkX = minChunkX;
+                manifest.maxChunkX = maxChunkX;
+                manifest.minChunkZ = minChunkZ;
+                manifest.maxChunkZ = maxChunkZ;
+                manifest.chunks = manifestEntries.ToArray();
+                AssetDatabase.CreateAsset(manifest, manifestPath);
+
+                config.seed = seed;
+                config.bakedCity = manifest;
+                EditorUtility.SetDirty(config);
+                EditorUtility.SetDirty(settings);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+
+                status = "Bake complete: " + manifestEntries.Count + " chunks";
+                progress = 1f;
+            }
+            finally
+            {
+                DestroyTemporaryRoot();
+
+                if (hasBakeScene && bakeScene.IsValid() && bakeScene.isLoaded)
+                {
+                    EditorSceneManager.CloseScene(bakeScene, true);
+                    hasBakeScene = false;
+                }
+
+                if (previousActiveScene.IsValid() && previousActiveScene.isLoaded)
+                    SceneManager.SetActiveScene(previousActiveScene);
+
+                foreach (Material material in temporaryMaterials)
+                {
+                    if (material != null && !AssetDatabase.Contains(material))
+                        DestroyImmediate(material);
+                }
+
+                temporaryMaterials.Clear();
+                materialAssets.Clear();
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        void PersistMeshesAndMaterials(
+            GameObject root,
+            ChunkView view,
+            string chunkMeshFolder,
+            string materialsFolder)
+        {
+            Dictionary<Mesh, Mesh> meshAssets = new Dictionary<Mesh, Mesh>();
+            HashSet<Mesh> transientMeshes = new HashSet<Mesh>(view.meshes);
+
+            MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Mesh source = filters[i].sharedMesh;
+                if (source != null)
+                    filters[i].sharedMesh = GetOrCreateMeshAsset(source, chunkMeshFolder, meshAssets);
+            }
+
+            MeshCollider[] colliders = root.GetComponentsInChildren<MeshCollider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                Mesh source = colliders[i].sharedMesh;
+                if (source != null)
+                    colliders[i].sharedMesh = GetOrCreateMeshAsset(source, chunkMeshFolder, meshAssets);
+            }
+
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] sourceMaterials = renderers[i].sharedMaterials;
+                bool changed = false;
+
+                for (int m = 0; m < sourceMaterials.Length; m++)
+                {
+                    Material source = sourceMaterials[m];
+                    if (source == null || AssetDatabase.Contains(source))
+                        continue;
+
+                    if (!materialAssets.TryGetValue(source, out Material persistent))
+                    {
+                        persistent = new Material(source);
+                        string name = SafeFileName(source.name);
+                        string path = AssetDatabase.GenerateUniqueAssetPath(
+                            materialsFolder + "/Generated_" + name + ".mat");
+                        AssetDatabase.CreateAsset(persistent, path);
+                        materialAssets.Add(source, persistent);
+                        temporaryMaterials.Add(source);
+                    }
+
+                    sourceMaterials[m] = persistent;
+                    changed = true;
+                }
+
+                if (changed)
+                    renderers[i].sharedMaterials = sourceMaterials;
+            }
+
+            view.meshes.Clear();
+            foreach (Mesh mesh in transientMeshes)
+            {
+                if (mesh != null && !AssetDatabase.Contains(mesh))
+                    DestroyImmediate(mesh);
+            }
+        }
+
+        static Mesh GetOrCreateMeshAsset(
+            Mesh source,
+            string folder,
+            Dictionary<Mesh, Mesh> cache)
+        {
+            if (AssetDatabase.Contains(source))
+                return source;
+
+            if (cache.TryGetValue(source, out Mesh existing))
+                return existing;
+
+            Mesh copy = UnityEngine.Object.Instantiate(source);
+            copy.name = source.name;
+            string path = AssetDatabase.GenerateUniqueAssetPath(
+                folder + "/" + SafeFileName(source.name) + ".asset");
+            AssetDatabase.CreateAsset(copy, path);
+            cache.Add(source, copy);
+            return copy;
+        }
+
+        static AddressableAssetSettings GetOrCreateAddressablesSettings()
+        {
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
+            if (settings == null)
+                throw new InvalidOperationException("Could not create Addressables settings.");
+            return settings;
+        }
+
+        static AddressableAssetGroup GetOrCreateChunkGroup(AddressableAssetSettings settings)
+        {
+            AddressableAssetGroup group = settings.FindGroup(AddressableGroupName);
+            if (group == null)
+            {
+                group = settings.CreateGroup(
+                    AddressableGroupName,
+                    false,
+                    false,
+                    true,
+                    null,
+                    typeof(BundledAssetGroupSchema),
+                    typeof(ContentUpdateGroupSchema));
+            }
+
+            BundledAssetGroupSchema schema = group.GetSchema<BundledAssetGroupSchema>();
+            if (schema == null)
+                schema = group.AddSchema<BundledAssetGroupSchema>();
+
+            schema.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
+            EditorUtility.SetDirty(group);
+            EditorUtility.SetDirty(schema);
+            return group;
+        }
+
+        static void EnsureAssetFolder(string folderPath)
+        {
+            string[] parts = folderPath.Split('/');
+            string current = parts[0];
+
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                current = next;
+            }
+        }
+
+        static string SafeFileName(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return "GeneratedAsset";
+
+            char[] chars = value.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-')
+                    chars[i] = '_';
+            }
+
+            return new string(chars);
+        }
+
+        void DestroyTemporaryRoot()
+        {
+            if (temporaryRoot == null)
+                return;
+
+            DestroyImmediate(temporaryRoot);
+            temporaryRoot = null;
+        }
+
+        void EditorTick()
+        {
+            if (!baking || bakeRoutine == null)
+                return;
+
+            double start = EditorApplication.timeSinceStartup;
+
+            try
+            {
+                do
+                {
+                    if (!bakeRoutine.MoveNext())
+                    {
+                        FinishBake(true, null);
+                        return;
+                    }
+                }
+                while ((EditorApplication.timeSinceStartup - start) * 1000.0 < EditorWorkBudgetMs);
+
+                if (EditorUtility.DisplayCancelableProgressBar("Baking Neon City", status, progress))
+                    FinishBake(false, null);
+            }
+            catch (Exception exception)
+            {
+                FinishBake(false, exception);
+            }
+
+            Repaint();
+        }
+
+        void CancelBake()
+        {
+            FinishBake(false, null);
+        }
+
+        void FinishBake(bool completed, Exception exception)
+        {
+            EditorApplication.update -= EditorTick;
+
+            if (bakeRoutine is IDisposable disposable)
+            {
+                try { disposable.Dispose(); }
+                catch (Exception disposeException) { Debug.LogException(disposeException); }
+            }
+
+            bakeRoutine = null;
+            baking = false;
+            EditorUtility.ClearProgressBar();
+
+            if (exception != null)
+            {
+                status = "Bake failed";
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Neon City", "Bake failed. See Console for details.", "OK");
+            }
+            else if (completed)
+            {
+                status = "Bake complete";
+                EditorUtility.DisplayDialog(
+                    "Neon City",
+                    "City chunks have been baked and assigned to World Config. Press Play to stream them.",
+                    "OK");
+            }
+            else
+            {
+                status = "Bake cancelled. The previous baked city remains assigned.";
+            }
+
+            Repaint();
+        }
+    }
+}

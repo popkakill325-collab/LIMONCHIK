@@ -1,88 +1,69 @@
 # Neon City — Unity 6.6 URP project
 
-Готовая структура Unity-проекта на базе девяти C#-скриптов исходного генератора.
+Проект использует собственную детерминированную генерацию города, но выполняет её заранее в Unity Editor. Во время игры устройство не генерирует дороги, здания и меши: оно только загружает готовые чанки и освобождает удалённые.
 
-## Целевая среда
+## Среда
 
-- **Unity Editor:** 6000.6.11f1 (changeset 34837772f4f8).
-- **Render Pipeline:** Universal Render Pipeline (URP) 17.6.0.
-- **Input:** Input System 1.20.1.
+- Unity Editor: **6000.6.11f1**.
+- URP: **17.6.0**.
+- Input System: **1.20.1**.
+- Addressables: **2.11.2**.
 
-URP и Input System — core package-версии для Unity 6000.6. Проект не использует Built-in Render Pipeline.
+## Первый запуск
 
-## Запуск
+1. Открой проект в Unity **6000.6.11f1** и дождись импорта пакетов.
+2. Открой сцену **Assets/Scenes/NeonCity.unity**.
+3. Выбери **Neon City → Bake City**.
+4. Оставь диапазон X/Z от -3 до 2 для начальной области 6×6 (36 чанков) или задай собственный конечный регион.
+5. Нажми **BAKE CITY** и дождись завершения.
+6. Нажми **Play**.
 
-1. Скачай проект через **Code → Download ZIP** на ветке **unity-ready**.
-2. Распакуй архив в отдельную папку.
-3. В Unity Hub выбери **Add project from disk** и укажи папку с Assets, Packages и ProjectSettings.
-4. Открой проект в **Unity 6000.6.11f1** и дождись импорта URP и Input System.
-5. Открой **Assets/Scenes/NeonCity.unity** и нажми **Play**.
+Если World Config не выбран автоматически, укажи **Assets/NeonCity/Config/DefaultWorldConfig.asset**.
 
-При первом импорте автоматически создаются:
-- `Assets/NeonCity/Config/DefaultWorldConfig.asset`
-- `Assets/NeonCity/Rendering/NeonCity_URP.asset`
-- `Assets/NeonCity/Rendering/NeonCity_UniversalRenderer.asset`
-- `Assets/Scenes/NeonCity.unity`
+## Как устроен Bake
 
-Если сцена не появилась автоматически из-за открытой несохранённой Untitled-сцены, выбери **Neon City → Open Starter Scene**. Установщик вызовет стандартное окно сохранения: если сохранить текущую сцену, она останется на месте, а стартовая сцена будет создана отдельно. При отмене сохранения ничего не закрывается и не удаляется.
+ChunkGenerator создаёт данные чанка, а ChunkBuilder один раз строит геометрию в Editor. Bake сохраняет:
 
-## Управление камерой
+- отдельный prefab для каждого чанка;
+- постоянные Mesh assets вместо временных runtime-мешей;
+- постоянные Material assets для процедурных fallback-материалов;
+- сериализованные данные дорожных сегментов в ChunkView;
+- Addressables address для каждого prefab;
+- CityManifest.asset с координатами, адресами и seed.
 
-| Клавиши | Действие |
-|---|---|
-| W A S D | Перемещение |
-| Правая кнопка мыши | Обзор камерой |
-| Q / E | Вниз / вверх |
-| Shift | Ускорение |
-| Колесо мыши | Изменить скорость |
-| F3 | Скрыть / показать панель |
+Все результаты находятся в **Assets/NeonCity/BakedCity/Builds/**. Каждый запуск Bake создаёт отдельную сборку; предыдущая назначенная карта остаётся активной до успешного завершения новой.
 
-Камера использует Unity Input System 1.20.1. Старый `UnityEngine.Input` не используется.
+Текущая сетка использует WorldMath.CH = 480 и условный масштаб 0.2 м на единицу мира: один чанк ≈96 м. Диапазон 6×6 покрывает примерно 576×576 м. Для площади около 2 км² можно запечь 15×15 чанков (примерно 2.07 км²), но это уже 225 prefab-чанков и заметный объём работы в Editor.
 
-## Рендеринг
+Bake сохраняет геометрию и игровые данные, а не lightmap. GLB-модели сначала нужно импортировать в Unity как prefab и назначить в WorldConfig; они попадут в запечённые чанки как зависимости.
 
-Проект использует URP 17.6.0. При первом запуске Editor setup создаёт URP Pipeline Asset и Universal Renderer, затем назначает URP в Graphics Settings. Для новых проектов на Unity 6.5+ Unity рекомендует URP, а Built-in Render Pipeline помечен deprecated. Built-in при этом остаётся поддерживаемым в жизненном цикле Unity 6.7 LTS. Смена рендер-пайплайна не нужна: проект уже настроен на URP.
+## Runtime streaming
 
-Пустые слоты материалов и моделей не мешают запуску: генератор создаёт процедурный low-poly fallback. Назначенные материалы должны использовать URP-совместимые шейдеры, например Universal Render Pipeline/Lit.
+ChunkStreamer больше не вызывает ChunkGenerator или ChunkBuilder. Он:
 
-## Исправления генератора
+1. находит координаты вокруг target;
+2. асинхронно создаёт нужный prefab через Addressables;
+3. держит ссылку на загруженный handle;
+4. при выходе чанка за unloadRadius вызывает Addressables.ReleaseInstance.
 
-- Стартовая область загружается постепенно через корутины.
-- Исправлено удаление элементов Dictionary во время его перечисления.
-- Ошибка генерации или построения не оставляет стример в состоянии busy.
-- Незавершённая сборка очищается при отключении компонента.
-- Генерация прекращается, если чанк уже не нужен из-за перемещения камеры.
-- Радиусы загрузки и выгрузки нормализуются.
-- Генерация лесов разбита на шаги.
-- Магазины получают витрину, направленную к улице.
-- Процедурные здания имеют оконные фасады и кровельные элементы.
-- Стартовая сцена создаётся без Additive поверх несохранённой Untitled-сцены.
-- Пользовательские сцены не закрываются установщиком без сохранения.
+Для каждого prefab настроена отдельная Addressables bundle (Pack Separately), поэтому стример загружает только запрошенные чанки, а не всю карту сразу. Общие зависимости управляются Addressables; их реальное размещение по bundle нужно проверять в Build Layout после сборки контента. Радиусы Load Radius и Unload Radius находятся в DefaultWorldConfig.
 
-## Настройка города
+## Player build
 
-Открой **Assets/NeonCity/Config/DefaultWorldConfig.asset** в Inspector:
+В Editor Play Mode Addressables использует выбранный Play Mode Script (обычно Use Asset Database). Для самостоятельной сборки игры:
 
-- **Seed** — фиксированный seed. Значение 0 выбирает случайный seed при запуске.
-- **Chunk Budget Ms** — бюджет работы стримера на кадр.
-- **Load Radius** — радиус подгрузки.
-- **Unload Radius** — радиус удаления дальних чанков.
-- **Surfaces** — материалы поверхностей в порядке SurfaceKind.
-- Остальные массивы — необязательные префабы зданий, витрин, деревьев и городских объектов.
+1. Выбери целевую платформу в Build Settings.
+2. Выполни **Neon City → Build Addressables Content for Active Platform**.
+3. После успешной сборки Addressables собери Player.
 
-Для GLB/FBX назначь готовые prefab assets. GLB-импортёр в проект не включён; для GLB установи совместимый glTFast и преобразуй модель в prefab.
+После смены платформы Addressables Content нужно построить заново для активной платформы.
 
-## Структура
+## Инструменты
 
-- **Assets/NeonCity/Runtime** — генератор, математика, построитель мешей и стример.
-- **Assets/NeonCity/Editor** — настройка проекта и создание сцены.
-- **Assets/NeonCity/Rendering** — URP Pipeline Asset и Universal Renderer.
-- **Assets/Scenes** — стартовая сцена.
-- **Packages/manifest.json** — зависимости.
-- **ProjectSettings/ProjectVersion.txt** — целевая версия Unity.
+- **Neon City → Open Starter Scene** — открыть стартовую сцену.
+- **Neon City → Bake City** — создать новую конечную карту из генератора.
+- **Neon City → Build Addressables Content for Active Platform** — создать Addressables bundles/catalog для активной платформы.
 
-## Границы текущей версии
+## Ограничения текущей версии
 
-Это запускаемый процедурный генератор мира с исследовательской камерой. Машины с управлением, дорожный AI-трафик, разрушение, экономика, звук и игровой HUD не реализованы. Их можно подключать к ChunkLoaded, ChunkUnloaded, ChunkData и ChunkStreamer.GroundHeight.
-
-Одинаковые seed и настройки дают воспроизводимый мир в Unity. Численная идентичность JS- и Unity-версий не гарантируется: JavaScript использует Number, Unity — float/Mathf.
+Эта работа переводит генерацию города на Editor bake и runtime Addressables streaming. Она сама по себе ещё не добавляет управляемую машину или AI-трафик. В ChunkView.roadSegments сохраняются дорожные сегменты для следующего этапа дорожного AI. В Unity Editor и на Android нужно отдельно проверить реальную производительность, расход памяти и поведение Addressables.
