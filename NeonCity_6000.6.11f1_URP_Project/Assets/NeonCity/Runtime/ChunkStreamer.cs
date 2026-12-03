@@ -202,40 +202,40 @@ namespace NeonCity
             {
                 for (int dx = -scanRadius; dx <= scanRadius; dx++)
                 {
-                for (int dz = -scanRadius; dz <= scanRadius; dz++)
-                {
-                    int ring = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
-                    bool insideCore = ring <= loadRadius;
-                    Vector2 offset = new Vector2(dx, dz);
-                    float forwardDot = movingFast && offset.sqrMagnitude > 0f
-                        ? Vector2.Dot(direction, offset.normalized)
-                        : 0f;
-                    bool forwardPrefetch = movingFast && !insideCore &&
-                                           ring <= scanRadius && forwardDot >= 0.35f;
-
-                    if (!insideCore && !forwardPrefetch)
-                        continue;
-
-                    Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
-                    if (chunks.ContainsKey(candidate) ||
-                        !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
-                        continue;
-
-                    int distance = dx * dx + dz * dz;
-
-                    // When moving, prioritize chunks in front of the target over lateral and
-                    // rear neighbors. Give the first forward prefetch ring enough priority to
-                    // load immediately after the near forward cell instead of after the whole
-                    // surrounding square has been filled.
-                    float score = distance - (movingFast ? forwardDot * 1.5f : 0f) -
-                                  (forwardPrefetch ? 2.5f : 0f);
-                    if (score < bestScore)
+                    for (int dz = -scanRadius; dz <= scanRadius; dz++)
                     {
-                        bestScore = score;
-                        bestDistance = distance;
-                        best = candidate;
-                        bestAddress = address;
-                    }
+                        int ring = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
+                        bool insideCore = ring <= loadRadius;
+                        Vector2 offset = new Vector2(dx, dz);
+                        float forwardDot = movingFast && offset.sqrMagnitude > 0f
+                            ? Vector2.Dot(direction, offset.normalized)
+                            : 0f;
+                        bool forwardPrefetch = movingFast && !insideCore &&
+                                               ring <= scanRadius && forwardDot >= 0.35f;
+
+                        if (!insideCore && !forwardPrefetch)
+                            continue;
+
+                        Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
+                        if (chunks.ContainsKey(candidate) ||
+                            !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
+                            continue;
+
+                        int distance = dx * dx + dz * dz;
+
+                        // When moving, prioritize chunks in front of the target over lateral and
+                        // rear neighbors. Give the first forward prefetch ring enough priority to
+                        // load immediately after the near forward cell instead of after the whole
+                        // surrounding square has been filled.
+                        float score = distance - (movingFast ? forwardDot * 1.5f : 0f) -
+                                      (forwardPrefetch ? 2.5f : 0f);
+                        if (score < bestScore)
+                        {
+                            bestScore = score;
+                            bestDistance = distance;
+                            best = candidate;
+                            bestAddress = address;
+                        }
                     }
                 }
             }

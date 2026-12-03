@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -23,7 +24,18 @@ namespace NeonCity.Editor
 
         public static void BuildLinuxPlayer()
         {
+            System.Diagnostics.Stopwatch totalTimer = System.Diagnostics.Stopwatch.StartNew();
+            TimeSpan bakeElapsed = TimeSpan.Zero;
+            TimeSpan addressablesElapsed = TimeSpan.Zero;
+            TimeSpan playerElapsed = TimeSpan.Zero;
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string bakeCacheMarker = Path.Combine(projectRoot, ".neoncity-bake-cache-hit");
+            string bakeCacheReadyMarker = Path.Combine(projectRoot, ".neoncity-bake-cache-ready");
+            if (File.Exists(bakeCacheReadyMarker))
+                File.Delete(bakeCacheReadyMarker);
+            bool bakeCacheHit = File.Exists(bakeCacheMarker) &&
+                string.Equals(File.ReadAllText(bakeCacheMarker).Trim(), "true",
+                    StringComparison.OrdinalIgnoreCase);
             string repositoryRoot = Directory.GetParent(projectRoot).FullName;
             string buildDirectory = Path.Combine(
                 repositoryRoot, "build", "StandaloneLinux64", "NeonCity");
@@ -47,8 +59,18 @@ namespace NeonCity.Editor
             // its temporary scene additively, which requires an already-saved scene to exist.
             EditorSceneManager.OpenScene(bootstrapScenePath, OpenSceneMode.Single);
 
-            Debug.Log("Neon City CI: starting deterministic 225-chunk bake.");
-            BakedCityManifest manifest = NeonCityCityBakeWindow.BakeCityForCi();
+            Debug.Log("[NeonCity CI][1/4] City bake stage started (" +
+                      (bakeCacheHit ? "compatible cache hit" : "cache miss; generating city") + ").");
+            System.Diagnostics.Stopwatch bakeTimer = System.Diagnostics.Stopwatch.StartNew();
+            BakedCityManifest manifest = bakeCacheHit
+                ? LoadAndValidateCachedBake(projectRoot)
+                : NeonCityCityBakeWindow.BakeCityForCi();
+            bakeTimer.Stop();
+            bakeElapsed = bakeTimer.Elapsed;
+            Debug.Log("[NeonCity CI][1/4] City bake stage complete in " +
+                      FormatDuration(bakeElapsed) + (bakeCacheHit
+                          ? " (reused 225 validated chunks)."
+                          : " (generated and validated 225 chunks)."));
 
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
             if (settings == null)
@@ -62,8 +84,11 @@ namespace NeonCity.Editor
             ProjectConfigData.GenerateBuildLayout = true;
             AssetDatabase.SaveAssets();
 
-            Debug.Log("Neon City CI: building packed Addressables content for " +
-                      EditorUserBuildSettings.activeBuildTarget + ".");
+            Debug.Log("[NeonCity CI][2/4] Packed Addressables build started for " +
+                      EditorUserBuildSettings.activeBuildTarget +
+                      ". This Unity API is synchronous and does not expose a reliable incremental percentage.");
+            System.Diagnostics.Stopwatch addressablesTimer =
+                System.Diagnostics.Stopwatch.StartNew();
             AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult addressablesResult);
             if (addressablesResult == null || !string.IsNullOrEmpty(addressablesResult.Error))
             {
@@ -136,6 +161,12 @@ namespace NeonCity.Editor
                     "Expected " + ExpectedChunkCount +
                     " distinct chunk bundle files, found " + chunkBundlePaths.Length + ".");
 
+            addressablesTimer.Stop();
+            addressablesElapsed = addressablesTimer.Elapsed;
+            Debug.Log("[NeonCity CI][2/4] Packed Addressables build and bundle validation complete in " +
+                      FormatDuration(addressablesElapsed) + " (validated " +
+                      chunkBundlePaths.Length + " chunk bundles / " +
+                      bundlePaths.Length + " total bundles).");
             Debug.Log("Neon City CI: Addressables runtime settings: " + addressablesResult.OutputPath);
             Debug.Log("Neon City CI: validated " + chunkBundlePaths.Length +
                       " chunk bundles and " + bundlePaths.Length + " total bundle files.");
@@ -160,6 +191,13 @@ namespace NeonCity.Editor
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
 
+            // The city bake and packed Addressables are now fully validated. Mark the cache
+            // reusable before the independent Linux Player build, so a Player failure cannot
+            // force the next CI run to regenerate the same 225 city chunks.
+            File.WriteAllText(bakeCacheReadyMarker, manifest.buildId);
+            Debug.Log("[NeonCity CI] Reusable bake cache marked ready after validating all " +
+                      ExpectedChunkCount + " chunk bundles.");
+
             Directory.CreateDirectory(buildDirectory);
             BuildPlayerOptions buildOptions = new BuildPlayerOptions
             {
@@ -169,7 +207,8 @@ namespace NeonCity.Editor
                 options = BuildOptions.None
             };
 
-            Debug.Log("Neon City CI: building StandaloneLinux64 Player.");
+            Debug.Log("[NeonCity CI][3/4] StandaloneLinux64 Player build started.");
+            System.Diagnostics.Stopwatch playerTimer = System.Diagnostics.Stopwatch.StartNew();
             BuildReport report = BuildPipeline.BuildPlayer(buildOptions);
             if (report == null || report.summary.result != BuildResult.Succeeded)
             {
@@ -184,11 +223,22 @@ namespace NeonCity.Editor
             if (!Directory.Exists(dataDirectory))
                 throw new DirectoryNotFoundException("Linux Player data directory is missing: " + dataDirectory);
 
+            playerTimer.Stop();
+            playerElapsed = playerTimer.Elapsed;
+            Debug.Log("[NeonCity CI][3/4] Linux Player build and output validation complete in " +
+                      FormatDuration(playerElapsed) + " (" + report.summary.totalSize + " bytes).");
+
             string reportPath = Path.Combine(repositoryRoot, "build", "NeonCity-CI-validation.txt");
             StringBuilder validation = new StringBuilder();
             validation.AppendLine("Neon City CI validation");
             validation.AppendLine("Unity: " + Application.unityVersion);
             validation.AppendLine("Target: " + EditorUserBuildSettings.activeBuildTarget);
+            validation.AppendLine("Bake source: " + (bakeCacheHit ? "compatible bake cache" : "fresh deterministic bake"));
+            validation.AppendLine("Bake/restore validation time: " + FormatDuration(bakeElapsed));
+            validation.AppendLine("Packed Addressables build time: " + FormatDuration(addressablesElapsed));
+            validation.AppendLine("Linux Player build time: " + FormatDuration(playerElapsed));
+            totalTimer.Stop();
+            validation.AppendLine("Total CI build pipeline time: " + FormatDuration(totalTimer.Elapsed));
             validation.AppendLine("Bake build id: " + manifest.buildId);
             validation.AppendLine("Seed: " + manifest.seed);
             validation.AppendLine("Baked chunks: " + manifest.chunks.Length);
@@ -202,9 +252,102 @@ namespace NeonCity.Editor
             validation.AppendLine("Player build result: " + report.summary.result);
             File.WriteAllText(reportPath, validation.ToString());
 
+            Debug.Log("[NeonCity CI][4/4] Validation report saved: " + reportPath);
+            Debug.Log("[NeonCity CI] ALL BUILD STAGES PASSED in " +
+                      FormatDuration(totalTimer.Elapsed) + ".");
             Debug.Log("Neon City CI: Addressables built (" + bundlePaths.Length +
                       " bundles, including " + chunkBundlePaths.Length +
                       " city chunks); Linux Player built (" + report.summary.totalSize + " bytes).");
+        }
+
+        static BakedCityManifest LoadAndValidateCachedBake(string projectRoot)
+        {
+            const string configPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
+            WorldConfig config = AssetDatabase.LoadAssetAtPath<WorldConfig>(configPath);
+            if (config == null)
+                throw new InvalidOperationException("Bake cache hit, but WorldConfig is missing: " + configPath);
+
+            BakedCityManifest manifest = config.bakedCity;
+            if (manifest == null || manifest.chunks == null ||
+                manifest.chunks.Length != ExpectedChunkCount ||
+                manifest.seed != config.seed ||
+                manifest.minChunkX != -7 || manifest.maxChunkX != 7 ||
+                manifest.minChunkZ != -7 || manifest.maxChunkZ != 7 ||
+                string.IsNullOrWhiteSpace(manifest.buildId))
+            {
+                throw new InvalidOperationException(
+                    "Bake cache hit, but its manifest is incomplete or incompatible with the expected 15x15 city.");
+            }
+
+            HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
+            HashSet<string> addresses = new HashSet<string>();
+            foreach (BakedChunkEntry chunk in manifest.chunks)
+            {
+                if (chunk == null || string.IsNullOrWhiteSpace(chunk.address) ||
+                    chunk.coordinate.x < -7 || chunk.coordinate.x > 7 ||
+                    chunk.coordinate.y < -7 || chunk.coordinate.y > 7 ||
+                    !coordinates.Add(chunk.coordinate) || !addresses.Add(chunk.address))
+                {
+                    throw new InvalidOperationException(
+                        "Bake cache manifest contains a missing entry, duplicate, invalid coordinate, or empty address.");
+                }
+            }
+
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            AddressableAssetGroup chunkGroup = settings != null
+                ? settings.FindGroup(ChunkGroupName)
+                : null;
+            if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
+                throw new InvalidOperationException(
+                    "Bake cache hit, but the chunk Addressables group does not contain exactly 225 entries.");
+
+            HashSet<string> registeredAddresses = new HashSet<string>();
+            foreach (AddressableAssetEntry addressableEntry in chunkGroup.entries)
+            {
+                if (addressableEntry == null || string.IsNullOrWhiteSpace(addressableEntry.address) ||
+                    !registeredAddresses.Add(addressableEntry.address))
+                {
+                    throw new InvalidOperationException(
+                        "Bake cache Addressables group contains a null entry, empty address, or duplicate address.");
+                }
+            }
+
+            foreach (BakedChunkEntry chunk in manifest.chunks)
+            {
+                if (!registeredAddresses.Contains(chunk.address))
+                    throw new InvalidOperationException(
+                        "Bake cache manifest address is missing from Addressables: " + chunk.address);
+
+                AddressableAssetEntry addressableEntry = chunkGroup.entries.FirstOrDefault(
+                    entry => entry != null && string.Equals(entry.address, chunk.address,
+                        StringComparison.Ordinal));
+                if (addressableEntry == null)
+                    throw new InvalidOperationException(
+                        "Bake cache Addressables entry could not be resolved: " + chunk.address);
+
+                string prefabPath = AssetDatabase.GUIDToAssetPath(addressableEntry.guid);
+                if (string.IsNullOrWhiteSpace(prefabPath) ||
+                    !File.Exists(Path.Combine(projectRoot, prefabPath)))
+                {
+                    throw new FileNotFoundException(
+                        "Bake cache is missing the persisted chunk prefab for " + chunk.address + ".",
+                        prefabPath);
+                }
+
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) == null)
+                    throw new InvalidOperationException(
+                        "Bake cache prefab could not be loaded by AssetDatabase: " + prefabPath);
+            }
+
+            Debug.Log("[NeonCity CI][1/4] Cache validation passed: " +
+                      manifest.chunks.Length + " unique chunks, 225 persisted prefabs, " +
+                      "and 225 matching Addressables entries.");
+            return manifest;
+        }
+
+        static string FormatDuration(TimeSpan elapsed)
+        {
+            return elapsed.ToString(@"hh\:mm\:ss\.fff");
         }
     }
 }

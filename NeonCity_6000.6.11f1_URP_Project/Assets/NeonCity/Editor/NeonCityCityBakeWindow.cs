@@ -69,8 +69,9 @@ namespace NeonCity.Editor
                 {
                     yieldedSteps++;
                     if (yieldedSteps % 100 == 0)
-                        Debug.Log("Neon City CI bake progress: " + runner.status + " (" +
-                                  Mathf.RoundToInt(runner.progress * 100f) + "%)");
+                        Debug.Log("[NeonCity CI][BAKE] " + runner.status + " | " +
+                                  Mathf.RoundToInt(runner.progress * 100f) +
+                                  "% of the city-bake phase (not overall CI).");
                 }
             }
             finally
@@ -128,8 +129,9 @@ namespace NeonCity.Editor
                 if (!registeredAddresses.Contains(address))
                     throw new InvalidOperationException("Manifest address is not registered in Addressables: " + address);
 
-            Debug.Log("Neon City CI bake validated: " + manifest.chunks.Length +
-                      " unique chunks, seed " + manifest.seed + ", build " + manifest.buildId + ".");
+            Debug.Log("[NeonCity CI][BAKE] 100% — " + manifest.chunks.Length +
+                      " unique chunks, manifest and Addressables entries validated; seed " +
+                      manifest.seed + ", build " + manifest.buildId + ".");
             return manifest;
         }
 
