@@ -1,6 +1,8 @@
 name: Unity Compile, Bake and Runtime Validation
 
 on:
+  # Fast feedback on every code push: compile + EditMode only.
+  # Heavy content bake, packed Addressables and Player build are manual release gates.
   push:
     branches:
       - editor-baked-chunks
@@ -16,7 +18,8 @@ concurrency:
 
 jobs:
   compile:
-    name: Import, compile and run EditMode checks
+    if: github.event_name == 'push'
+    name: Fast feedback - compile and ChunkStreamer PlayMode
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -55,6 +58,25 @@ jobs:
           df -h /
           docker system df
 
+      # Runtime streamer code and test edits are intentionally excluded from this fingerprint.
+      # Generator, bake inputs, project settings and package changes invalidate this cache.
+      - name: Remove stale baked data restored by the generic Unity Library cache
+        run: |
+          rm -rf \
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity \
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData \
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+
+      - name: Restore pre-baked city and packed Addressables content
+        id: baked-city-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json', 'NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectVersion.txt', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/GraphicsSettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/QualitySettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/EditorBuildSettings.asset') }}
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -74,7 +96,27 @@ jobs:
       - name: Pull Unity editor image
         run: docker pull unityci/editor:ubuntu-6000.6.11f1-base-4
 
-      - name: Compile and run EditMode tests
+      - name: Compile and test ChunkStreamer against cached baked data
+        if: steps.baked-city-cache.outputs.cache-hit == 'true'
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: PlayMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 6g
+          dockerCpuLimit: 2
+          customParameters: -buildTarget StandaloneLinux64 -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
+          artifactsPath: artifacts-fast-ci
+
+      - name: Compile and run EditMode checks until a compatible bake is cached
+        if: steps.baked-city-cache.outputs.cache-hit != 'true'
         uses: game-ci/unity-test-runner@v4.4.0
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -90,19 +132,26 @@ jobs:
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
           customParameters: -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
-          artifactsPath: artifacts-editmode
+          artifactsPath: artifacts-fast-ci
 
-      - name: Upload EditMode logs
+      - name: Explain why streamer PlayMode was skipped
+        if: steps.baked-city-cache.outputs.cache-hit != 'true'
+        run: |
+          echo '::warning::No bake cache matches the current generator/configuration inputs.'
+          echo 'Run this workflow manually once to bake 225 chunks, build Addressables and seed the cache.'
+          echo 'No stale bake was used; streamer PlayMode will run automatically on subsequent code pushes.'
+
+      - name: Upload fast validation logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unity-editmode-logs
-          path: artifacts-editmode
+          name: unity-fast-validation-logs
+          path: artifacts-fast-ci
           if-no-files-found: warn
 
   bake-build-playmode:
-    name: Bake 225 chunks, build Addressables and test streaming
-    needs: compile
+    name: Full validation - bake 225 chunks, Addressables, Linux Player and streaming
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -130,6 +179,25 @@ jobs:
           preinstalled-runtimes: false
           swap-storage: false
 
+      # Runtime streamer code and test edits are intentionally excluded from this fingerprint.
+      # Generator, bake inputs, project settings and package changes invalidate this cache.
+      - name: Remove stale baked data restored by the generic Unity Library cache
+        run: |
+          rm -rf \
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity \
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData \
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+
+      - name: Restore pre-baked city and packed Addressables content
+        id: baked-city-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json', 'NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectVersion.txt', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/GraphicsSettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/QualitySettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/EditorBuildSettings.asset') }}
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -183,6 +251,17 @@ jobs:
           dockerCpuLimit: 2
           customParameters: -buildTarget StandaloneLinux64 -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
           artifactsPath: artifacts-playmode
+
+      - name: Save reusable baked city and packed Addressables cache
+        if: success() && steps.baked-city-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json', 'NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectVersion.txt', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/GraphicsSettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/QualitySettings.asset', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/EditorBuildSettings.asset') }}
 
       - name: Upload Linux Player, Addressables report and validation logs
         if: always()
