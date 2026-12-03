@@ -2,12 +2,22 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Profiling;
 
 namespace NeonCity
 {
     /// <summary>Накопитель геометрии: все процедурные объекты чанка склеиваются в несколько мешей (1 draw call на материал).</summary>
     public sealed class MeshBuilder
     {
+        static readonly ProfilerMarker GridMarker =
+            new ProfilerMarker("GBC.MeshBuilder.Grid");
+        static readonly ProfilerMarker GridSamplesMarker =
+            new ProfilerMarker("GBC.MeshBuilder.Grid.SampleVerticesAndNormals");
+        static readonly ProfilerMarker GridIndicesMarker =
+            new ProfilerMarker("GBC.MeshBuilder.Grid.BuildIndices");
+        static readonly ProfilerMarker ToMeshMarker =
+            new ProfilerMarker("GBC.MeshBuilder.ToMesh");
+
         readonly List<Vector3> v = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
         readonly List<Vector2> uv = new List<Vector2>();
@@ -70,34 +80,103 @@ namespace NeonCity
         /// <summary>Плотная сетка по рельефу (тротуары, дороги, участки). Мировые UV: текстура тайлится одинаково везде.</summary>
         public void Grid(Func<float, float, float> height, float x0, float z0, float x1, float z1, float step, float yOff)
         {
-            int nx = Mathf.Max(1, Mathf.CeilToInt((x1 - x0) / step)), nz = Mathf.Max(1, Mathf.CeilToInt((z1 - z0) / step));
-            float dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
-            int s = v.Count;
-            for (int iz = 0; iz <= nz; iz++)
-                for (int ix = 0; ix <= nx; ix++)
+            using (GridMarker.Auto())
+            {
+                if (height == null)
+                    throw new ArgumentNullException(nameof(height));
+                if (step <= 0f || float.IsNaN(step) || float.IsInfinity(step))
+                    throw new ArgumentOutOfRangeException(nameof(step), "Grid step must be a finite positive value.");
+                if (x1 <= x0 || z1 <= z0)
+                    return;
+
+                int nx = Mathf.Max(1, Mathf.CeilToInt((x1 - x0) / step));
+                int nz = Mathf.Max(1, Mathf.CeilToInt((z1 - z0) / step));
+                float dx = (x1 - x0) / nx;
+                float dz = (z1 - z0) / nz;
+                int rowStride = nx + 1;
+                int startVertex = v.Count;
+
+                int addedVertices = checked(rowStride * (nz + 1));
+                int addedIndices = checked(nx * nz * 6);
+                EnsureAdditionalCapacity(v, addedVertices);
+                EnsureAdditionalCapacity(n, addedVertices);
+                EnsureAdditionalCapacity(uv, addedVertices);
+                EnsureAdditionalCapacity(t, addedIndices);
+
+                using (GridSamplesMarker.Auto())
                 {
-                    float x = x0 + ix * dx, z = z0 + iz * dz;
-                    v.Add(new Vector3(x, height(x, z) + yOff, z));
-                    float hl = height(x - 2, z), hr = height(x + 2, z), hd = height(x, z - 2), hu = height(x, z + 2);
-                    n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
-                    uv.Add(new Vector2(x * UvScale, z * UvScale));
+                    for (int iz = 0; iz <= nz; iz++)
+                    {
+                        float z = z0 + iz * dz;
+                        for (int ix = 0; ix <= nx; ix++)
+                        {
+                            float x = x0 + ix * dx;
+                            v.Add(new Vector3(x, height(x, z) + yOff, z));
+
+                            float hl = height(x - 2f, z);
+                            float hr = height(x + 2f, z);
+                            float hd = height(x, z - 2f);
+                            float hu = height(x, z + 2f);
+                            n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
+                            uv.Add(new Vector2(x * UvScale, z * UvScale));
+                        }
+                    }
                 }
-            for (int iz = 0; iz < nz; iz++)
-                for (int ix = 0; ix < nx; ix++)
+
+                using (GridIndicesMarker.Auto())
                 {
-                    int i00 = s + iz * (nx + 1) + ix, i10 = i00 + 1, i01 = i00 + nx + 1, i11 = i01 + 1;
-                    t.Add(i00); t.Add(i01); t.Add(i10);
-                    t.Add(i01); t.Add(i11); t.Add(i10);
+                    for (int iz = 0; iz < nz; iz++)
+                    {
+                        int row = startVertex + iz * rowStride;
+                        int nextRow = row + rowStride;
+                        for (int ix = 0; ix < nx; ix++)
+                        {
+                            int i00 = row + ix;
+                            int i10 = i00 + 1;
+                            int i01 = nextRow + ix;
+                            int i11 = i01 + 1;
+                            t.Add(i00); t.Add(i01); t.Add(i10);
+                            t.Add(i01); t.Add(i11); t.Add(i10);
+                        }
+                    }
                 }
+            }
+        }
+
+        static void EnsureAdditionalCapacity<T>(List<T> list, int additionalCount)
+        {
+            int required = checked(list.Count + additionalCount);
+            if (list.Capacity >= required)
+                return;
+
+            int capacity = Mathf.Max(4, list.Capacity);
+            while (capacity < required)
+            {
+                if (capacity > int.MaxValue / 2)
+                {
+                    capacity = required;
+                    break;
+                }
+
+                capacity *= 2;
+            }
+
+            list.Capacity = capacity;
         }
 
         public Mesh ToMesh(string name)
         {
-            var m = new Mesh { name = name };
-            if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32;
-            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(t, 0);
-            m.RecalculateBounds();
-            return m;
+            using (ToMeshMarker.Auto())
+            {
+                var m = new Mesh { name = name };
+                if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+                m.SetVertices(v);
+                m.SetNormals(n);
+                m.SetUVs(0, uv);
+                m.SetTriangles(t, 0);
+                m.RecalculateBounds();
+                return m;
+            }
         }
     }
 }

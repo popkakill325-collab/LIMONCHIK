@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using static NeonCity.WorldMath;
@@ -16,6 +17,17 @@ namespace NeonCity
     [DisallowMultipleComponent]
     public sealed class ChunkStreamer : MonoBehaviour
     {
+        static readonly ProfilerMarker UpdateMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.Update");
+        static readonly ProfilerMarker UnloadScanMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.UnloadScan");
+        static readonly ProfilerMarker CandidateSelectionMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.SelectCandidate");
+        static readonly ProfilerMarker StartLoadMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.StartAddressablesInstantiate");
+
+        const int MaxUnloadChecksPerFrame = 32;
+
         public WorldConfig config;
         public Transform target;
 
@@ -28,6 +40,8 @@ namespace NeonCity
         readonly Dictionary<Vector2Int, ChunkView> chunks = new Dictionary<Vector2Int, ChunkView>();
         readonly Dictionary<Vector2Int, AsyncOperationHandle<GameObject>> handles =
             new Dictionary<Vector2Int, AsyncOperationHandle<GameObject>>();
+        readonly List<Vector2Int> unloadCandidates = new List<Vector2Int>(32);
+        int unloadCandidateIndex;
 
         AsyncOperationHandle<GameObject> pendingHandle;
         bool hasPendingHandle;
@@ -103,6 +117,12 @@ namespace NeonCity
 
         void Update()
         {
+            using (UpdateMarker.Auto())
+                UpdateStreaming();
+        }
+
+        void UpdateStreaming()
+        {
             if (!initialized || target == null)
                 return;
 
@@ -128,7 +148,7 @@ namespace NeonCity
                 previousChunkCenter = center;
                 hasPreviousChunkCenter = true;
                 needsSchedule = true;
-                needsUnloadScan = true;
+                BeginUnloadScan();
             }
 
             if (movingFast != previousMovingFast)
@@ -153,7 +173,10 @@ namespace NeonCity
             }
 
             if (needsUnloadScan)
-                needsUnloadScan = UnloadOneOutsideRadius(center);
+            {
+                using (UnloadScanMarker.Auto())
+                    needsUnloadScan = UnloadOneOutsideRadius(center);
+            }
 
             if (hasLoadRetry)
             {
@@ -175,8 +198,10 @@ namespace NeonCity
             string bestAddress = null;
             int scanRadius = Mathf.Min(loadRadius + (movingFast ? directionalPrefetchRings : 0), unloadRadius);
 
-            for (int dx = -scanRadius; dx <= scanRadius; dx++)
+            using (CandidateSelectionMarker.Auto())
             {
+                for (int dx = -scanRadius; dx <= scanRadius; dx++)
+                {
                 for (int dz = -scanRadius; dz <= scanRadius; dz++)
                 {
                     int ring = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
@@ -210,6 +235,7 @@ namespace NeonCity
                         bestDistance = distance;
                         best = candidate;
                         bestAddress = address;
+                    }
                     }
                 }
             }
@@ -248,7 +274,8 @@ namespace NeonCity
         IEnumerator LoadRoutine(Vector2Int coordinate, string address)
         {
             busy = true;
-            pendingHandle = Addressables.InstantiateAsync(address, transform, false, false);
+            using (StartLoadMarker.Auto())
+                pendingHandle = Addressables.InstantiateAsync(address, transform, false, false);
             hasPendingHandle = true;
 
             yield return pendingHandle;
@@ -307,27 +334,44 @@ namespace NeonCity
             needsSchedule = true;
         }
 
+        void BeginUnloadScan()
+        {
+            unloadCandidates.Clear();
+            unloadCandidates.AddRange(chunks.Keys);
+            unloadCandidateIndex = 0;
+            needsUnloadScan = unloadCandidates.Count > 0;
+        }
+
         bool UnloadOneOutsideRadius(Vector2Int center)
         {
-            Vector2Int key = default;
-            bool found = false;
-
-            foreach (KeyValuePair<Vector2Int, ChunkView> pair in chunks)
+            int checks = 0;
+            while (unloadCandidateIndex < unloadCandidates.Count &&
+                   checks < MaxUnloadChecksPerFrame)
             {
-                if (Mathf.Abs(pair.Key.x - center.x) > unloadRadius ||
-                    Mathf.Abs(pair.Key.y - center.y) > unloadRadius)
-                {
-                    key = pair.Key;
-                    found = true;
-                    break;
-                }
+                Vector2Int coordinate = unloadCandidates[unloadCandidateIndex++];
+                checks++;
+
+                // The snapshot can outlive an entry if another lifecycle path released it.
+                if (!chunks.ContainsKey(coordinate))
+                    continue;
+
+                if (Mathf.Abs(coordinate.x - center.x) <= unloadRadius &&
+                    Mathf.Abs(coordinate.y - center.y) <= unloadRadius)
+                    continue;
+
+                // Keep unloading incremental: release at most one instance per frame.
+                UnloadChunk(coordinate);
+                break;
             }
 
-            if (!found)
-                return false;
+            bool hasMoreCandidates = unloadCandidateIndex < unloadCandidates.Count;
+            if (!hasMoreCandidates)
+            {
+                unloadCandidates.Clear();
+                unloadCandidateIndex = 0;
+            }
 
-            UnloadChunk(key);
-            return true;
+            return hasMoreCandidates;
         }
 
         void UnloadChunk(Vector2Int coordinate)
@@ -432,6 +476,8 @@ namespace NeonCity
             hasPreviousDirection = false;
             previousMovingFast = false;
             needsUnloadScan = false;
+            unloadCandidates.Clear();
+            unloadCandidateIndex = 0;
             hasLoadRetry = false;
             retryAt = 0f;
             retryDelay = InitialRetryDelay;
