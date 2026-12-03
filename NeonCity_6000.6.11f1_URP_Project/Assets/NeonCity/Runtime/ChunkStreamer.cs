@@ -44,6 +44,15 @@ namespace NeonCity
         Vector3 previousTargetPosition;
         bool hasPreviousTargetPosition;
 
+        // Candidate selection is only repeated when the streaming plan can have changed.
+        // A successful load dirties the plan so the next missing chunk is selected.
+        Vector2Int previousChunkCenter;
+        bool hasPreviousChunkCenter;
+        bool previousMovingFast;
+        Vector2 previousDirection;
+        bool hasPreviousDirection;
+        bool needsSchedule = true;
+
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
         public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
@@ -103,10 +112,40 @@ namespace NeonCity
             Vector2 direction = movingFast ? planarVelocity.normalized : Vector2.zero;
             Vector2Int center = ChunkAt(position);
 
+            if (!hasPreviousChunkCenter || center != previousChunkCenter)
+            {
+                previousChunkCenter = center;
+                hasPreviousChunkCenter = true;
+                needsSchedule = true;
+            }
+
+            if (movingFast != previousMovingFast)
+            {
+                previousMovingFast = movingFast;
+                needsSchedule = true;
+            }
+
+            if (movingFast)
+            {
+                // A direction change can alter which outer-ring chunk should be prefetched.
+                // Ignore tiny frame-to-frame noise to avoid rescanning while moving steadily.
+                if (!hasPreviousDirection || Vector2.Dot(direction, previousDirection) < 0.985f)
+                    needsSchedule = true;
+
+                previousDirection = direction;
+                hasPreviousDirection = true;
+            }
+            else
+            {
+                hasPreviousDirection = false;
+            }
+
             UnloadOneOutsideRadius(center);
 
-            if (busy || preloading)
+            if (busy || preloading || !needsSchedule)
                 return;
+
+            needsSchedule = false;
 
             Vector2Int best = default;
             int bestDistance = int.MaxValue;
@@ -181,6 +220,7 @@ namespace NeonCity
             }
 
             preloading = false;
+            needsSchedule = true;
         }
 
         IEnumerator LoadRoutine(Vector2Int coordinate, string address)
@@ -213,6 +253,7 @@ namespace NeonCity
             {
                 ReleaseHandle(completedHandle);
                 busy = false;
+                needsSchedule = true;
                 yield break;
             }
 
@@ -229,6 +270,7 @@ namespace NeonCity
             handles[coordinate] = completedHandle;
             RaiseLoaded(view);
             busy = false;
+            needsSchedule = true;
         }
 
         void UnloadOneOutsideRadius(Vector2Int center)
@@ -347,6 +389,11 @@ namespace NeonCity
             StopAllCoroutines();
             busy = false;
             preloading = false;
+            needsSchedule = true;
+            hasPreviousTargetPosition = false;
+            hasPreviousChunkCenter = false;
+            hasPreviousDirection = false;
+            previousMovingFast = false;
             ReleasePendingHandle();
             ReleaseAllLoadedChunks();
         }
