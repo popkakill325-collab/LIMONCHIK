@@ -1,63 +1,76 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using static NeonCity.WorldMath;
 using Debug = UnityEngine.Debug;
-using Random = UnityEngine.Random;
 
 namespace NeonCity
 {
     /// <summary>
-    /// Подгружает чанки вокруг target и выгружает дальние.
-    /// Генерация и построение ограничены бюджетом кадра; незавершённая загрузка безопасно отменяется.
+    /// Loads pre-baked chunk prefabs around the target. No procedural geometry is generated at runtime.
+    /// Each chunk is an independent Addressables instance and releases its dependencies when unloaded.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ChunkStreamer : MonoBehaviour
     {
         public WorldConfig config;
         public Transform target;
-        [Tooltip("Постепенно загрузить стартовую область после запуска, не блокируя главный поток.")]
+
+        [Tooltip("Load the start area from the baked manifest after the scene starts.")]
         public bool preloadAtStart = true;
 
         public event Action<ChunkView> ChunkLoaded;
         public event Action<ChunkView> ChunkUnloaded;
 
         readonly Dictionary<Vector2Int, ChunkView> chunks = new Dictionary<Vector2Int, ChunkView>();
-        ChunkBuilder builder;
-        GameObject pendingChunkRoot;
+        readonly Dictionary<Vector2Int, AsyncOperationHandle<GameObject>> handles =
+            new Dictionary<Vector2Int, AsyncOperationHandle<GameObject>>();
+
+        AsyncOperationHandle<GameObject> pendingHandle;
+        bool hasPendingHandle;
+        bool initialized;
         bool busy;
         bool preloading;
         int loadRadius;
         int unloadRadius;
-        float budgetMs;
 
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
-        public int ActiveSeed => NoiseUtil.Seed;
+        public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
 
         void Awake()
         {
             if (config == null)
             {
-                Debug.LogError("ChunkStreamer: назначьте WorldConfig.", this);
+                Debug.LogError("ChunkStreamer: assign a WorldConfig.", this);
+                enabled = false;
+                return;
+            }
+
+            if (config.bakedCity == null || config.bakedCity.chunks == null ||
+                config.bakedCity.chunks.Length == 0)
+            {
+                Debug.LogError(
+                    "ChunkStreamer: no baked city is assigned. Open Neon City > Bake City and bake a chunk region.",
+                    this);
                 enabled = false;
                 return;
             }
 
             loadRadius = Mathf.Clamp(config.loadRadius, 1, 4);
             unloadRadius = Mathf.Clamp(config.unloadRadius, loadRadius + 1, 6);
-            budgetMs = float.IsNaN(config.chunkBudgetMs) || float.IsInfinity(config.chunkBudgetMs)
-                ? 2f
-                : Mathf.Clamp(config.chunkBudgetMs, 0.1f, 10f);
-
-            NoiseUtil.Seed = config.seed != 0 ? config.seed : Random.Range(1, int.MaxValue);
-            builder = new ChunkBuilder(config);
+            NoiseUtil.Seed = config.bakedCity.seed;
+            initialized = true;
         }
 
-        void Start()
+        void OnEnable()
         {
+            if (!initialized)
+                return;
+
             if (preloadAtStart && target != null)
             {
                 preloading = true;
@@ -67,77 +80,61 @@ namespace NeonCity
 
         void Update()
         {
-            if (target == null) return;
+            if (!initialized || target == null)
+                return;
 
             Vector2Int center = ChunkAt(target.position);
+            UnloadOneOutsideRadius(center);
 
-            // Не изменяем Dictionary внутри foreach: удаление выполняется после выхода из перечислителя.
-            bool hasUnload = false;
-            Vector2Int unloadKey = default;
-            ChunkView unloadView = null;
+            if (busy || preloading)
+                return;
 
-            foreach (var pair in chunks)
-            {
-                if (Mathf.Abs(pair.Key.x - center.x) > unloadRadius ||
-                    Mathf.Abs(pair.Key.y - center.y) > unloadRadius)
-                {
-                    hasUnload = true;
-                    unloadKey = pair.Key;
-                    unloadView = pair.Value;
-                    break;
-                }
-            }
-
-            if (hasUnload)
-            {
-                chunks.Remove(unloadKey);
-                RaiseUnloaded(unloadView);
-                if (unloadView != null) Destroy(unloadView.gameObject);
-            }
-
-            if (busy || preloading) return;
-
-            // Ближайший отсутствующий чанк в квадрате loadRadius.
             Vector2Int best = default;
             int bestDistance = int.MaxValue;
+            string bestAddress = null;
 
             for (int dx = -loadRadius; dx <= loadRadius; dx++)
             {
                 for (int dz = -loadRadius; dz <= loadRadius; dz++)
                 {
                     Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
-                    int distance = dx * dx + dz * dz;
+                    if (chunks.ContainsKey(candidate) ||
+                        !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
+                        continue;
 
-                    if (!chunks.ContainsKey(candidate) && distance < bestDistance)
+                    int distance = dx * dx + dz * dz;
+                    if (distance < bestDistance)
                     {
                         bestDistance = distance;
                         best = candidate;
+                        bestAddress = address;
                     }
                 }
             }
 
             if (bestDistance != int.MaxValue)
-                StartCoroutine(LoadRoutine(best));
+                StartCoroutine(LoadRoutine(best, bestAddress));
         }
 
         IEnumerator PreloadRoutine()
         {
             Vector2Int center = ChunkAt(target.position);
 
-            // Загружаем от центра наружу. Каждый чанк проходит через тот же бюджетированный путь,
-            // что и обычная потоковая подгрузка.
             for (int ring = 0; ring <= loadRadius; ring++)
             {
                 for (int dx = -ring; dx <= ring; dx++)
                 {
                     for (int dz = -ring; dz <= ring; dz++)
                     {
-                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring) continue;
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
+                            continue;
 
                         Vector2Int coordinate = new Vector2Int(center.x + dx, center.y + dz);
-                        if (chunks.ContainsKey(coordinate)) continue;
+                        if (chunks.ContainsKey(coordinate) ||
+                            !config.bakedCity.TryGetAddress(coordinate.x, coordinate.y, out string address))
+                            continue;
 
-                        yield return StartCoroutine(LoadRoutine(coordinate));
+                        yield return StartCoroutine(LoadRoutine(coordinate, address));
                     }
                 }
             }
@@ -145,89 +142,93 @@ namespace NeonCity
             preloading = false;
         }
 
-        IEnumerator LoadRoutine(Vector2Int coordinate)
+        IEnumerator LoadRoutine(Vector2Int coordinate, string address)
         {
             busy = true;
-            Exception failure = null;
-            IEnumerator work = BuildChunkRoutine(coordinate);
+            pendingHandle = Addressables.InstantiateAsync(address, transform, false, true);
+            hasPendingHandle = true;
 
-            // Вызываем MoveNext отдельно, чтобы перехватить исключения из вложенного iterator.
-            // Нельзя помещать yield return в try/catch в C# iterator, поэтому обработка разделена.
-            while (true)
+            yield return pendingHandle;
+
+            AsyncOperationHandle<GameObject> completedHandle = pendingHandle;
+            pendingHandle = default;
+            hasPendingHandle = false;
+
+            if (completedHandle.Status != AsyncOperationStatus.Succeeded ||
+                completedHandle.Result == null)
             {
-                bool moved = false;
-                object current = null;
+                Exception exception = completedHandle.OperationException;
+                ReleaseHandle(completedHandle);
+                if (exception != null)
+                    Debug.LogException(exception, this);
+                else
+                    Debug.LogError("ChunkStreamer: failed to load chunk " + coordinate + " (" + address + ").", this);
 
-                try
-                {
-                    moved = work.MoveNext();
-                    if (moved) current = work.Current;
-                }
-                catch (Exception exception)
-                {
-                    failure = exception;
-                }
-
-                if (failure != null || !moved) break;
-                yield return current;
+                busy = false;
+                yield break;
             }
 
-            if (pendingChunkRoot != null)
+            if (!StillNeeded(coordinate))
             {
-                Destroy(pendingChunkRoot);
-                pendingChunkRoot = null;
+                ReleaseHandle(completedHandle);
+                busy = false;
+                yield break;
             }
 
-            if (failure != null)
-                Debug.LogException(failure, this);
+            ChunkView view = completedHandle.Result.GetComponent<ChunkView>();
+            if (view == null)
+            {
+                Debug.LogError("Chunk prefab has no ChunkView: " + address, completedHandle.Result);
+                ReleaseHandle(completedHandle);
+                busy = false;
+                yield break;
+            }
 
+            chunks[coordinate] = view;
+            handles[coordinate] = completedHandle;
+            RaiseLoaded(view);
             busy = false;
         }
 
-        IEnumerator BuildChunkRoutine(Vector2Int coordinate)
+        void UnloadOneOutsideRadius(Vector2Int center)
         {
-            var data = new ChunkData(coordinate.x, coordinate.y);
-            var stopwatch = Stopwatch.StartNew();
+            Vector2Int key = default;
+            bool found = false;
 
-            var generator = new ChunkGenerator(data).Run();
-            while (generator.MoveNext())
+            foreach (KeyValuePair<Vector2Int, ChunkView> pair in chunks)
             {
-                if (!StillNeeded(coordinate)) yield break;
-
-                if (stopwatch.Elapsed.TotalMilliseconds >= budgetMs)
+                if (Mathf.Abs(pair.Key.x - center.x) > unloadRadius ||
+                    Mathf.Abs(pair.Key.y - center.y) > unloadRadius)
                 {
-                    yield return null;
-                    stopwatch.Restart();
+                    key = pair.Key;
+                    found = true;
+                    break;
                 }
             }
 
-            if (!StillNeeded(coordinate)) yield break;
+            if (found)
+                UnloadChunk(key);
+        }
 
-            pendingChunkRoot = NewChunkObject(coordinate);
-            ChunkView view = pendingChunkRoot.AddComponent<ChunkView>();
-
-            IEnumerator build = builder.Build(data, view);
-            while (build.MoveNext())
+        void UnloadChunk(Vector2Int coordinate)
+        {
+            if (chunks.TryGetValue(coordinate, out ChunkView view))
             {
-                if (!StillNeeded(coordinate)) yield break;
-
-                if (stopwatch.Elapsed.TotalMilliseconds >= budgetMs)
-                {
-                    yield return null;
-                    stopwatch.Restart();
-                }
+                RaiseUnloaded(view);
+                chunks.Remove(coordinate);
             }
 
-            if (!StillNeeded(coordinate)) yield break;
-
-            chunks[coordinate] = view;
-            pendingChunkRoot = null;
-            RaiseLoaded(view);
+            if (handles.TryGetValue(coordinate, out AsyncOperationHandle<GameObject> handle))
+            {
+                handles.Remove(coordinate);
+                ReleaseHandle(handle);
+            }
         }
 
         bool StillNeeded(Vector2Int coordinate)
         {
-            if (target == null) return false;
+            if (target == null || !config.bakedCity.Contains(coordinate.x, coordinate.y))
+                return false;
 
             Vector2Int center = ChunkAt(target.position);
             return Mathf.Abs(coordinate.x - center.x) <= unloadRadius &&
@@ -239,13 +240,6 @@ namespace NeonCity
             return new Vector2Int(
                 Mathf.FloorToInt(position.x / CH),
                 Mathf.FloorToInt(position.z / CH));
-        }
-
-        GameObject NewChunkObject(Vector2Int coordinate)
-        {
-            var go = new GameObject($"Chunk {coordinate.x},{coordinate.y}");
-            go.transform.SetParent(transform, false);
-            return go;
         }
 
         void RaiseLoaded(ChunkView view)
@@ -260,38 +254,69 @@ namespace NeonCity
             catch (Exception exception) { Debug.LogException(exception, this); }
         }
 
+        static void ReleaseHandle(AsyncOperationHandle<GameObject> handle)
+        {
+            if (!handle.IsValid())
+                return;
+
+            if (handle.Status == AsyncOperationStatus.Succeeded && handle.Result != null)
+                Addressables.ReleaseInstance(handle);
+            else
+                Addressables.Release(handle);
+        }
+
+        static void ReleaseCancelledHandle(AsyncOperationHandle<GameObject> handle)
+        {
+            ReleaseHandle(handle);
+        }
+
+        void ReleaseAllLoadedChunks()
+        {
+            foreach (KeyValuePair<Vector2Int, ChunkView> pair in chunks)
+                RaiseUnloaded(pair.Value);
+
+            chunks.Clear();
+
+            foreach (KeyValuePair<Vector2Int, AsyncOperationHandle<GameObject>> pair in handles)
+                ReleaseHandle(pair.Value);
+
+            handles.Clear();
+        }
+
+        void ReleasePendingHandle()
+        {
+            if (!hasPendingHandle)
+                return;
+
+            AsyncOperationHandle<GameObject> handle = pendingHandle;
+            pendingHandle = default;
+            hasPendingHandle = false;
+
+            if (!handle.IsValid())
+                return;
+
+            if (handle.IsDone)
+                ReleaseHandle(handle);
+            else
+                handle.Completed += ReleaseCancelledHandle;
+        }
+
         void OnDisable()
         {
             StopAllCoroutines();
             busy = false;
             preloading = false;
-
-            // В случае отключения во время сборки корневой объект ещё не находится в словаре.
-            if (pendingChunkRoot != null)
-            {
-                Destroy(pendingChunkRoot);
-                pendingChunkRoot = null;
-            }
+            ReleasePendingHandle();
+            ReleaseAllLoadedChunks();
         }
 
         void OnDestroy()
         {
-            foreach (var pair in chunks)
-            {
-                RaiseUnloaded(pair.Value);
-                if (pair.Value != null) Destroy(pair.Value.gameObject);
-            }
-
-            chunks.Clear();
-
-            if (pendingChunkRoot != null)
-            {
-                Destroy(pendingChunkRoot);
-                pendingChunkRoot = null;
-            }
+            ReleasePendingHandle();
+            ReleaseAllLoadedChunks();
         }
 
-        /// <summary>Высота земли в мировой точке — для спавна игрока и транспорта.</summary>
+        /// <summary>Deterministic terrain height for gameplay systems that need ground placement.</summary>
         public static float GroundHeight(float x, float z) => Ground(x, z);
     }
 }
