@@ -6,6 +6,7 @@ on:
   # A cache miss falls back to EditMode; dispatch rebuilds the bake and runs full validation.
   push:
     branches:
+      - main
       - editor-baked-chunks
   workflow_dispatch:
 
