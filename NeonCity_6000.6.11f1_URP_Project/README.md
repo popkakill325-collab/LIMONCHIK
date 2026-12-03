@@ -52,7 +52,7 @@ ChunkStreamer больше не вызывает ChunkGenerator или ChunkBuil
 
 При повторном Bake старые сборки удаляются только после успешного назначения новой карты. Отмена или ошибка откатывает manifest и удаляет незавершённую сборку вместе с её Addressables entries.
 
-Для каждого prefab настроена отдельная Addressables bundle (Pack Separately), поэтому стример загружает только запрошенные чанки, а не всю карту сразу. Общие зависимости управляются Addressables; их реальное размещение по bundle нужно проверять в Build Layout после сборки контента. Радиусы Load Radius и Unload Radius находятся в DefaultWorldConfig.
+Для каждого chunk prefab создаётся отдельный Addressables bundle (Pack Separately). Общие зависимости, найденные в prefab-чанках (материалы, повторно используемые модели и их ресурсы), автоматически регистрируются в отдельной группе **NeonCity Shared Assets**, тоже с Pack Separately. Так повторно используемые ресурсы не копируются в каждый chunk bundle и загружаются как общие зависимости. Уникальные baked Mesh assets остаются в bundle своего чанка. После подключения реальных ассетов проверь Build Layout и Analyze → Check Duplicate Bundle Dependencies. Радиусы Load Radius и Unload Radius находятся в DefaultWorldConfig.
 
 ## Player build
 

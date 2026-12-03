@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
@@ -16,6 +17,7 @@ namespace NeonCity.Editor
     {
         const string BakedRoot = "Assets/NeonCity/BakedCity";
         const string AddressableGroupName = "NeonCity Baked Chunks";
+        const string SharedAddressableGroupName = "NeonCity Shared Assets";
         const double EditorWorkBudgetMs = 8.0;
 
         WorldConfig config;
@@ -208,6 +210,9 @@ namespace NeonCity.Editor
             List<string> prefabPaths = new List<string>();
             List<string> prefabAddresses = new List<string>();
             AddressableAssetSettings settings = null;
+            AddressableAssetGroup sharedGroup = null;
+            HashSet<string> desiredSharedGuids = null;
+            List<string> newlyAddedSharedGuids = new List<string>();
             BakedCityManifest previousManifest = config.bakedCity;
             int previousSeed = config.seed;
             bool bakeCommitted = false;
@@ -287,6 +292,10 @@ namespace NeonCity.Editor
                 status = "Registering Addressables...";
                 settings = GetOrCreateAddressablesSettings();
                 AddressableAssetGroup group = GetOrCreateChunkGroup(settings);
+                sharedGroup = GetOrCreateSharedAssetGroup(settings);
+                desiredSharedGuids = CollectSharedDependencyGuids(prefabPaths, buildRoot);
+                RegisterSharedDependencies(
+                    settings, sharedGroup, desiredSharedGuids, newlyAddedSharedGuids);
 
                 for (int i = 0; i < prefabPaths.Count; i++)
                 {
@@ -324,7 +333,7 @@ namespace NeonCity.Editor
                 // This prevents repeated test bakes from accumulating obsolete Addressables bundles.
                 try
                 {
-                    CleanupPreviousBuilds(settings, buildRoot);
+                    CleanupPreviousBuilds(settings, buildRoot, sharedGroup, desiredSharedGuids);
                     AssetDatabase.SaveAssets();
                     AssetDatabase.Refresh();
                 }
@@ -350,6 +359,12 @@ namespace NeonCity.Editor
 
                     if (settings != null)
                     {
+                        foreach (string guid in newlyAddedSharedGuids)
+                        {
+                            if (settings.FindAssetEntry(guid) != null)
+                                settings.RemoveAssetEntry(guid);
+                        }
+
                         foreach (string prefabPath in prefabPaths)
                         {
                             string guid = AssetDatabase.AssetPathToGUID(prefabPath);
@@ -387,7 +402,11 @@ namespace NeonCity.Editor
             }
         }
 
-        static void CleanupPreviousBuilds(AddressableAssetSettings settings, string activeBuildRoot)
+        static void CleanupPreviousBuilds(
+            AddressableAssetSettings settings,
+            string activeBuildRoot,
+            AddressableAssetGroup sharedGroup,
+            HashSet<string> desiredSharedGuids)
         {
             string buildsRoot = BakedRoot + "/Builds";
             if (!AssetDatabase.IsValidFolder(buildsRoot))
@@ -411,6 +430,19 @@ namespace NeonCity.Editor
                 }
 
                 AssetDatabase.DeleteAsset(buildFolder);
+            }
+
+            if (sharedGroup != null && desiredSharedGuids != null)
+            {
+                List<AddressableAssetEntry> existingEntries =
+                    new List<AddressableAssetEntry>(sharedGroup.entries);
+                foreach (AddressableAssetEntry entry in existingEntries)
+                {
+                    if (entry != null && !desiredSharedGuids.Contains(entry.guid))
+                        settings.RemoveAssetEntry(entry.guid);
+                }
+
+                EditorUtility.SetDirty(sharedGroup);
             }
 
             EditorUtility.SetDirty(settings);
@@ -498,6 +530,87 @@ namespace NeonCity.Editor
             AssetDatabase.CreateAsset(copy, path);
             cache.Add(source, copy);
             return copy;
+        }
+
+        static HashSet<string> CollectSharedDependencyGuids(
+            List<string> prefabPaths,
+            string buildRoot)
+        {
+            HashSet<string> guids = new HashSet<string>();
+            string chunksPrefix = buildRoot + "/Chunks/";
+            string meshesPrefix = buildRoot + "/Meshes/";
+
+            foreach (string prefabPath in prefabPaths)
+            {
+                string[] dependencies = AssetDatabase.GetDependencies(prefabPath, true);
+                foreach (string dependencyPath in dependencies)
+                {
+                    if (string.IsNullOrEmpty(dependencyPath) ||
+                        !dependencyPath.StartsWith("Assets/", StringComparison.Ordinal) ||
+                        dependencyPath.StartsWith(chunksPrefix, StringComparison.Ordinal) ||
+                        dependencyPath.StartsWith(meshesPrefix, StringComparison.Ordinal))
+                        continue;
+
+                    string extension = Path.GetExtension(dependencyPath).ToLowerInvariant();
+                    if (extension == ".cs" || extension == ".asmdef" || extension == ".dll")
+                        continue;
+
+                    Type assetType = AssetDatabase.GetMainAssetTypeAtPath(dependencyPath);
+                    if (assetType == null || typeof(MonoScript).IsAssignableFrom(assetType))
+                        continue;
+
+                    string guid = AssetDatabase.AssetPathToGUID(dependencyPath);
+                    if (!string.IsNullOrEmpty(guid))
+                        guids.Add(guid);
+                }
+            }
+
+            return guids;
+        }
+
+        static void RegisterSharedDependencies(
+            AddressableAssetSettings settings,
+            AddressableAssetGroup sharedGroup,
+            HashSet<string> desiredGuids,
+            List<string> newlyAddedGuids)
+        {
+            foreach (string guid in desiredGuids)
+            {
+                // Preserve assets already owned by another Addressables group.
+                if (settings.FindAssetEntry(guid) != null)
+                    continue;
+
+                AddressableAssetEntry entry = settings.CreateOrMoveEntry(guid, sharedGroup);
+                entry.address = "NeonCity/Shared/" + guid;
+                settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, entry, true);
+                newlyAddedGuids.Add(guid);
+            }
+        }
+
+        static AddressableAssetGroup GetOrCreateSharedAssetGroup(AddressableAssetSettings settings)
+        {
+            AddressableAssetGroup group = settings.FindGroup(SharedAddressableGroupName);
+            if (group == null)
+            {
+                group = settings.CreateGroup(
+                    SharedAddressableGroupName,
+                    false,
+                    false,
+                    true,
+                    null,
+                    typeof(BundledAssetGroupSchema),
+                    typeof(ContentUpdateGroupSchema));
+            }
+
+            BundledAssetGroupSchema schema = group.GetSchema<BundledAssetGroupSchema>();
+            if (schema == null)
+                schema = group.AddSchema<BundledAssetGroupSchema>();
+
+            // Shared materials, prefabs and their textures get their own dependency bundles.
+            schema.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
+            EditorUtility.SetDirty(group);
+            EditorUtility.SetDirty(schema);
+            return group;
         }
 
         static AddressableAssetSettings GetOrCreateAddressablesSettings()
