@@ -7,7 +7,6 @@ on:
   push:
     branches:
       - main
-      - editor-baked-chunks
   workflow_dispatch:
 
 permissions:
@@ -20,7 +19,9 @@ concurrency:
 
 jobs:
   compile:
-    if: github.event_name == 'push'
+    # Full validation already compiles the project and runs packed PlayMode tests.
+    # Avoid starting a second Unity editor/license session for the same push.
+    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-validation]')
     name: Fast feedback - compile and cache-gated ChunkStreamer PlayMode
     runs-on: ubuntu-latest
     timeout-minutes: 45
