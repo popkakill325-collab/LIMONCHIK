@@ -1,0 +1,69 @@
+using System.Collections;
+using UnityEngine;
+using static NeonCity.WorldMath;
+
+namespace NeonCity
+{
+    /// <summary>
+    /// Игровой режим: ждёт стартовый чанк, ставит машину игрока на правую полосу магистрали, отключает камеру-исследователя,
+    /// переключает стриминг на машину и включает трафик. Создаётся сам после загрузки сцены, если есть Resources/NeonCityGameplayConfig.
+    /// </summary>
+    public sealed class NeonCityGameplay : MonoBehaviour
+    {
+        /// <summary>Тесты стриминга выключают автозапуск: они двигают цель напрямую.</summary>
+        public static bool AutoStart = true;
+
+        public ChunkStreamer streamer;
+        public NeonCityGameplayConfig config;
+        public GameObject Car { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (!AutoStart) return;
+            var s = FindAnyObjectByType<ChunkStreamer>();
+            if (s == null || !s.enabled || FindAnyObjectByType<NeonCityGameplay>() != null) return;
+            var cfg = Resources.Load<NeonCityGameplayConfig>("NeonCityGameplayConfig");
+            if (cfg == null || cfg.carPrefab == null)
+            {
+                Debug.LogWarning("[NeonCity] Игровой режим не запущен: нет Resources/NeonCityGameplayConfig или в нём не назначена машина.");
+                return;
+            }
+            var go = new GameObject("Neon City Gameplay");
+            var g = go.AddComponent<NeonCityGameplay>();
+            g.streamer = s;
+            g.config = cfg;
+        }
+
+        IEnumerator Start()
+        {
+            // Старт: правая полоса магистрали в одной из ближайших к началу координат дорог, сразу за перекрёстком, курс +Z
+            float x = LnX(0) + LANE, z = LnZ(0) + Rw(0) + 70f;
+            var chunk = new Vector2Int(Mathf.FloorToInt(x / CH), Mathf.FloorToInt(z / CH));
+
+            float waited = 0f;
+            while (!streamer.Chunks.ContainsKey(chunk) && waited < 60f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Vector3 pos = streamer.UnitsToWorld(x, z) + Vector3.up * 1.2f;
+            Car = Instantiate(config.carPrefab, pos, Quaternion.identity);
+            Car.name = "Player Car";
+
+            var explorer = FindAnyObjectByType<NeonCityExplorer>();
+            if (explorer != null) explorer.gameObject.SetActive(false);   // у машины своя камера и AudioListener
+            streamer.target = Car.transform;
+
+            if (config.enableTraffic)
+            {
+                var traffic = gameObject.AddComponent<TrafficSystem>();
+                traffic.streamer = streamer;
+                traffic.target = Car.transform;
+                traffic.maxCars = config.maxTraffic;
+                if (config.trafficPrefabs != null && config.trafficPrefabs.Length > 0) traffic.carPrefabs = config.trafficPrefabs;
+            }
+        }
+    }
+}
