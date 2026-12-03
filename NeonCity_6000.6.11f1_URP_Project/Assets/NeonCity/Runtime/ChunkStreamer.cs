@@ -52,6 +52,7 @@ namespace NeonCity
         Vector2 previousDirection;
         bool hasPreviousDirection;
         bool needsSchedule = true;
+        bool needsUnloadScan;
 
         const float InitialRetryDelay = 1f;
         const float MaxRetryDelay = 30f;
@@ -127,7 +128,7 @@ namespace NeonCity
                 previousChunkCenter = center;
                 hasPreviousChunkCenter = true;
                 needsSchedule = true;
-                UnloadOneOutsideRadius(center);
+                needsUnloadScan = true;
             }
 
             if (movingFast != previousMovingFast)
@@ -150,6 +151,9 @@ namespace NeonCity
             {
                 hasPreviousDirection = false;
             }
+
+            if (needsUnloadScan)
+                needsUnloadScan = UnloadOneOutsideRadius(center);
 
             if (hasLoadRetry)
             {
@@ -303,7 +307,7 @@ namespace NeonCity
             needsSchedule = true;
         }
 
-        void UnloadOneOutsideRadius(Vector2Int center)
+        bool UnloadOneOutsideRadius(Vector2Int center)
         {
             Vector2Int key = default;
             bool found = false;
@@ -319,8 +323,11 @@ namespace NeonCity
                 }
             }
 
-            if (found)
-                UnloadChunk(key);
+            if (!found)
+                return false;
+
+            UnloadChunk(key);
+            return true;
         }
 
         void UnloadChunk(Vector2Int coordinate)
@@ -424,6 +431,7 @@ namespace NeonCity
             hasPreviousChunkCenter = false;
             hasPreviousDirection = false;
             previousMovingFast = false;
+            needsUnloadScan = false;
             hasLoadRetry = false;
             retryAt = 0f;
             retryDelay = InitialRetryDelay;
