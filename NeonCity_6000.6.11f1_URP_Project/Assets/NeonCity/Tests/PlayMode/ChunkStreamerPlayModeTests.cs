@@ -125,27 +125,27 @@ namespace NeonCity.Tests
             Vector2Int newCenter = new Vector2Int(5, initialCenter.y);
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 4/6: moving target and checking forward prefetch.");
 
-            // The test runner uses a headless Editor and frame pacing can vary substantially.
-            // Keep the movement direction branch deterministic; this test targets directional
-            // candidate selection, not the configured speed threshold.
-            streamer.prefetchSpeedThreshold = 0.1f;
+            // Move above the configured runtime threshold without relying on frame rate.
+            // The streamer derives velocity from frame displacement / Time.deltaTime.
+            float prefetchTestSpeed = streamer.prefetchSpeedThreshold + 2f;
             streamer.target.position += Vector3.right * (WorldMath.CH * 5f);
             yield return null;
 
-            // Keep moving fast inside the new chunk so direction-aware prefetch remains active.
-            for (int frame = 0; frame < 90; frame++)
-            {
-                streamer.target.position += Vector3.right * 2f;
-                yield return null;
-            }
+            Assert.That(streamer.directionalPrefetchRings, Is.GreaterThanOrEqualTo(1),
+                "Directional prefetch must include at least one ring outside the load radius.");
 
+            // This test coordinate must exist in the baked manifest; otherwise it would
+            // test the city boundary rather than directional prefetch behavior.
             Vector2Int forwardPrefetch = new Vector2Int(newCenter.x + 2, newCenter.y);
-            yield return WaitUntil(
-                () => streamer.Chunks.ContainsKey(newCenter) &&
-                      streamer.Chunks.ContainsKey(forwardPrefetch),
-                45f,
-                () => "Streamer did not load the new center and the chunk two cells ahead while moving. " +
-                      DescribeStreamingState(streamer, newCenter, forwardPrefetch));
+            Assert.That(
+                streamer.config.bakedCity.TryGetAddress(forwardPrefetch.x, forwardPrefetch.y, out string forwardAddress),
+                Is.True,
+                "Forward-prefetch coordinate " + forwardPrefetch + " is missing from the baked manifest.");
+
+            // Continue at a frame-rate-independent speed just above the production threshold.
+            // This keeps directional prefetch active without crossing another chunk boundary.
+            yield return WaitForForwardPrefetchWhileMoving(
+                streamer, newCenter, forwardPrefetch, prefetchTestSpeed, 45f);
             Debug.Log("[ChunkStreamer CI] PASS 4/6: new center and forward-prefetch chunk are loaded.");
 
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 5/6: verifying unload events for the previous area.");
@@ -217,6 +217,31 @@ namespace NeonCity.Tests
                    "; loaded coordinates: [" + string.Join("; ", loaded) + "]" +
                    "; target position: " + streamer.target.position +
                    "; prefetch threshold: " + streamer.prefetchSpeedThreshold + ".";
+        }
+
+        static IEnumerator WaitForForwardPrefetchWhileMoving(
+            ChunkStreamer streamer,
+            Vector2Int expectedCenter,
+            Vector2Int expectedForward,
+            float movementSpeed,
+            float timeoutSeconds)
+        {
+            float deadline = Time.realtimeSinceStartup + timeoutSeconds;
+
+            while (Time.realtimeSinceStartup < deadline &&
+                   (!streamer.Chunks.ContainsKey(expectedCenter) ||
+                    !streamer.Chunks.ContainsKey(expectedForward)))
+            {
+                streamer.target.position += Vector3.right * (movementSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            Assert.That(
+                streamer.Chunks.ContainsKey(expectedCenter) &&
+                streamer.Chunks.ContainsKey(expectedForward),
+                Is.True,
+                "Streamer did not load the new center and the chunk two cells ahead while moving. " +
+                DescribeStreamingState(streamer, expectedCenter, expectedForward));
         }
 
         static IEnumerator WaitUntil(Func<bool> condition, float timeoutSeconds, string failureMessage)

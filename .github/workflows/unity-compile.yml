@@ -2,6 +2,7 @@ name: Unity Fast Feedback and Full Validation
 
 on:
   # Pushes run compile + ChunkStreamer PlayMode against a compatible cached bake.
+  # A push commit marked [full-validation] also runs the complete bake/build gate once.
   # A cache miss falls back to EditMode; dispatch rebuilds the bake and runs full validation.
   push:
     branches:
@@ -151,7 +152,7 @@ jobs:
 
   bake-build-playmode:
     name: Full validation - bake 225 chunks, Addressables, Linux Player and streaming
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -234,6 +235,19 @@ jobs:
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
+          # The bake-cache restore intentionally materializes generated Assets before this action.
+          allowDirtyBuild: true
+
+      - name: Save reusable baked city and packed Addressables cache
+        if: success() && steps.baked-city-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
+            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
+            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
+            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
+          key: ${{ steps.baked-city-cache.outputs.cache-primary-key }}
 
       - name: Run PlayMode streaming tests against packed Addressables bundles
         uses: game-ci/unity-test-runner@v4.4.0
@@ -251,17 +265,6 @@ jobs:
           dockerCpuLimit: 2
           customParameters: -buildTarget StandaloneLinux64 -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
           artifactsPath: artifacts-playmode
-
-      - name: Save reusable baked city and packed Addressables cache
-        if: success() && steps.baked-city-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity
-            NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
-            NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
-            NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: ${{ steps.baked-city-cache.outputs.cache-primary-key }}
 
       - name: Upload Linux Player, Addressables report and validation logs
         if: always()
