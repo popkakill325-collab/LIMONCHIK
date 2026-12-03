@@ -22,6 +22,7 @@ namespace NeonCity
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
         Transform root;
+        MeshBuilder buildingCollider;
 
         public ChunkBuilder(WorldConfig config) { cfg = config; }
 
@@ -53,6 +54,7 @@ namespace NeonCity
         public IEnumerator Build(ChunkData data, ChunkView view)
         {
             layers = new Dictionary<string, Layer>();
+            buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
 
@@ -134,7 +136,18 @@ namespace NeonCity
                 yield return null;
             }
 
+            if (buildingCollider.VertexCount > 0)
+            {
+                Mesh collisionMesh = buildingCollider.ToMesh("building_collision");
+                view.meshes.Add(collisionMesh);
+
+                GameObject collisionObject = new GameObject("collision_buildings");
+                collisionObject.transform.SetParent(root, false);
+                collisionObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
+            }
+
             layers = null;
+            buildingCollider = null;
         }
 
         static int LotSurface(LotType type)
@@ -235,6 +248,15 @@ namespace NeonCity
         void BuildBuilding(BuildingData building)
         {
             Vector2 center = building.rect.Center;
+
+            // One simplified combined collision mesh per chunk; rendering meshes stay separate.
+            buildingCollider.Box(
+                center.x,
+                building.baseY - 3f,
+                center.y,
+                building.rect.w,
+                building.height + 3f,
+                building.rect.d);
 
             if (building.house && cfg.housePrefabs != null && cfg.housePrefabs.Length > 0)
             {

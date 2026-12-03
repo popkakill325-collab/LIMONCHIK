@@ -112,7 +112,7 @@ namespace NeonCity
             int bestDistance = int.MaxValue;
             float bestScore = float.MaxValue;
             string bestAddress = null;
-            int scanRadius = loadRadius + (movingFast ? directionalPrefetchRings : 0);
+            int scanRadius = Mathf.Min(loadRadius + (movingFast ? directionalPrefetchRings : 0), unloadRadius);
 
             for (int dx = -scanRadius; dx <= scanRadius; dx++)
             {
