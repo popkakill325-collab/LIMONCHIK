@@ -1,17 +1,29 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace NeonCity
 {
-    /// <summary>Висит на корне чанка. Хранит данные и владеет процедурными мешами — уничтожает их при выгрузке (без утечек).</summary>
-    public class ChunkView : MonoBehaviour
+    /// <summary>
+    /// Runtime handle for a baked chunk. Geometry and materials are persistent prefab assets;
+    /// only the small road graph is retained as gameplay metadata.
+    /// </summary>
+    public sealed class ChunkView : MonoBehaviour
     {
-        public ChunkData data;
-        public readonly List<Mesh> meshes = new List<Mesh>();
+        public int cx;
+        public int cz;
+        public RoadLine[] roadSegments = new RoadLine[0];
+        public Vector3[] shopPoints = new Vector3[0];
+
+        [NonSerialized] public ChunkData data;
+        [NonSerialized] public readonly List<Mesh> meshes = new List<Mesh>();
 
         void OnDestroy()
         {
-            foreach (var m in meshes) if (m != null) Destroy(m);
+            // Baked prefabs have no transient meshes in this list. Legacy-built chunks can own them.
+            foreach (Mesh mesh in meshes)
+                if (mesh != null) Destroy(mesh);
+
             meshes.Clear();
         }
     }

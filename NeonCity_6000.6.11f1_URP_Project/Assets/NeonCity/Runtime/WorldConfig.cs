@@ -41,6 +41,10 @@ namespace NeonCity
 
         public bool terrainCollider = true;
 
+        [Header("Запечённый город")]
+        [Tooltip("Manifest готовых Addressables-чанков. Создаётся командой Neon City > Bake City.")]
+        public BakedCityManifest bakedCity;
+
         [Header("Материалы поверхностей (порядок = SurfaceKind)")]
         [Tooltip("Terrain, Road, Sidewalk, Park, Meadow, House, Forest, Plaza, Parking, Industrial, Shop, Marking, MarkingWhite")]
         public Material[] surfaces;
