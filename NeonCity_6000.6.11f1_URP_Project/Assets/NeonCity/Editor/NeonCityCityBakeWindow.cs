@@ -207,6 +207,10 @@ namespace NeonCity.Editor
             List<BakedChunkEntry> manifestEntries = new List<BakedChunkEntry>();
             List<string> prefabPaths = new List<string>();
             List<string> prefabAddresses = new List<string>();
+            AddressableAssetSettings settings = null;
+            BakedCityManifest previousManifest = config.bakedCity;
+            int previousSeed = config.seed;
+            bool bakeCommitted = false;
 
             previousActiveScene = SceneManager.GetActiveScene();
 
@@ -281,7 +285,7 @@ namespace NeonCity.Editor
                 }
 
                 status = "Registering Addressables...";
-                AddressableAssetSettings settings = GetOrCreateAddressablesSettings();
+                settings = GetOrCreateAddressablesSettings();
                 AddressableAssetGroup group = GetOrCreateChunkGroup(settings);
 
                 for (int i = 0; i < prefabPaths.Count; i++)
@@ -314,6 +318,21 @@ namespace NeonCity.Editor
                 EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
+                bakeCommitted = true;
+
+                // Remove older generated maps only after the new manifest is safely assigned.
+                // This prevents repeated test bakes from accumulating obsolete Addressables bundles.
+                try
+                {
+                    CleanupPreviousBuilds(settings, buildRoot);
+                    AssetDatabase.SaveAssets();
+                    AssetDatabase.Refresh();
+                }
+                catch (Exception cleanupException)
+                {
+                    Debug.LogWarning("Neon City: new bake is valid, but old bake cleanup failed. " +
+                                     cleanupException.Message);
+                }
 
                 status = "Bake complete: " + manifestEntries.Count + " chunks";
                 progress = 1f;
@@ -321,6 +340,31 @@ namespace NeonCity.Editor
             finally
             {
                 DestroyTemporaryRoot();
+
+                if (!bakeCommitted)
+                {
+                    // Roll back the manifest assignment and remove any partial Addressables entries.
+                    config.bakedCity = previousManifest;
+                    config.seed = previousSeed;
+                    EditorUtility.SetDirty(config);
+
+                    if (settings != null)
+                    {
+                        foreach (string prefabPath in prefabPaths)
+                        {
+                            string guid = AssetDatabase.AssetPathToGUID(prefabPath);
+                            if (!string.IsNullOrEmpty(guid) && settings.FindAssetEntry(guid) != null)
+                                settings.RemoveAssetEntry(guid);
+                        }
+
+                        EditorUtility.SetDirty(settings);
+                    }
+
+                    if (AssetDatabase.IsValidFolder(buildRoot))
+                        AssetDatabase.DeleteAsset(buildRoot);
+
+                    AssetDatabase.SaveAssets();
+                }
 
                 if (hasBakeScene && bakeScene.IsValid() && bakeScene.isLoaded)
                 {
@@ -341,6 +385,35 @@ namespace NeonCity.Editor
                 materialAssets.Clear();
                 EditorUtility.ClearProgressBar();
             }
+        }
+
+        static void CleanupPreviousBuilds(AddressableAssetSettings settings, string activeBuildRoot)
+        {
+            string buildsRoot = BakedRoot + "/Builds";
+            if (!AssetDatabase.IsValidFolder(buildsRoot))
+                return;
+
+            string[] buildFolders = AssetDatabase.GetSubFolders(buildsRoot);
+            foreach (string buildFolder in buildFolders)
+            {
+                if (string.Equals(buildFolder, activeBuildRoot, StringComparison.Ordinal))
+                    continue;
+
+                string chunksFolder = buildFolder + "/Chunks";
+                if (AssetDatabase.IsValidFolder(chunksFolder))
+                {
+                    string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { chunksFolder });
+                    foreach (string guid in prefabGuids)
+                    {
+                        if (settings.FindAssetEntry(guid) != null)
+                            settings.RemoveAssetEntry(guid);
+                    }
+                }
+
+                AssetDatabase.DeleteAsset(buildFolder);
+            }
+
+            EditorUtility.SetDirty(settings);
         }
 
         void PersistMeshesAndMaterials(
