@@ -261,7 +261,7 @@ jobs:
             NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Config/DefaultWorldConfig.asset
             NeonCity_6000.6.11f1_URP_Project/Assets/AddressableAssetsData
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
-          key: neon-city-bake-v1-${{ runner.os }}-unity-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/ChunkStreamer.cs.meta', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/**', '!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests.meta', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**', '.github/workflows/unity-compile.yml') }}
+          key: ${{ steps.baked-city-cache.outputs.cache-primary-key }}
 
       - name: Upload Linux Player, Addressables report and validation logs
         if: always()

@@ -25,7 +25,7 @@ namespace NeonCity.Tests
                 () => (streamer = UnityEngine.Object.FindAnyObjectByType<ChunkStreamer>()) != null,
                 30f,
                 "NeonCity scene did not create its ChunkStreamer.");
-            Debug.Log("[ChunkStreamer CI] PASS 1/6: ChunkStreamer exists.");
+            Debug.Log("[ChunkStreamer CI] INFO: ChunkStreamer instance found; validating its config and manifest.");
 
             Assert.That(streamer.enabled, Is.True, "ChunkStreamer was disabled during Awake.");
             Assert.That(streamer.config, Is.Not.Null, "WorldConfig is not assigned.");
@@ -49,7 +49,7 @@ namespace NeonCity.Tests
                     "Manifest contains duplicate Addressables addresses.");
             }
 
-            Debug.Log("[ChunkStreamer CI] PASS 2/6: 225 manifest entries and unique addresses validated.");
+            Debug.Log("[ChunkStreamer CI] PASS 1/6: streamer config and 225 unique manifest entries validated.");
 
             Vector2Int initialCenter = new Vector2Int(
                 Mathf.FloorToInt(streamer.target.position.x / WorldMath.CH),
