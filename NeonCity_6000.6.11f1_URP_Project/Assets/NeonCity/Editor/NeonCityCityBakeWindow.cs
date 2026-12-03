@@ -39,6 +39,100 @@ namespace NeonCity.Editor
         readonly Dictionary<Material, Material> materialAssets = new Dictionary<Material, Material>();
         readonly HashSet<Material> temporaryMaterials = new HashSet<Material>();
 
+
+        /// <summary>
+        /// Deterministic CI entry point. Runs the exact editor bake pipeline without opening
+        /// an EditorWindow or relying on manual clicks, then validates the manifest and entries.
+        /// </summary>
+        public static BakedCityManifest BakeCityForCi()
+        {
+            const string configPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
+            WorldConfig bakeConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(configPath);
+            if (bakeConfig == null)
+                throw new InvalidOperationException("CI bake cannot load WorldConfig at " + configPath);
+
+            NeonCityCityBakeWindow runner = CreateInstance<NeonCityCityBakeWindow>();
+            runner.config = bakeConfig;
+            runner.seed = bakeConfig.seed;
+            runner.minChunkX = -7;
+            runner.maxChunkX = 7;
+            runner.minChunkZ = -7;
+            runner.maxChunkZ = 7;
+            runner.materialAssets.Clear();
+            runner.temporaryMaterials.Clear();
+
+            IEnumerator routine = runner.BakeRoutine();
+            int yieldedSteps = 0;
+            try
+            {
+                while (routine.MoveNext())
+                {
+                    yieldedSteps++;
+                    if (yieldedSteps % 100 == 0)
+                        Debug.Log("Neon City CI bake progress: " + runner.status + " (" +
+                                  Mathf.RoundToInt(runner.progress * 100f) + "%)");
+                }
+            }
+            finally
+            {
+                if (routine is IDisposable disposable)
+                    disposable.Dispose();
+                DestroyImmediate(runner);
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            BakedCityManifest manifest = bakeConfig.bakedCity;
+            if (manifest == null)
+                throw new InvalidOperationException("CI bake finished without assigning a BakedCityManifest.");
+
+            const int expectedChunks = 225;
+            if (manifest.chunks == null || manifest.chunks.Length != expectedChunks ||
+                manifest.minChunkX != -7 || manifest.maxChunkX != 7 ||
+                manifest.minChunkZ != -7 || manifest.maxChunkZ != 7)
+            {
+                throw new InvalidOperationException(
+                    "CI bake produced an unexpected region. Expected 225 chunks with bounds -7..7.");
+            }
+
+            HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
+            HashSet<string> addresses = new HashSet<string>();
+            foreach (BakedChunkEntry entry in manifest.chunks)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.address) ||
+                    !coordinates.Add(entry.coordinate) || !addresses.Add(entry.address))
+                {
+                    throw new InvalidOperationException(
+                        "CI bake manifest contains a null entry, duplicate coordinate/address, or empty address.");
+                }
+            }
+
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            AddressableAssetGroup chunkGroup = settings != null
+                ? settings.FindGroup(AddressableGroupName)
+                : null;
+            if (chunkGroup == null)
+                throw new InvalidOperationException("CI bake did not create the chunk Addressables group.");
+
+            HashSet<string> registeredAddresses = new HashSet<string>();
+            foreach (AddressableAssetEntry entry in chunkGroup.entries)
+                if (entry != null && !string.IsNullOrWhiteSpace(entry.address))
+                    registeredAddresses.Add(entry.address);
+
+            if (registeredAddresses.Count != expectedChunks)
+                throw new InvalidOperationException(
+                    "Expected exactly 225 chunk Addressables entries, found " + registeredAddresses.Count + ".");
+
+            foreach (string address in addresses)
+                if (!registeredAddresses.Contains(address))
+                    throw new InvalidOperationException("Manifest address is not registered in Addressables: " + address);
+
+            Debug.Log("Neon City CI bake validated: " + manifest.chunks.Length +
+                      " unique chunks, seed " + manifest.seed + ", build " + manifest.buildId + ".");
+            return manifest;
+        }
+
         [MenuItem("Neon City/Bake City")]
         static void OpenWindow()
         {
