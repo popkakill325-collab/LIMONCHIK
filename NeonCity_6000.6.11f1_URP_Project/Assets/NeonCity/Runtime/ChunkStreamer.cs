@@ -37,6 +37,13 @@ namespace NeonCity
         int loadRadius;
         int unloadRadius;
 
+        [Header("Directional prefetch")]
+        [Min(0f)] public float prefetchSpeedThreshold = 18f;
+        [Range(0, 2)] public int directionalPrefetchRings = 1;
+
+        Vector3 previousTargetPosition;
+        bool hasPreviousTargetPosition;
+
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
         public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
@@ -83,7 +90,19 @@ namespace NeonCity
             if (!initialized || target == null)
                 return;
 
-            Vector2Int center = ChunkAt(target.position);
+            Vector3 position = target.position;
+            Vector3 velocity = hasPreviousTargetPosition
+                ? (position - previousTargetPosition) / Mathf.Max(Time.deltaTime, 0.0001f)
+                : Vector3.zero;
+
+            previousTargetPosition = position;
+            hasPreviousTargetPosition = true;
+
+            Vector2 planarVelocity = new Vector2(velocity.x, velocity.z);
+            bool movingFast = planarVelocity.sqrMagnitude >= prefetchSpeedThreshold * prefetchSpeedThreshold;
+            Vector2 direction = movingFast ? planarVelocity.normalized : Vector2.zero;
+            Vector2Int center = ChunkAt(position);
+
             UnloadOneOutsideRadius(center);
 
             if (busy || preloading)
@@ -91,20 +110,36 @@ namespace NeonCity
 
             Vector2Int best = default;
             int bestDistance = int.MaxValue;
+            float bestScore = float.MaxValue;
             string bestAddress = null;
+            int scanRadius = loadRadius + (movingFast ? directionalPrefetchRings : 0);
 
-            for (int dx = -loadRadius; dx <= loadRadius; dx++)
+            for (int dx = -scanRadius; dx <= scanRadius; dx++)
             {
-                for (int dz = -loadRadius; dz <= loadRadius; dz++)
+                for (int dz = -scanRadius; dz <= scanRadius; dz++)
                 {
+                    int ring = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
+                    bool insideCore = ring <= loadRadius;
+                    Vector2 offset = new Vector2(dx, dz);
+                    float forwardDot = movingFast && offset.sqrMagnitude > 0f
+                        ? Vector2.Dot(direction, offset.normalized)
+                        : 0f;
+                    bool forwardPrefetch = movingFast && !insideCore &&
+                                           ring <= scanRadius && forwardDot >= 0.35f;
+
+                    if (!insideCore && !forwardPrefetch)
+                        continue;
+
                     Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
                     if (chunks.ContainsKey(candidate) ||
                         !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
                         continue;
 
                     int distance = dx * dx + dz * dz;
-                    if (distance < bestDistance)
+                    float score = distance - (forwardPrefetch ? forwardDot * 0.1f : 0f);
+                    if (score < bestScore)
                     {
+                        bestScore = score;
                         bestDistance = distance;
                         best = candidate;
                         bestAddress = address;
@@ -145,7 +180,7 @@ namespace NeonCity
         IEnumerator LoadRoutine(Vector2Int coordinate, string address)
         {
             busy = true;
-            pendingHandle = Addressables.InstantiateAsync(address, transform, false, true);
+            pendingHandle = Addressables.InstantiateAsync(address, transform, false, false);
             hasPendingHandle = true;
 
             yield return pendingHandle;

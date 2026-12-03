@@ -20,10 +20,10 @@ namespace NeonCity.Editor
 
         WorldConfig config;
         int seed = 314159;
-        int minChunkX = -3;
-        int maxChunkX = 2;
-        int minChunkZ = -3;
-        int maxChunkZ = 2;
+        int minChunkX = -7;
+        int maxChunkX = 7;
+        int minChunkZ = -7;
+        int maxChunkZ = 7;
 
         IEnumerator bakeRoutine;
         bool baking;
@@ -118,7 +118,7 @@ namespace NeonCity.Editor
                 if (total > 0 && total <= 4096)
                 {
                     EditorGUILayout.HelpBox(
-                        "Default 6×6 = 36 chunks. Increase bounds for a larger finite map. At the current 0.2 m/world-unit scale, 15×15 chunks is about 2.07 km².",
+                        "Default 15×15 = 225 chunks, approximately 1.44×1.44 km = 2.07 km². Reduce bounds for a smaller test bake.",
                         MessageType.None);
                 }
                 else
@@ -244,6 +244,7 @@ namespace NeonCity.Editor
                         view.cx = cx;
                         view.cz = cz;
                         view.roadSegments = data.roads.ToArray();
+                        view.shopPoints = data.shopPoints.ToArray();
 
                         status = "Building meshes for chunk " + cx + ", " + cz;
                         IEnumerator build = new ChunkBuilder(config).Build(data, view);
