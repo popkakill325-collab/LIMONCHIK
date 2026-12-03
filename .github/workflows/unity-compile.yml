@@ -7,6 +7,14 @@ on:
   push:
     branches:
       - main
+    # Unity CI is expensive: skip documentation, archive and repository-only changes.
+    # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
+    paths:
+      - '.github/workflows/unity-compile.yml'
+      - '.gitattributes'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
   workflow_dispatch:
 
 permissions:
