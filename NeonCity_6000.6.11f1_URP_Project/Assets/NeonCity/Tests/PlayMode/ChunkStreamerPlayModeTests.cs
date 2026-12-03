@@ -111,6 +111,11 @@ namespace NeonCity.Tests
             };
 
             Vector2Int newCenter = new Vector2Int(5, initialCenter.y);
+
+            // The test runner uses a headless Editor and frame pacing can vary substantially.
+            // Keep the movement direction branch deterministic; this test targets directional
+            // candidate selection, not the configured speed threshold.
+            streamer.prefetchSpeedThreshold = 0.1f;
             streamer.target.position += Vector3.right * (WorldMath.CH * 5f);
             yield return null;
 
@@ -126,7 +131,8 @@ namespace NeonCity.Tests
                 () => streamer.Chunks.ContainsKey(newCenter) &&
                       streamer.Chunks.ContainsKey(forwardPrefetch),
                 45f,
-                "Streamer did not load the new center and the chunk two cells ahead while moving.");
+                () => "Streamer did not load the new center and the chunk two cells ahead while moving. " +
+                      DescribeStreamingState(streamer, newCenter, forwardPrefetch));
 
             foreach (Vector2Int coordinate in initialRegion)
             {
@@ -157,13 +163,38 @@ namespace NeonCity.Tests
                 "Addressables chunk handles remain represented by loaded runtime chunks.");
         }
 
+        static string DescribeStreamingState(
+            ChunkStreamer streamer,
+            Vector2Int expectedCenter,
+            Vector2Int expectedForward)
+        {
+            List<string> loaded = new List<string>();
+            foreach (KeyValuePair<Vector2Int, ChunkView> pair in streamer.Chunks)
+                loaded.Add(pair.Key.x + "," + pair.Key.y);
+            loaded.Sort(StringComparer.Ordinal);
+
+            return "Center " + expectedCenter + " loaded: " +
+                   streamer.Chunks.ContainsKey(expectedCenter) +
+                   "; forward " + expectedForward + " loaded: " +
+                   streamer.Chunks.ContainsKey(expectedForward) +
+                   "; loaded count: " + streamer.LoadedChunkCount +
+                   "; loaded coordinates: [" + string.Join("; ", loaded) + "]" +
+                   "; target position: " + streamer.target.position +
+                   "; prefetch threshold: " + streamer.prefetchSpeedThreshold + ".";
+        }
+
         static IEnumerator WaitUntil(Func<bool> condition, float timeoutSeconds, string failureMessage)
+        {
+            return WaitUntil(condition, timeoutSeconds, () => failureMessage);
+        }
+
+        static IEnumerator WaitUntil(Func<bool> condition, float timeoutSeconds, Func<string> failureMessage)
         {
             float deadline = Time.realtimeSinceStartup + timeoutSeconds;
             while (!condition() && Time.realtimeSinceStartup < deadline)
                 yield return null;
 
-            Assert.That(condition(), Is.True, failureMessage);
+            Assert.That(condition(), Is.True, failureMessage());
         }
     }
 }

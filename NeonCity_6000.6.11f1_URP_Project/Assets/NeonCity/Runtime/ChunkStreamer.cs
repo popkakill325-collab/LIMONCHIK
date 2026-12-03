@@ -136,7 +136,13 @@ namespace NeonCity
                         continue;
 
                     int distance = dx * dx + dz * dz;
-                    float score = distance - (forwardPrefetch ? forwardDot * 0.1f : 0f);
+
+                    // When moving, prioritize chunks in front of the target over lateral and
+                    // rear neighbors. Give the first forward prefetch ring enough priority to
+                    // load immediately after the near forward cell instead of after the whole
+                    // surrounding square has been filled.
+                    float score = distance - (movingFast ? forwardDot * 1.5f : 0f) -
+                                  (forwardPrefetch ? 2.5f : 0f);
                     if (score < bestScore)
                     {
                         bestScore = score;
