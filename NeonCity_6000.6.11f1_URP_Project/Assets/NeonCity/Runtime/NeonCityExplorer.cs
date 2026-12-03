@@ -35,7 +35,7 @@ namespace NeonCity
             Vector3 angles = transform.eulerAngles;
             yaw = angles.y;
             pitch = NormalizePitch(angles.x);
-            streamer = FindFirstObjectByType<ChunkStreamer>();
+            streamer = FindAnyObjectByType<ChunkStreamer>();
         }
 
         void Update()
