@@ -206,6 +206,26 @@ class JapaneseCatalogTests(unittest.TestCase):
             radial = (center_x - 1.5, center_z - 2.5)
             self.assertGreater(normal[0] * radial[0] + normal[2] * radial[1], 0.0)
 
+    def test_box_faces_have_outward_winding(self):
+        part = kit.Part("Box_Winding")
+        part.box(-1.0, -2.0, 0.5, 2.0, 3.0, 4.5, "NC_JP_metal")
+        center = (0.5, 0.5, 2.5)
+        self.assertEqual(len(part.faces), 6)
+
+        for face in part.faces:
+            a, b, c = (part.verts[index] for index in face[:3])
+            ab = tuple(b[i] - a[i] for i in range(3))
+            ac = tuple(c[i] - a[i] for i in range(3))
+            normal = (
+                ab[1] * ac[2] - ab[2] * ac[1],
+                ab[2] * ac[0] - ab[0] * ac[2],
+                ab[0] * ac[1] - ab[1] * ac[0],
+            )
+            centroid = tuple(sum(part.verts[index][axis] for index in face) / len(face)
+                              for axis in range(3))
+            outward = tuple(centroid[i] - center[i] for i in range(3))
+            self.assertGreater(sum(normal[i] * outward[i] for i in range(3)), 0.0)
+
     def test_torus_x_winding_is_outward_for_positive_and_negative_centers(self):
         for center_y in (-0.70, 0.70):
             part = kit.Part("Torus_Winding")
