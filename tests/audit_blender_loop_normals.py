@@ -22,8 +22,14 @@ import validate_glb_export as glb_validator
 
 def audit_mesh(mesh, label):
     mesh.update()
-    mesh.calc_normals_split()
     mesh.calc_loop_triangles()
+
+    # Blender 4.5 exposes split corner normals through Mesh.corner_normals.
+    # Mesh.calc_normals_split() and MeshLoop.normal were removed; reading the
+    # evaluated corner-normal collection avoids relying on the old API.
+    corner_normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+    mesh.corner_normals.foreach_get("vector", corner_normals)
+    corner_normals = corner_normals.reshape(len(mesh.loops), 3)
 
     candidates = []
     for triangle in mesh.loop_triangles:
@@ -31,10 +37,7 @@ def audit_mesh(mesh, label):
         vertex_indices = [mesh.loops[index].vertex_index for index in loop_indices]
         points = [mesh.vertices[index].co for index in vertex_indices]
         geometric = (points[1] - points[0]).cross(points[2] - points[0])
-        averaged = sum(
-            (mesh.loops[index].normal for index in loop_indices),
-            Vector((0.0, 0.0, 0.0)),
-        )
+        averaged = Vector(corner_normals[list(loop_indices)].sum(axis=0))
         if geometric.length > 1e-10 and averaged.length > 1e-6:
             alignment = geometric.dot(averaged) / (geometric.length * averaged.length)
             if alignment < -0.25:
