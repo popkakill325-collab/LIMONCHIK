@@ -69,8 +69,8 @@ Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,09
 
 References:
 - [Khronos glTF 2.0 — coordinate system, geometry and facing](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
-- [Blender 4.5 — glTF 2.0 exporter, mesh triangulation and normals](https://docs.blender.org/manual/en/4.5/addons/import_export/scene_gltf2.html)
-- [Blender exporter implementation — mesh gathering](https://github.com/blender/blender/blob/bd29083c3cbe989d9de4f9d54233bff6294df230/scripts/addons_core/io_scene_gltf2/blender/exp/obj_data.py)
+- [Blender 4.0 — glTF 2.0 exporter, mesh triangulation and normals](https://docs.blender.org/manual/en/4.0/addons/import_export/scene_gltf2.html)
+- [Blender exporter implementation — mesh gathering](https://github.com/blender/blender-addons/blob/v4.0.2/io_scene_gltf2/blender/exp/gltf2_blender_gather_primitives.py)
 
 ### Independent glTF specification validation
 
