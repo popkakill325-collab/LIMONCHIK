@@ -65,6 +65,7 @@ def report_mesh_validation(mesh, label):
                 label, changed, before, after
             )
         )
+        return changed
     finally:
         bpy.data.meshes.remove(probe)
 
@@ -79,7 +80,8 @@ def audit_part(part):
         for loop_index, uv in zip(polygon.loop_indices, face_uvs):
             uv_layer.data[loop_index].uv = uv
 
-    report_mesh_validation(mesh, part.name + " before BMesh")
+    if report_mesh_validation(mesh, part.name + " before BMesh"):
+        raise RuntimeError("Invalid source mesh before BMesh triangulation: " + part.name)
     source_candidates = audit_mesh(mesh, part.name + " before BMesh")
 
     bm = bmesh.new()
@@ -95,8 +97,8 @@ def audit_part(part):
     finally:
         bm.free()
     mesh.update()
-    report_mesh_validation(mesh, part.name + " after BMesh")
-
+    if report_mesh_validation(mesh, part.name + " after BMesh"):
+        raise RuntimeError("Invalid mesh after BMesh triangulation: " + part.name)
     triangulated_candidates = audit_mesh(mesh, part.name + " after BMesh")
     bpy.data.meshes.remove(mesh)
     return source_candidates, triangulated_candidates
