@@ -45,6 +45,7 @@ class JapaneseCatalogTests(unittest.TestCase):
             "JP_ConvenienceStore_01",
             "JP_VendingMachine_01",
             "JP_UtilityPole_01",
+            "JP_ZelkovaTree_01",
             "JP_BusStop_01",
             "JP_Bench_01",
             "JP_StreetSegment_10x20",
