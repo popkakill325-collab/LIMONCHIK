@@ -202,7 +202,7 @@
 - Валидация также проверяет целочисленность сегментов и конечность центра примитива.
 - Добавлены тесты для трёх осей, обеих вершин конуса, прямого/обратного порядка границ и outward winding боковых треугольников.
 - Документация закрепляет правило: winding проверяется в экспортированном пространстве с учётом determinant полного node transform. Blender triangulates quads/ngons; сравнение плоской нормали треугольника со сглаженной vertex normal само по себе не доказывает ошибку.
-- Источники: Khronos glTF 2.0 specification; Blender 4.5 glTF exporter manual и exporter implementation; Unity 6.0 MeshCollider readability/cooking manual.
+- Источники: Khronos glTF 2.0 specification; Blender 4.0 glTF exporter manual и Blender 4.0.2 exporter implementation; Unity 6.0 MeshCollider readability/cooking manual.
 - CI run [47419222445](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47419222445): Python geometry/asset contract завершился успешно. Blender export job ещё выполняется; Unity job зависит от него. Итоговый GLB/Unity статус пока не подтверждён.
 
 - Исправлена concurrency-политика тяжёлого Blender/Unity workflow: `cancel-in-progress: false` не позволяет новому push прерывать уже выполняющийся run. Ограничение GitHub concurrency остаётся: одновременно допускается один running и один pending run; новый push может заменить предыдущий pending run. Поэтому не обещать очередь всех промежуточных commits — проверять актуальный HEAD.
@@ -224,3 +224,5 @@
 
 - Подтверждение из лога run [47422435476](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47422435476): CLI v0.1.73 завершился до запуска Unity с `Unknown argument: noCoverageEnabled`. Это был именно известный GameCI #347, а не ошибка проекта. Проверен исходник CLI v0.1.73: `src/cli.ts` использует `.env('GAME_CI')`, а `DockerTestOptions` определяет `coverageEnabled`, поэтому `GAME_CI_COVERAGE_ENABLED=false` поддерживается и не требует неизвестного флага.
 - Новые прогоны с исправленным env workaround: generator [47423141307](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47423141307) и Unity fast feedback [47423190062](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47423190062). Они являются первыми корректными проверками этой конфигурации.
+
+- Сверил CI фактически установленную версию Blender по логу run 47420958776: `Blender 4.0.2`. Ссылки в asset-import guide приведены к версии 4.0 manual и tag `blender-addons/v4.0.2`, включая точный `gltf2_blender_gather_primitives.py`; больше не ссылаемся на 4.5/main как будто это версия CI.
