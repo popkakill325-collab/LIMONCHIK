@@ -112,7 +112,7 @@ namespace NeonCity.Editor
 
         static bool BuildPrefab(string glbPath, Scene previewScene)
         {
-            string sidecarPath = Path.ChangeExtension(glbPath, ".neoncity.json");
+            string sidecarPath = Path.ChangeExtension(ToAbsoluteProjectPath(glbPath), ".neoncity.json");
             if (!File.Exists(sidecarPath))
                 throw new FileNotFoundException("Matching sidecar was not found.", sidecarPath);
 
@@ -274,6 +274,15 @@ namespace NeonCity.Editor
             if (!hasBounds)
                 throw new InvalidDataException("Imported GLB contains no MeshFilter geometry.");
             return result;
+        }
+
+        static string ToAbsoluteProjectPath(string assetPath)
+        {
+            if (Path.IsPathRooted(assetPath))
+                return assetPath;
+
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            return Path.GetFullPath(Path.Combine(projectRoot, assetPath));
         }
 
         static string SanitizeFileName(string value)
