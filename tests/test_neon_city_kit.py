@@ -105,8 +105,36 @@ class JapaneseCatalogTests(unittest.TestCase):
                 self.assertGreater(bounds[5] - bounds[2], 0)
 
                 self.assertIsNotNone(asset.collider)
-                for axis in range(3):
-                    self.assertLess(asset.collider[axis], asset.collider[axis + 3])
+                collider = manifest["collider"]
+                if asset.collider_type == "box":
+                    self.assertEqual(collider["type"], "box")
+                    for axis in range(3):
+                        self.assertLess(asset.collider[axis], asset.collider[axis + 3])
+                    self.assertTrue(all(value > 0 for value in collider["size"]))
+                elif asset.collider_type == "mesh":
+                    self.assertEqual(collider["type"], "mesh")
+                    self.assertTrue(collider["parts"])
+                    self.assertTrue(set(collider["parts"]).issubset(set(manifest["parts"])))
+                else:
+                    self.fail("unsupported collider type: " + asset.collider_type)
+
+    def test_street_uses_surface_mesh_colliders_not_a_solid_slab(self):
+        street = next(asset for asset in self.assets if asset.name == "JP_StreetSegment_10x20")
+        manifest = kit.asset_manifest(street)
+        self.assertEqual(manifest["collider"]["type"], "mesh")
+        self.assertEqual(
+            manifest["collider"]["parts"],
+            ["Asphalt", "Sidewalks", "Curbs"],
+        )
+
+    def test_generator_never_clears_the_user_scene(self):
+        import inspect
+
+        main_source = inspect.getsource(kit.main)
+        reset_source = inspect.getsource(kit.reset_generated_collection)
+        self.assertIn("reset_generated_collection(bpy.context.scene)", main_source)
+        self.assertIn("NeonCityKit_Generated", reset_source)
+        self.assertNotIn("for o in list(bpy.data.objects)", main_source)
 
     def test_wheel_nodes_match_unity_traffic_lookup_contract(self):
         for vehicle in (kit.car("sedan"), kit.pickup(), kit.bus()):
