@@ -204,3 +204,5 @@
 - Документация закрепляет правило: winding проверяется в экспортированном пространстве с учётом determinant полного node transform. Blender triangulates quads/ngons; сравнение плоской нормали треугольника со сглаженной vertex normal само по себе не доказывает ошибку.
 - Источники: Khronos glTF 2.0 specification; Blender 4.5 glTF exporter manual и exporter implementation; Unity 6.0 MeshCollider readability/cooking manual.
 - CI run [47419222445](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47419222445): Python geometry/asset contract завершился успешно. Blender export job ещё выполняется; Unity job зависит от него. Итоговый GLB/Unity статус пока не подтверждён.
+
+- Найдена причина повторных отмен CI: `concurrency.cancel-in-progress: true` прерывал активные Blender/Unity jobs при каждом новом push в ту же ветку. Для этой тяжёлой последовательной проверки установлено `false`: новые запуски теперь ждут завершения текущего, а не убивают его посреди установки Blender/экспорта. Это устраняет подтверждённую причину отмен, но не гарантирует отсутствие внешних runner/license ошибок.
