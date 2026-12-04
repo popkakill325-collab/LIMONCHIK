@@ -139,6 +139,13 @@ class JapaneseCatalogTests(unittest.TestCase):
                             )
                             self.assertGreater(area2, 1e-9, "degenerate polygon in " + part.name)
 
+                    canonical_faces = [tuple(sorted(face)) for face in part.faces]
+                    self.assertEqual(
+                        len(canonical_faces),
+                        len(set(canonical_faces)),
+                        "duplicate faces in " + asset.name + "/" + part.name,
+                    )
+
     def test_every_japanese_asset_has_meter_metadata(self):
         for asset in self.assets:
             with self.subTest(asset=asset.name):
