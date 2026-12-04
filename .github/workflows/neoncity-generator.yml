@@ -73,6 +73,9 @@ jobs:
           sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
 
+      - name: Audit source loop normals in isolated Blender process
+        run: blender --background --factory-startup --python-exit-code 1 --python tests/audit_blender_loop_normals.py
+
       - name: Generate the Japanese production catalog
         run: |
           output="$RUNNER_TEMP/neoncity-glb"
