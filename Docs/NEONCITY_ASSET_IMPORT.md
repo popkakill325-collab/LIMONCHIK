@@ -86,7 +86,7 @@ Reference:
 
 ### Pinned Blender exporter toolchain
 
-CI uses the official Blender 4.5.17 Linux x64 archive rather than the Ubuntu distribution package. The distro package on the current runner resolves to Blender 4.5.2, which is an older exporter implementation and is not an acceptable implicit toolchain upgrade/downgrade.
+CI uses the official Blender 4.5.17 Linux x64 archive rather than relying on the Ubuntu distribution package. The runner image's package version is not the pinned production toolchain and must not silently change the exported assets.
 
 - Archive: [Blender 4.5.17 Linux x64](https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz)
 - SHA-256: `b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0b8d`
