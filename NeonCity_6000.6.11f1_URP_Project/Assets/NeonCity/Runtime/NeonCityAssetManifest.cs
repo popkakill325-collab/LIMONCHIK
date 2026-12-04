@@ -18,12 +18,12 @@ namespace NeonCity
         public float[] lotSizeMeters;
         public NeonCityAssetPart[] parts;
         public NeonCityAssetCollider collider;
+        public NeonCityAssetModule module;
 
         public static bool TryParse(string json, out NeonCityAssetManifest manifest, out string error)
         {
             manifest = null;
             error = null;
-
             if (string.IsNullOrWhiteSpace(json))
             {
                 error = "Manifest JSON is empty.";
@@ -45,20 +45,17 @@ namespace NeonCity
                 error = "Manifest JSON produced a null object.";
                 return false;
             }
-
             if (!manifest.TryValidate(out error))
             {
                 manifest = null;
                 return false;
             }
-
             return true;
         }
 
         public bool TryValidate(out string error)
         {
             error = null;
-
             if (schemaVersion != 1)
                 return Fail("Unsupported manifest schemaVersion: " + schemaVersion, out error);
             if (string.IsNullOrWhiteSpace(assetName))
@@ -71,10 +68,8 @@ namespace NeonCity
                 return Fail("unityUnitsPerMeter must equal 1.", out error);
             if (string.IsNullOrWhiteSpace(frontAxis))
                 return Fail("frontAxis is required.", out error);
-
             if (pivot == null || !IsVector3(pivot.localPosition))
                 return Fail("pivot.localPosition must contain three finite numbers.", out error);
-
             if (bounds == null || !IsVector3(bounds.min) || !IsVector3(bounds.max) || !IsVector3(bounds.size))
                 return Fail("bounds min/max/size must contain three finite numbers.", out error);
 
@@ -89,7 +84,6 @@ namespace NeonCity
                 (lotSizeMeters.Length != 2 || !IsFinite(lotSizeMeters[0]) ||
                  !IsFinite(lotSizeMeters[1]) || lotSizeMeters[0] <= 0f || lotSizeMeters[1] <= 0f))
                 return Fail("lotSizeMeters must contain two positive finite values.", out error);
-
             if (parts == null || parts.Length == 0)
                 return Fail("At least one renderable part is required.", out error);
 
@@ -104,7 +98,6 @@ namespace NeonCity
 
             if (collider == null)
                 return Fail("Collider contract is required.", out error);
-
             if (string.Equals(collider.type, "box", StringComparison.Ordinal))
             {
                 if (!IsVector3(collider.center) || !IsVector3(collider.size))
@@ -116,10 +109,14 @@ namespace NeonCity
             {
                 if (collider.parts == null || collider.parts.Length == 0)
                     return Fail("Mesh collider requires at least one source part.", out error);
+                var colliderParts = new HashSet<string>(StringComparer.Ordinal);
                 for (int i = 0; i < collider.parts.Length; i++)
                 {
-                    if (!partNames.Contains(collider.parts[i]))
-                        return Fail("Mesh collider references an unknown part: " + collider.parts[i], out error);
+                    string partName = collider.parts[i];
+                    if (string.IsNullOrWhiteSpace(partName) || !partNames.Contains(partName))
+                        return Fail("Mesh collider references an unknown part: " + partName, out error);
+                    if (!colliderParts.Add(partName))
+                        return Fail("Mesh collider contains a duplicate part: " + partName, out error);
                 }
             }
             else
@@ -127,6 +124,8 @@ namespace NeonCity
                 return Fail("Unsupported collider type: " + collider.type, out error);
             }
 
+            if (module != null && !module.TryValidate(out error))
+                return false;
             return true;
         }
 
@@ -136,22 +135,92 @@ namespace NeonCity
             return false;
         }
 
-        static bool IsVector3(float[] values)
+        internal static bool IsVector3(float[] values)
         {
             return values != null && values.Length == 3 &&
                    IsFinite(values[0]) && IsFinite(values[1]) && IsFinite(values[2]);
         }
 
-        static bool IsFinite(float value)
+        internal static bool IsFinite(float value)
         {
             return !float.IsNaN(value) && !float.IsInfinity(value);
         }
     }
 
-    /// <summary>
-    /// Coordinate conversion shared by asset importers and tests.
-    /// Blender local space is Z-up; glTF/Unity asset space is Y-up.
-    /// </summary>
+    [Serializable]
+    public sealed class NeonCityAssetModule
+    {
+        public string family;
+        public string role;
+        public string variant;
+        public float[] footprintMeters;
+        public float gridMeters;
+        public float moduleHeightMeters;
+        public string frontAxis;
+        public string pivotType;
+        public NeonCityAssetSnapPoint[] snapPoints;
+        public string[] compatibleWith;
+        public string[] materialSet;
+
+        public bool TryValidate(out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(family) || string.IsNullOrWhiteSpace(role) ||
+                string.IsNullOrWhiteSpace(variant))
+                return Fail("module family, role and variant are required.", out error);
+            if (footprintMeters == null || footprintMeters.Length != 2 ||
+                !NeonCityAssetManifest.IsFinite(footprintMeters[0]) ||
+                !NeonCityAssetManifest.IsFinite(footprintMeters[1]) ||
+                footprintMeters[0] <= 0f || footprintMeters[1] <= 0f)
+                return Fail("module.footprintMeters must contain two positive finite values.", out error);
+            if (!NeonCityAssetManifest.IsFinite(gridMeters) || gridMeters <= 0f)
+                return Fail("module.gridMeters must be positive and finite.", out error);
+            if (!NeonCityAssetManifest.IsFinite(moduleHeightMeters) || moduleHeightMeters <= 0f)
+                return Fail("module.moduleHeightMeters must be positive and finite.", out error);
+            if (string.IsNullOrWhiteSpace(frontAxis) || string.IsNullOrWhiteSpace(pivotType))
+                return Fail("module.frontAxis and module.pivotType are required.", out error);
+            if (snapPoints == null || snapPoints.Length < 2)
+                return Fail("module.snapPoints must contain bottom and top connection points.", out error);
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < snapPoints.Length; i++)
+            {
+                NeonCityAssetSnapPoint point = snapPoints[i];
+                if (point == null || string.IsNullOrWhiteSpace(point.name) || !names.Add(point.name))
+                    return Fail("module.snapPoints contains an invalid or duplicate name.", out error);
+                if (!NeonCityAssetManifest.IsVector3(point.positionMeters) ||
+                    !NeonCityAssetManifest.IsVector3(point.normal))
+                    return Fail("module snap point positionMeters and normal must be finite Vector3 values.", out error);
+                float length = Mathf.Sqrt(point.normal[0] * point.normal[0] +
+                                          point.normal[1] * point.normal[1] +
+                                          point.normal[2] * point.normal[2]);
+                if (Mathf.Abs(length - 1f) > 0.001f)
+                    return Fail("module snap point normal must be normalized.", out error);
+                if (point.accepts == null)
+                    return Fail("module snap point accepts must be an array.", out error);
+            }
+
+            if (compatibleWith == null || materialSet == null)
+                return Fail("module.compatibleWith and module.materialSet must be arrays.", out error);
+            return true;
+        }
+
+        static bool Fail(string message, out string error)
+        {
+            error = message;
+            return false;
+        }
+    }
+
+    [Serializable]
+    public sealed class NeonCityAssetSnapPoint
+    {
+        public string name;
+        public float[] positionMeters;
+        public float[] normal;
+        public string[] accepts;
+    }
+
     public static class NeonCityAssetCoordinates
     {
         public static Vector3 BlenderPositionToUnity(Vector3 value)
