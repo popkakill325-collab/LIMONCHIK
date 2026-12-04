@@ -19,6 +19,9 @@ namespace NeonCity.Tests
             "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\"}]," +
             "\"collider\":{\"type\":\"box\",\"center\":[2.5,5,4.5],\"size\":[5,10,9]}}";
 
+        const string ValidModuleJson =
+            @"{""family"":""jp_shop_house_5x10"",""role"":""upper_floor.residential"",""variant"":""front_balcony"",""footprintMeters"":[5,10],""gridMeters"":1,""moduleHeightMeters"":2.82,""frontAxis"":""-Y"",""pivotType"":""lot_front_left_ground"",""snapPoints"":[{""name"":""stack_bottom"",""positionMeters"":[0,0,0],""normal"":[0,0,-1],""accepts"":[""ground_floor.shop""]},{""name"":""stack_top"",""positionMeters"":[0,0,2.82],""normal"":[0,0,1],""accepts"":[""roof.flat_urban""]}],""compatibleWith"":[""upper_floor.residential"",""roof.flat_urban""],""materialSet"":[""NC_JP_wood"",""NC_JP_glass""]}";
+
         [Test]
         public void BlenderPositionAndSizeConvertToUnityYUpWithoutScale()
         {
@@ -46,6 +49,39 @@ namespace NeonCity.Tests
             Assert.That(manifest.assetName, Is.EqualTo("JP_TestShop"));
             Assert.That(manifest.collider.type, Is.EqualTo("box"));
             Assert.That(manifest.bounds.size[0], Is.EqualTo(5.2f).Within(0.0001f));
+        }
+
+        [Test]
+        public void ModuleConnectionContractIsDeserializedAndValidated()
+        {
+            string json = ValidBoxManifest.Replace(
+                @"""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}",
+                @"""module"":" + ValidModuleJson + @",""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}");
+
+            bool parsed = NeonCityAssetManifest.TryParse(
+                json, out NeonCityAssetManifest manifest, out string error);
+
+            Assert.That(parsed, Is.True, error);
+            Assert.That(manifest.module.family, Is.EqualTo("jp_shop_house_5x10"));
+            Assert.That(manifest.module.role, Is.EqualTo("upper_floor.residential"));
+            Assert.That(manifest.module.snapPoints, Has.Length.EqualTo(2));
+            Assert.That(manifest.module.snapPoints[1].positionMeters[2], Is.EqualTo(2.82f).Within(0.0001f));
+            Assert.That(manifest.module.compatibleWith, Does.Contain("roof.flat_urban"));
+            Assert.That(manifest.module.materialSet, Does.Contain("NC_JP_glass"));
+        }
+
+        [Test]
+        public void InvalidModuleSnapNormalIsRejected()
+        {
+            string module = ValidModuleJson.Replace(@"""normal"":[0,0,1]", @"""normal"":[0,0,2]");
+            string json = ValidBoxManifest.Replace(
+                @"""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}",
+                @"""module"":" + module + @",""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}");
+
+            bool parsed = NeonCityAssetManifest.TryParse(json, out _, out string error);
+
+            Assert.That(parsed, Is.False);
+            Assert.That(error, Does.Contain("normalized"));
         }
 
         [Test]
