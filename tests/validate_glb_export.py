@@ -56,7 +56,8 @@ def main():
             assert all(value > 0 for value in collider["size"]), glb_path.name
         elif collider["type"] == "mesh":
             assert collider["parts"], glb_path.name
-            assert set(collider["parts"]).issubset(set(manifest["parts"])), glb_path.name
+            part_nodes = {part["nodeName"] for part in manifest["parts"]}
+            assert set(collider["parts"]).issubset(part_nodes), glb_path.name
         else:
             raise AssertionError(f"{glb_path.name}: unknown collider type {collider['type']}")
 
@@ -79,7 +80,8 @@ def main():
             assert all(p.get("attributes") for p in primitives), glb_path.name
 
         node_names = {node.get("name") for node in nodes}
-        missing_parts = set(manifest["parts"]) - node_names
+        expected_parts = {part["nodeName"] for part in manifest["parts"]}
+        missing_parts = expected_parts - node_names
         assert not missing_parts, f"{glb_path.name}: sidecar parts missing from GLB: {missing_parts}"
 
         total_meshes += len(meshes)
