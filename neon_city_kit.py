@@ -239,7 +239,7 @@ class Part:
                 return (u, v, w)
             if axis == "x":
                 return (w, u, v)
-            return (v, w, u)   # 'y'
+            return (u, w, v)   # 'y': c=(x,z), w=y
         cu, cv = c
         ang = [2 * math.pi * i / n for i in range(n)]
         b = [P(cu + r0 * math.cos(a), cv + r0 * math.sin(a), a0) for a in ang]
