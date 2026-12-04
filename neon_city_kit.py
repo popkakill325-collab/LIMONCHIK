@@ -2109,7 +2109,20 @@ def render_japanese_street_preview(scene, collection, output_path):
             background.inputs["Strength"].default_value = 0.65
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     bpy.ops.render.render(write_still=True)
-    return output_path
+
+    # Second view isolates the west-side shop-house frontage. This prevents a long,
+    # centered road perspective from hiding whether the actual facade has enough craft.
+    camera.location = (8.6, -1.5, 5.2)
+    shop_target = Vector((0.55, 2.45, 5.15))
+    camera.rotation_euler = (shop_target - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 48.0
+    detail_path = os.path.join(
+        os.path.dirname(os.path.abspath(output_path)),
+        "neoncity_jp_shopfront_detail.png"
+    )
+    scene.render.filepath = detail_path
+    bpy.ops.render.render(write_still=True)
+    return output_path, detail_path
 
 
 def parse_args(argv):
@@ -2198,8 +2211,10 @@ def main():
 
     if args["render_preview"]:
         preview_path = os.path.join(args["out"], "neoncity_jp_reference_street.png")
-        render_japanese_street_preview(bpy.context.scene, collection, preview_path)
-        print("Превью улицы:", os.path.abspath(preview_path))
+        street_preview, shopfront_preview = render_japanese_street_preview(
+            bpy.context.scene, collection, preview_path)
+        print("Превью улицы:", os.path.abspath(street_preview))
+        print("Крупный план фасада:", os.path.abspath(shopfront_preview))
 
     print("\n".join(report))
     if args["export"]:
