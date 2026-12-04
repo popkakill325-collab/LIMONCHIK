@@ -1689,8 +1689,8 @@ def jp_city_bicycle(name="JP_CityBicycle_01"):
     frame.rod((x - 0.18, 0.02, 0.58), (x + 0.18, 0.02, 0.58), 0.025, "NC_JP_metal", 8)
     drivetrain = A.part("Drivetrain")
     drivetrain.frustum("x", (0.02, 0.39), 0.0, 0.32, 0.17, 0.17, 16, "NC_JP_metal")
-    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
-    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.12), 0.022, "NC_JP_metal", 8)
+    # One continuous crank arm avoids coincident, oppositely wound caps at the shared axle.
+    drivetrain.rod((x, 0.02, 0.12), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
     basket = A.part("Front_Basket")
     basket.rod((-0.18, -0.92, 0.92), (0.50, -0.92, 0.92), 0.025, "NC_JP_metal", 6)
     basket.rod((-0.18, -0.46, 0.92), (0.50, -0.46, 0.92), 0.025, "NC_JP_metal", 6)
