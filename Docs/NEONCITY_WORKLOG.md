@@ -66,10 +66,36 @@
 - GLB binary validator: проверяет header/length, mesh nodes, соответствие части-узлы manifest, отсутствие Collider в видимой иерархии и правильные метрические sidecar данные.
 - До зелёного прогона были исправлены две обнаруженные CI/экспортом проблемы: отсутствие numpy в Ubuntu Blender package и коллизии имён частей разных ассетов. Не считать предшествующие неудачные runs успешными.
 
+## Этап 2 — фасадная итерация и Unity-sidecar pipeline
+
+### Визуальная итерация
+
+- У shop-house появились два контролируемых варианта оформления (green/red), многосекционные noren, выступающая вертикальная вывеска, геометрический герб, пара фонарей и витринная глубина с полками/стойкой.
+- Добавлены велосипед, стойка/велосипедная обвязка, уличные светильники, светофор и провисающие линии связи.
+- Исправлен Y-axis mapping в Part.frustum; регрессионный тест проверяет фактические XYZ bounds.
+- Проверка актуального кадра показала прогресс, но качество пока не принимается: значительная часть застройки остаётся регулярной, повторяющиеся окна и крупные плоские стены ещё не соответствуют референсу. Продолжить фасадную художественную работу, не расширять библиотеку ради количества.
+
+### Доставка библиотек
+
+- Последний полный экспортный прогон с артефактами: https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47368618895
+- Артефакт `neoncity-jp-asset-library` содержит 16 GLB и 16 sidecar JSON; суммарно ~2.3 MB распакованных файлов.
+- Артефакт `neoncity-jp-reference-street` содержит текущий PNG для художественной проверки.
+- После скачивания GLB и JSON должны оставаться соседней парой с одинаковым базовым именем.
+
+### Unity-sidecar pipeline (код добавлен; CI ещё не подтверждён)
+
+- Runtime `NeonCityAssetManifest` разбирает JSON и строго проверяет schema v1, meter unit contract, bounds, pivots, уникальность render nodes и collider references.
+- `NeonCityAssetDescriptor` сохраняет identity, source axis, lot size и Unity bounds на generated prefab.
+- Editor menu `Tools/NeonCity/Build Prefabs From Selected GLBs` читает выбранные GLB, находит соседний sidecar, проверяет node names, создаёт BoxCollider/MeshCollider по contract и сохраняет prefab в `Assets/NeonCity/Generated/Prefabs`.
+- Конверсия Blender Z-up → Unity Y-up вынесена в общий метод `NeonCityAssetCoordinates`: позиция (x,y,z) → (x,z,-y), габариты → (sx,sz,sy). Поворот root не используется как компенсация.
+- Добавлены EditMode-тесты manifest parser и преобразования координат.
+- Быстрый Unity workflow расширен на ветку `feature/neoncity-jp-modular-foundation`.
+- Документация: `Docs/NEONCITY_ASSET_IMPORT.md`.
+
 ### Что ещё не доказано
 
 - Нет визуальной художественной приёмки рендера в Blender/Unity. Текущие тесты доказывают структурную корректность и экспорт, но не художественное качество.
-- Нет Unity importer для *.neoncity.json: metadata пока sidecar-контракт, а не автоматически созданные Unity Prefab/Collider.
+- Unity importer и prefab generation menu добавлены в feature branch, но реальный импорт GLB и созданные prefab ещё не подтверждены Unity CI и не проверены в сцене.
 - Нет проверки осей Blender → glTF → Unity через Unity PlayMode; frontAxis в текущем sidecar описывает исходную Blender ось.
 - Нет окончательной сборки эталонной улицы из отдельных prefab ассетов, нет атласирования и runtime/performance профиля.
 - Метрическая миграция старого WorldMath/TrafficSystem ещё не выполнена и не должна считаться закрытой из-за метрического генератора новых ассетов.
