@@ -89,6 +89,7 @@
 - Editor menu `Tools/NeonCity/Build Prefabs From Selected GLBs` читает выбранные GLB, находит соседний sidecar, проверяет node names, создаёт BoxCollider/MeshCollider по contract и сохраняет prefab в `Assets/NeonCity/Generated/Prefabs`.
 - Конверсия Blender Z-up → Unity Y-up вынесена в общий метод `NeonCityAssetCoordinates`: позиция (x,y,z) → (x,z,-y), габариты → (sx,sz,sy). Поворот root не используется как компенсация.
 - Добавлены EditMode-тесты manifest parser и преобразования координат.
+- Unity fast feedback run #47369161487 завершился успешным EditMode fallback на SHA `c1ab52ec61f849632d3bc4df889db07a03b6656f`: C# компиляция и тесты прошли. Совместимого bake-cache не было, поэтому ChunkStreamer PlayMode был явно пропущен — это не тест стриминга.
 - Быстрый Unity workflow расширен на ветку `feature/neoncity-jp-modular-foundation`.
 - Документация: `Docs/NEONCITY_ASSET_IMPORT.md`.
 
