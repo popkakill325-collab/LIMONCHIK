@@ -314,27 +314,44 @@ class Part:
             self.face([bot[i], bot[j], top[j], top[i]], m)
 
     def frustum(self, axis, c, a0, a1, r0, r1, n, m, caps=True):
-        """Цилиндр/конус вдоль оси axis ('x','y','z') от a0 до a1, центр кольца c=(u,v) в двух других осях."""
+        """Cylinder/cone along a local axis; c is the center in the two perpendicular axes."""
+        if axis not in ("x", "y", "z"):
+            raise ValueError("Frustum axis must be 'x', 'y' or 'z'")
+        if n < 3:
+            raise ValueError("Frustum requires at least three radial segments")
+        if not all(math.isfinite(value) for value in (a0, a1, r0, r1)):
+            raise ValueError("Frustum dimensions must be finite")
+        if abs(a1 - a0) <= 1e-8 or r0 <= 1e-6 or r1 < 0:
+            raise ValueError("Frustum requires distinct endpoints and non-negative radii with a positive base")
+        if a1 < a0:
+            a0, a1 = a1, a0
+            r0, r1 = r1, r0
+
         def P(u, v, w):
             if axis == "z":
                 return (u, v, w)
             if axis == "x":
                 return (w, u, v)
-            return (u, w, v)   # 'y': c=(x,z), w=y
+            return (u, w, v)  # y: c=(x,z), w=y
+
         cu, cv = c
-        ang = [2 * math.pi * i / n for i in range(n)]
-        b = [P(cu + r0 * math.cos(a), cv + r0 * math.sin(a), a0) for a in ang]
-        t = [P(cu + r1 * math.cos(a), cv + r1 * math.sin(a), a1) for a in ang]
+        angles = [2 * math.pi * i / n for i in range(n)]
+        bottom = [P(cu + r0 * math.cos(angle), cv + r0 * math.sin(angle), a0) for angle in angles]
+        top = [P(cu + r1 * math.cos(angle), cv + r1 * math.sin(angle), a1) for angle in angles]
+
+        # The y-axis mapping swaps coordinate components and reverses handedness.
+        reverse_winding = axis == "y"
         for i in range(n):
             j = (i + 1) % n
-            if r1 > 1e-6:
-                self.face([b[i], b[j], t[j], t[i]], m)
-            else:
-                self.face([b[i], b[j], t[i]], m)
+            face = ([bottom[i], bottom[j], top[j], top[i]]
+                    if r1 > 1e-6 else [bottom[i], bottom[j], top[i]])
+            self.face(list(reversed(face)) if reverse_winding else face, m)
+
         if caps:
             if r1 > 1e-6:
-                self.face(t, m)
-            self.face(list(reversed(b)), m)
+                self.face(list(reversed(top)) if reverse_winding else top, m)
+            bottom_cap = list(reversed(bottom))
+            self.face(list(reversed(bottom_cap)) if reverse_winding else bottom_cap, m)
 
     def gable(self, x0, y0, x1, y1, z0, h, m, ridge="x", m_end=None):
         """Двускатная крыша; ridge — направление конька ('x' или 'y')."""
