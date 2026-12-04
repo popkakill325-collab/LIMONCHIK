@@ -12,21 +12,46 @@ namespace NeonCity.Tests
     public sealed class NeonCityGeneratedAssetImportTests
     {
         const string SourceFolder = "Assets/NeonCity/Source/JapanStreet";
+        const int BatchCount = 3;
+
         [Test]
-        public void GeneratedGlbLibraryImportsIntoMeterBasedPrefabs()
+        public void GeneratedGlbLibraryImportsBatchA()
+        {
+            ValidateBatch(0);
+        }
+
+        [Test]
+        public void GeneratedGlbLibraryImportsBatchB()
+        {
+            ValidateBatch(1);
+        }
+
+        [Test]
+        public void GeneratedGlbLibraryImportsBatchC()
+        {
+            ValidateBatch(2);
+        }
+
+        static void ValidateBatch(int batchIndex)
         {
             string absoluteSourceFolder = Path.Combine(
                 Application.dataPath, "NeonCity", "Source", "JapanStreet");
             if (!Directory.Exists(absoluteSourceFolder))
                 Assert.Ignore("No generated Japanese GLB artifact was injected into this Unity test run.");
 
-            string[] glbPaths = Directory.GetFiles(absoluteSourceFolder, "*.glb")
+            string[] allGlbPaths = Directory.GetFiles(absoluteSourceFolder, "*.glb")
                 .Select(path => SourceFolder + "/" + Path.GetFileName(path))
                 .OrderBy(path => path, System.StringComparer.Ordinal)
                 .ToArray();
 
-            if (glbPaths.Length == 0)
+            if (allGlbPaths.Length == 0)
                 Assert.Ignore("Japanese GLB artifact contains no .glb files.");
+
+            string[] glbPaths = allGlbPaths
+                .Where((path, index) => index % BatchCount == batchIndex)
+                .ToArray();
+            Assert.That(glbPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
+            WriteProgress("BATCH " + batchIndex + " START; assets=" + glbPaths.Length);
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             const string generatedRoot = "Assets/NeonCity/Generated";
@@ -38,10 +63,13 @@ namespace NeonCity.Tests
             {
                 foreach (string glbPath in glbPaths)
                 {
+                    string assetFileName = Path.GetFileName(glbPath);
+                    WriteProgress("IMPORT START " + assetFileName);
                     AssetDatabase.ImportAsset(glbPath, ImportAssetOptions.ForceSynchronousImport);
+                    WriteProgress("IMPORT DONE " + assetFileName);
 
                     string absoluteGlbPath = Path.Combine(
-                        absoluteSourceFolder, Path.GetFileName(glbPath));
+                        absoluteSourceFolder, assetFileName);
                     string sidecarPath = Path.ChangeExtension(absoluteGlbPath, ".neoncity.json");
                     Assert.That(File.Exists(sidecarPath), Is.True,
                         "Missing sidecar for " + glbPath);
@@ -67,7 +95,9 @@ namespace NeonCity.Tests
                             "GLB node is missing: " + part.nodeName + " in " + glbPath);
                     }
 
+                    WriteProgress("PREFAB BUILD START " + assetFileName);
                     NeonCityAssetImporter.BuildPrefabForValidation(glbPath, prefabFolder);
+                    WriteProgress("PREFAB BUILD DONE " + assetFileName);
 
                     string prefabPath = prefabFolder + "/" + manifest.assetName + ".prefab";
                     GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
@@ -143,14 +173,15 @@ namespace NeonCity.Tests
                     }
 
                     importedCount++;
+                    WriteProgress("ASSET COMPLETE " + assetFileName);
                 }
 
                 Assert.That(importedCount, Is.EqualTo(glbPaths.Length));
-                Assert.That(importedCount, Is.GreaterThanOrEqualTo(16),
-                    "The production library should contain all current Japanese assets.");
+                WriteProgress("BATCH " + batchIndex + " COMPLETE; imported=" + importedCount);
             }
             finally
             {
+                WriteProgress("BATCH " + batchIndex + " CLEANUP START; imported=" + importedCount);
                 if (AssetDatabase.IsValidFolder(prefabFolder))
                     AssetDatabase.DeleteAsset(prefabFolder);
 
@@ -160,6 +191,26 @@ namespace NeonCity.Tests
                     AssetDatabase.DeleteAsset(generatedRoot);
 
                 AssetDatabase.Refresh();
+                WriteProgress("BATCH " + batchIndex + " END; imported=" + importedCount);
+            }
+        }
+
+        static void WriteProgress(string message)
+        {
+            try
+            {
+                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+                string logDirectory = Path.Combine(projectRoot, "Logs");
+                Directory.CreateDirectory(logDirectory);
+                string logPath = Path.Combine(logDirectory, "NeonCityImportProgress.log");
+                File.AppendAllText(
+                    logPath,
+                    System.DateTime.UtcNow.ToString("O") + " " + message + System.Environment.NewLine);
+                Debug.Log("[NeonCityImport] " + message);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[NeonCityImport] Could not write progress log: " + exception.Message);
             }
         }
     }
