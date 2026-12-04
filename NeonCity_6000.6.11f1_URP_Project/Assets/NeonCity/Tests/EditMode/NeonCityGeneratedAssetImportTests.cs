@@ -31,6 +31,24 @@ namespace NeonCity.Tests
             ValidateBatch(2);
         }
 
+        [Test]
+        public void GeneratedGlbLibraryImportsBatchD()
+        {
+            ValidateBatch(3);
+        }
+
+        [Test]
+        public void GeneratedGlbLibraryImportsBatchE()
+        {
+            ValidateBatch(4);
+        }
+
+        [Test]
+        public void GeneratedGlbLibraryImportsBatchF()
+        {
+            ValidateBatch(5);
+        }
+
         static void ValidateBatch(int batchIndex)
         {
             string absoluteSourceFolder = Path.Combine(
@@ -48,8 +66,8 @@ namespace NeonCity.Tests
 
             string[] glbPaths = allGlbPaths;
             Assert.That(glbPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
-            Assert.That(glbPaths.Length, Is.LessThanOrEqualTo(8),
-                "Only a staged subset may be imported by one Unity Editor process.");
+            Assert.That(glbPaths.Length, Is.LessThanOrEqualTo(4),
+                "At most four staged assets may be imported by one Unity Editor process.");
             WriteProgress("BATCH " + batchIndex + " START; assets=" + glbPaths.Length);
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
