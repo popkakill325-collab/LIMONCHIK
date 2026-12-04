@@ -1824,6 +1824,10 @@ def japanese_showcase_transforms():
         "JP_ZelkovaTree_01": ((8.9, 35.0, 0.0), 0.0),
         "JP_BusStop_01": ((8.5, 21.5, 0.0), 0.0),
         "JP_Bench_01": ((8.9, 24.0, 0.0), -90.0),
+        "JP_CityBicycle_01": ((8.55, 13.4, 0.0), 0.0),
+        "JP_StreetLamp_01": ((1.48, 17.0, 0.0), 0.0),
+        "JP_TrafficSignal_01": ((1.55, 1.0, 0.0), 0.0),
+        "JP_OverheadWires_01": ((0.0, 8.5, 0.0), 0.0),
     }
 
 
@@ -1857,6 +1861,14 @@ def build_japanese_street_showcase(items, collection, roots_by_name):
                           collection, (10.0, 40.0, 0.0), -90.0)
     add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_02"),
                           collection, (1.0, 29.0, 0.0))
+    add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_Right_01"),
+                          collection, (8.65, 8.5, 0.0), 180.0)
+    add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_Right_02"),
+                          collection, (8.65, 29.0, 0.0), 180.0)
+    add_showcase_instance(jp_street_lamp("JP_StreetLamp_Display_02"),
+                          collection, (8.85, 32.0, 0.0), 180.0)
+    add_showcase_instance(jp_city_bicycle("JP_CityBicycle_Display_02"),
+                          collection, (8.35, 18.0, 0.0), 0.0)
     add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_02"),
                           collection, (8.9, 16.0, 0.0))
     add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_03"),
