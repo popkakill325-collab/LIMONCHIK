@@ -25,19 +25,17 @@ namespace NeonCity.Tests
         static string BuildValidModuleManifest(string moduleJson)
         {
             string json = ValidBoxManifest
-                .Replace("\\"assetType\\":\\"building.shop_house\\"",
-                         "\\"assetType\\":\\"building.module.upper_floor.residential\\"")
-                .Replace("\\"type\\":\\"front_left_lot_corner\\"",
-                         "\\"type\\":\\"lot_front_left_ground\\"")
-                .Replace("\\"max\\":[5.1,10.2,9]", "\\"max\\":[5.1,10.2,2.82]")
-                .Replace("\\"size\\":[5.2,10.4,9]", "\\"size\\":[5.2,10.4,2.82]");
+                .Replace(@"""assetType"":""building.shop_house""",
+                         @"""assetType"":""building.module.upper_floor.residential""")
+                .Replace(@"""type"":""front_left_lot_corner""",
+                         @"""type"":""lot_front_left_ground""")
+                .Replace(@"""max"":[5.1,10.2,9]", @"""max"":[5.1,10.2,2.82]")
+                .Replace(@"""size"":[5.2,10.4,9]", @"""size"":[5.2,10.4,2.82]");
 
             return json.Replace(
-                "\\"collider\\":{\\"type\\":\\"box\\",\\"center\\":[2.5,5,4.5],\\"size\\":[5,10,9]}}",
-                "\\"module\\":" + moduleJson + "," +
-                "\\"collider\\":{\\"type\\":\\"box\\",\\"center\\":[2.5,5,1.41],\\"size\\":[5,10,2.82]}}");
+                @"""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}",
+                @"""module"":" + moduleJson + @",""collider"":{""type"":""box"",""center"":[2.5,5,1.41],""size"":[5,10,2.82]}}");
         }
-
         [Test]
         public void BlenderPositionAndSizeConvertToUnityYUpWithoutScale()
         {
