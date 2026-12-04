@@ -120,6 +120,7 @@ MATERIALS = {
     "NC_JP_leaf": ((0.20, 0.37, 0.22), 0.95, 0, 0),
     "NC_JP_leaf_light": ((0.34, 0.48, 0.25), 0.95, 0, 0),
     "NC_JP_tactile_yellow": ((0.95, 0.69, 0.18), 0.9, 0, 0),
+    "NC_JP_ground": ((0.28, 0.34, 0.29), 1.0, 0, 0),
 }
 
 # ======================================================================================================
@@ -1594,6 +1595,124 @@ def reset_generated_collection(scene, name="NeonCityKit_Generated"):
     collection = bpy.data.collections.new(name)
     scene.collection.children.link(collection)
     return collection
+
+
+def japanese_showcase_transforms():
+    """Canonical scene placements. Buildings face the street, not the camera."""
+    return {
+        "JP_StreetSegment_10x20": ((0.0, 0.0, 0.0), 0.0),
+        "JP_ShopHouse_01": ((0.0, 0.0, 0.0), 90.0),
+        "JP_PencilOffice_01": ((0.0, 5.0, 0.0), 90.0),
+        "JP_Machiya_01": ((0.0, 10.6, 0.0), 90.0),
+        "JP_ShopHouse_02": ((0.0, 17.6, 0.0), 90.0),
+        "JP_ConvenienceStore_01": ((10.0, 11.0, 0.0), -90.0),
+        "JP_VendingMachine_01": ((9.0, 8.0, 0.0), -90.0),
+        "JP_VendingMachine_Blue_01": ((9.0, 28.0, 0.0), -90.0),
+        "JP_UtilityPole_01": ((1.0, 8.5, 0.0), 0.0),
+        "JP_ZelkovaTree_01": ((8.9, 35.0, 0.0), 0.0),
+        "JP_BusStop_01": ((8.5, 21.5, 0.0), 0.0),
+        "JP_Bench_01": ((8.9, 24.0, 0.0), -90.0),
+    }
+
+
+def add_showcase_instance(asset, collection, location, yaw_degrees=0.0):
+    root, objects = build_asset(asset, collection, (0.0, 0.0, 0.0), collider=True)
+    root.location = location
+    root.rotation_euler[2] = math.radians(yaw_degrees)
+    return root, objects
+
+
+def build_japanese_street_showcase(items, collection, roots_by_name):
+    """Assemble a coherent two-segment Japanese street around individually exported assets."""
+    placements = japanese_showcase_transforms()
+    for name, (location, yaw) in placements.items():
+        root = roots_by_name.get(name)
+        if root is None:
+            continue
+        root.location = location
+        root.rotation_euler[2] = math.radians(yaw)
+
+    # Repeated street module and building variants are separate scene instances, not duplicate exports.
+    add_showcase_instance(jp_street_segment("JP_StreetSegment_Display_02"),
+                          collection, (0.0, 20.0, 0.0))
+    add_showcase_instance(jp_shop_house("JP_ShopHouse_Display_West", seed=11, upper_floors=2),
+                          collection, (0.0, 22.6, 0.0), 90.0)
+    add_showcase_instance(jp_pencil_office("JP_PencilOffice_Display_East"),
+                          collection, (10.0, 27.6, 0.0), -90.0)
+    add_showcase_instance(jp_machiya("JP_Machiya_Display_East"),
+                          collection, (10.0, 32.0, 0.0), -90.0)
+    add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_02"),
+                          collection, (1.0, 29.0, 0.0))
+    add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_02"),
+                          collection, (8.9, 16.0, 0.0))
+    add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_03"),
+                          collection, (8.9, 37.0, 0.0))
+    add_showcase_instance(jp_vending_machine("JP_VendingMachine_Display_Red", "NC_JP_vending_red"),
+                          collection, (9.0, 30.0, 0.0), -90.0)
+
+    ground_asset = Asset("JP_ReferenceStreet_Ground")
+    ground = ground_asset.part("Ground")
+    ground.box(-14.0, -4.0, -0.24, 23.0, 44.0, -0.02, "NC_JP_ground")
+    add_showcase_instance(ground_asset, collection, (0.0, 0.0, 0.0))
+
+
+def render_japanese_street_preview(scene, collection, output_path):
+    """Render a review frame from a stable, elevated street-level three-quarter camera."""
+    from mathutils import Vector
+
+    camera_data = bpy.data.cameras.new("JP_Reference_Camera")
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 56.0
+    camera = bpy.data.objects.new("JP_Reference_Camera", camera_data)
+    collection.objects.link(camera)
+    camera.location = (31.0, -34.0, 32.0)
+    target = Vector((4.0, 20.0, 4.0))
+    camera.rotation_euler = (target - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 45.0
+    camera_data.clip_start = 0.1
+    camera_data.clip_end = 250.0
+    scene.camera = camera
+
+    sun_data = bpy.data.lights.new("JP_Reference_Sun", type="SUN")
+    sun_data.energy = 2.2
+    sun_data.angle = math.radians(18.0)
+    sun = bpy.data.objects.new("JP_Reference_Sun", sun_data)
+    collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(28.0), math.radians(-18.0), math.radians(24.0))
+
+    area_data = bpy.data.lights.new("JP_Reference_Fill", type="AREA")
+    area_data.energy = 4200.0
+    area_data.shape = "DISK"
+    area_data.size = 18.0
+    area = bpy.data.objects.new("JP_Reference_Fill", area_data)
+    collection.objects.link(area)
+    area.location = (-10.0, 5.0, 27.0)
+    area.rotation_euler = (Vector((2.0, 20.0, 0.0)) - Vector(area.location)).to_track_quat("-Z", "Y").to_euler()
+
+    if bpy.app.version >= (4, 2, 0):
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 64
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 1000
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.render.filepath = output_path
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+    if scene.world is not None and scene.world.use_nodes:
+        background = scene.world.node_tree.nodes.get("Background")
+        if background is not None:
+            background.inputs["Color"].default_value = (0.48, 0.62, 0.78, 1.0)
+            background.inputs["Strength"].default_value = 0.65
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    bpy.ops.render.render(write_still=True)
+    return output_path
 
 
 def parse_args(argv):
