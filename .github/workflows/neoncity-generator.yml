@@ -71,6 +71,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: neoncity-jp-reference-street
-          path: $RUNNER_TEMP/neoncity-glb/neoncity_jp_reference_street.png
+          path: ${{ runner.temp }}/neoncity-glb/neoncity_jp_reference_street.png
           if-no-files-found: error
           retention-days: 7
