@@ -32,7 +32,8 @@ on:
 
 concurrency:
   group: neoncity-generator-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve an in-flight Blender/Unity validation run; newer commits queue behind it.
+  cancel-in-progress: false
 
 permissions:
   contents: read
