@@ -84,6 +84,15 @@ Reference:
 - [KhronosGroup glTF-Validator — Node.js API](https://github.com/KhronosGroup/glTF-Validator/tree/main/node)
 - [KhronosGroup glTF-Validator — validation report schema](https://github.com/KhronosGroup/glTF-Validator/blob/main/docs/validation.schema.json)
 
+### Pinned Blender exporter toolchain
+
+CI uses the official Blender 4.5.17 Linux x64 archive rather than the Ubuntu distribution package. The distro package on the current runner resolves to Blender 4.0.2, which is an older exporter implementation and is not an acceptable implicit toolchain upgrade/downgrade.
+
+- Archive: [Blender 4.5.17 Linux x64](https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz)
+- SHA-256: `b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0b8d`
+- Verify the checksum before extraction; do not trust a mutable `apt install blender` version for production asset generation.
+- Treat Blender exporter upgrades as asset-pipeline changes: regenerate the full catalog, run Khronos validation, inspect the normal/winding diagnostics, and complete Unity GLB import/prefab/collider integration before accepting the version.
+
 ### Tooling decisions
 
 - **Blender glTF 2.0 exporter:** keep using the built-in exporter. Materials must remain within the supported Principled BSDF/PBR path; quads and n-gons are triangulated during export, so validate the exported triangles rather than assuming Blender polygon topology survives unchanged.
