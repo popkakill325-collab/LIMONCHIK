@@ -71,3 +71,24 @@ Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,09
 - [Unity glTFast 6.19 Editor import](https://docs.unity3d.com/Packages/com.unity.cloud.gltfast@6.19/manual/ImportEditor.html)
 - [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
 - [meshoptimizer gltfpack options](https://github.com/zeux/meshoptimizer/blob/master/gltf/README.md)
+
+
+## Unity 6.11 mesh data and collider policy
+
+Do not treat `GLTFAST_KEEP_MESH_DATA` as a general rendering optimization. It preserves CPU-side mesh data and can increase memory use. Keep it enabled only while the project needs the imported GLB meshes for its collider workflow or other CPU-side mesh operations; verify the exact build-target behavior before removing it.
+
+Unity 6.0 documentation distinguishes the general Mesh Read/Write setting from the conditions that require it. Non-default MeshCollider cooking options, convex colliders with negative transform scale, and skewed/sheared collider transforms require readable mesh data. Unity also documents that mesh collider data must be available in Player builds, so the current project define must not be removed based only on Editor success. Re-evaluate this after the collider pipeline is changed to dedicated collision meshes or primitive colliders.
+
+For this mostly static city catalogue:
+
+- Prefer BoxCollider/CapsuleCollider for simple building and prop collision volumes.
+- Keep non-convex MeshCollider for static, irregular road/sidewalk surfaces where a primitive would materially distort collision.
+- Do not use non-convex MeshCollider on moving rigidbodies. Do not mark an entire building render mesh as a collider merely because it is available.
+- Keep collision geometry simpler than render geometry. If a dedicated collision mesh is introduced, omit render-only normals/UVs from that collision mesh where the importer pipeline permits it.
+- Retain Unity's default mesh-cooking validation unless profiling demonstrates a need to change it. Disabling mesh cleaning or vertex welding transfers those correctness obligations to the asset validator.
+
+References:
+- [Unity 6.0 — Prepare a Mesh for Mesh colliders](https://docs.unity.com/en-us/engine/6000.6/manual/physics-section/physics-overview/collision-section/collider-shapes/mesh-colliders/prepare-mesh-for-mesh-collider)
+- [Unity 6.0 — MeshCollider component reference](https://docs.unity.com/en-us/engine/6000.6/manual/physics-section/physics-overview/collision-section/collider-shapes/mesh-colliders/class-mesh-collider)
+- [Unity 6.0 — Mesh.isReadable](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/mesh/isreadable)
+- [Blender current glTF 2.0 exporter manual](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html)
