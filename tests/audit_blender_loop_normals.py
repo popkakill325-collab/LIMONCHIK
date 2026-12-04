@@ -34,7 +34,7 @@ def audit_part(part):
         vertex_indices = [mesh.loops[index].vertex_index for index in loop_indices]
         points = [mesh.vertices[index].co for index in vertex_indices]
         geometric = (points[1] - points[0]).cross(points[2] - points[0])
-        averaged = sum((mesh.loops[index].normal for index in loop_indices), Vector())
+        averaged = sum((mesh.loops[index].normal for index in loop_indices), Vector((0.0, 0.0, 0.0)))
         if geometric.length > 1e-10 and averaged.length > 1e-6:
             alignment = geometric.dot(averaged) / (geometric.length * averaged.length)
             if alignment < -0.25:
