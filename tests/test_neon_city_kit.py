@@ -198,5 +198,88 @@ class JapaneseCatalogTests(unittest.TestCase):
                 self.assertIn("wheel mesh " + corner, names)
 
 
+    def test_shop_house_modules_are_independent_assets_with_snap_contracts(self):
+        library = kit.jp_shop_house_module_library(seed=17)
+        modules = {module.name: module for module in library["modules"]}
+        expected = {
+            "JP_ShopHouse_Module_Ground_Green",
+            "JP_ShopHouse_Module_Ground_Red",
+            "JP_ShopHouse_Module_Upper_Balcony",
+            "JP_ShopHouse_Module_Upper_Plain",
+            "JP_ShopHouse_Module_Roof_Flat",
+            "JP_ShopHouse_Module_Roof_Gable",
+        }
+        self.assertEqual(set(modules), expected)
+
+        expected_roles = {
+            "ground_floor.shop", "upper_floor.residential", "roof"
+        }
+        self.assertEqual(
+            {module.module_spec["role"] for module in modules.values()},
+            expected_roles
+        )
+
+        for module in modules.values():
+            with self.subTest(module=module.name):
+                manifest = kit.asset_manifest(module)
+                contract = manifest["module"]
+                self.assertEqual(contract["family"], "jp_shop_house_5x10")
+                self.assertEqual(contract["footprintMeters"], [5.0, 10.0])
+                self.assertEqual(contract["gridMeters"], 1.0)
+                self.assertEqual(contract["frontAxis"], "-Y")
+                self.assertEqual(contract["pivotType"], "lot_front_left_ground")
+                self.assertTrue(contract["materialSet"])
+                self.assertEqual(len(contract["snapPoints"]), 2)
+
+                bottom, top = contract["snapPoints"]
+                self.assertEqual(bottom["name"], "stack_bottom")
+                self.assertEqual(top["name"], "stack_top")
+                self.assertEqual(bottom["positionMeters"], [0.0, 0.0, 0.0])
+                self.assertEqual(top["positionMeters"], [0.0, 0.0, contract["moduleHeightMeters"]])
+                self.assertEqual(bottom["normal"], [0.0, 0.0, -1.0])
+                self.assertEqual(top["normal"], [0.0, 0.0, 1.0])
+
+                self.assertTrue(module.parts)
+                self.assertTrue(all(part.faces for part in module.parts))
+                self.assertIsNotNone(module.collider)
+                self.assertEqual(manifest["collider"]["type"], "box")
+
+        self.assertIn(
+            "ground_floor.shop",
+            modules["JP_ShopHouse_Module_Ground_Green"].module_spec["role"]
+        )
+        self.assertEqual(
+            modules["JP_ShopHouse_Module_Ground_Green"].module_spec["compatibleWith"],
+            ["upper_floor.residential"]
+        )
+        self.assertEqual(
+            modules["JP_ShopHouse_Module_Upper_Balcony"].module_spec["compatibleWith"],
+            ["upper_floor.residential", "roof.flat_urban", "roof.gable_urban"]
+        )
+
+    def test_shop_house_compositions_use_different_roof_architectures(self):
+        library = kit.jp_shop_house_module_library(seed=23)
+        buildings = {building.name: building for building in library["buildings"]}
+        self.assertEqual(set(buildings), {"JP_ShopHouse_01", "JP_ShopHouse_02"})
+
+        flat_parts = {part.name for part in buildings["JP_ShopHouse_01"].parts}
+        gable_parts = {part.name for part in buildings["JP_ShopHouse_02"].parts}
+        self.assertIn("Upper_01__Floor_2_Wall", flat_parts)
+        self.assertIn("Upper_02__Floor_3_Wall", flat_parts)
+        self.assertIn("Roof__Roof_Parapet", flat_parts)
+        self.assertIn("Roof__Roof_Gable_Profile", gable_parts)
+        self.assertIn("Ground__Street_Display_Shelving", flat_parts)
+        self.assertIn("Ground__Street_Display_Counter", flat_parts)
+
+        for building in buildings.values():
+            with self.subTest(building=building.name):
+                manifest = kit.asset_manifest(building)
+                self.assertEqual(manifest["assetType"], "building.shop_house")
+                self.assertEqual(manifest["lotSizeMeters"], [5.0, 10.0])
+                self.assertGreater(manifest["bounds"]["size"][2], 7.0)
+                self.assertTrue(any("Front_Downpipe" in part["sourceName"]
+                                    for part in manifest["parts"]))
+
+
 if __name__ == "__main__":
     unittest.main()
