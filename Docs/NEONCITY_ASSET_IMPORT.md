@@ -22,6 +22,10 @@ Unity-проект закрепляет `com.unity.cloud.gltfast` версии `
 
 Импортёр работает с копией импортированного GLB и не меняет исходный asset. Для каждого prefab добавляется `NeonCityAssetDescriptor`.
 
+## CPU mesh data requirement
+
+The project defines `GLTFAST_KEEP_MESH_DATA` for Standalone, iOS and Android in `ProjectSettings/ProjectSettings.asset`. This is required by the mesh-collider import path: do not remove the symbol while generated GLB geometry is used as a `MeshCollider.sharedMesh`. It retains CPU-side mesh data for physics integration; profile memory after the final asset catalogue is established.
+
 ## Collider contract
 
 - `box`: центр и размер из manifest преобразуются из Blender Z-up в Unity Y-up: позиция `(x, z, -y)`, размер `(sx, sz, sy)`.

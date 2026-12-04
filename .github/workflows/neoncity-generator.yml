@@ -7,6 +7,12 @@ on:
     paths:
       - 'neon_city_kit.py'
       - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectSettings.asset'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
       - '.github/workflows/neoncity-generator.yml'
   pull_request:
     branches:
@@ -14,6 +20,12 @@ on:
     paths:
       - 'neon_city_kit.py'
       - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectSettings.asset'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
       - '.github/workflows/neoncity-generator.yml'
   workflow_dispatch:
 
@@ -86,3 +98,73 @@ jobs:
             ${{ runner.temp }}/neoncity-glb/*.neoncity.json
           if-no-files-found: error
           retention-days: 14
+  unity-prefab-import:
+    name: Unity GLB import, prefab and collider integration
+    needs: blender-export
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout the exact generator commit
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Download the GLB library from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: neoncity-jp-asset-library
+          path: NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Source/JapanStreet
+
+      - name: Verify the generated source pairs
+        shell: bash
+        run: |
+          source="NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Source/JapanStreet"
+          glb_count=$(find "$source" -maxdepth 1 -type f -name '*.glb' | wc -l)
+          sidecar_count=$(find "$source" -maxdepth 1 -type f -name '*.neoncity.json' | wc -l)
+          echo "Unity import receives $glb_count GLBs and $sidecar_count sidecars."
+          test "$glb_count" -ge 16
+          test "$glb_count" -eq "$sidecar_count"
+
+      - name: Validate Unity license configuration
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" ]]; then
+            echo "Manual Unity license file secret is present."
+          elif [[ -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
+            echo "Unity account credentials are present; GameCI will attempt personal activation."
+          else
+            echo "::error::Unity license secrets are missing."
+            exit 1
+          fi
+
+      - name: Import generated GLBs into prefabs and validate colliders
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 6g
+          dockerCpuLimit: 2
+          customParameters: -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import
+
+      - name: Upload Unity import test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-unity-import-test-results
+          path: artifacts-neoncity-unity-import/**
+          if-no-files-found: warn
+          retention-days: 14
+

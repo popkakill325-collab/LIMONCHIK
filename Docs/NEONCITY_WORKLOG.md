@@ -93,6 +93,17 @@
 - Быстрый Unity workflow расширен на ветку `feature/neoncity-jp-modular-foundation`.
 - Документация: `Docs/NEONCITY_ASSET_IMPORT.md`.
 
+### Реальная GLB → Unity prefab интеграция добавлена в CI
+- `ProjectSettings/ProjectSettings.asset` включает `GLTFAST_KEEP_MESH_DATA` для Standalone/iOS/Android, чтобы collider importer мог работать с CPU mesh data; memory overhead обязательно профилировать на финальном каталоге.
+- Генератор workflow расширен job `unity-prefab-import`: Unity получает только artifact из того же run, импортирует каждый GLB через glTFast и проверяет mesh node list, точные meter bounds, collider center/size, prefab descriptor и root scale.
+
+
+- Importer изолирован в Editor-only assembly `NeonCity.AssetImport.Editor`; Runtime assembly не получает зависимость от UnityEditor.
+- Добавлена публичная deterministic entry point `NeonCityAssetImporter.BuildPrefabForValidation`, которая использует тот же production-код, что и меню импорта.
+- Добавлен `NeonCityGeneratedAssetImportTests`: для каждого GLB он проверяет соседний sidecar, синхронный glTFast import, наличие каждого namespaced node, создание prefab, `NeonCityAssetDescriptor`, root scale = 1 и реальные BoxCollider/MeshCollider (включая sharedMesh и non-convex mesh).
+- Generator workflow теперь имеет последовательный job `unity-prefab-import`: после успешного Blender job он скачивает библиотеку из artifact **этого же workflow run** и запускает Unity EditMode на всех моделях. Это устраняет риск загрузить из другого прогона устаревшие GLB.
+- Обычные Unity EditMode-прогоны без injected GLB library будут помечать только end-to-end import тест как Ignore; dedicated generator→Unity job обязан скачать не менее 16 GLB и 16 sidecar.
+
 ### Что ещё не доказано
 
 - Нет визуальной художественной приёмки рендера в Blender/Unity. Текущие тесты доказывают структурную корректность и экспорт, но не художественное качество.
