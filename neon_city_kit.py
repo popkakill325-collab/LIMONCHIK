@@ -116,6 +116,10 @@ MATERIALS = {
     "NC_JP_product_orange": ((0.86, 0.37, 0.10), 0.58, 0, 0),
     "NC_JP_product_green": ((0.20, 0.42, 0.27), 0.58, 0, 0),
     "NC_JP_product_yellow": ((0.88, 0.68, 0.16), 0.58, 0, 0),
+    "NC_JP_leaf_dark": ((0.10, 0.22, 0.15), 0.95, 0, 0),
+    "NC_JP_leaf": ((0.20, 0.37, 0.22), 0.95, 0, 0),
+    "NC_JP_leaf_light": ((0.34, 0.48, 0.25), 0.95, 0, 0),
+    "NC_JP_tactile_yellow": ((0.95, 0.69, 0.18), 0.9, 0, 0),
 }
 
 # ======================================================================================================
@@ -167,6 +171,35 @@ class Part:
         self.faces.append([self._v(p) for p in pts])
         self.fmat.append(self._mi(m))
         self.uvs.append(uv)
+
+    def ellipsoid(self, center, radii, material, segments=12, latitude_rings=6):
+        """Faceted UV ellipsoid; used for foliage clusters, not as a placeholder primitive."""
+        cx, cy, cz = center
+        rx, ry, rz = radii
+        if min(rx, ry, rz) <= 0 or segments < 6 or latitude_rings < 3:
+            raise ValueError("Invalid ellipsoid dimensions or tessellation")
+        rings = []
+        for ring_index in range(1, latitude_rings):
+            latitude = -math.pi * 0.5 + math.pi * ring_index / latitude_rings
+            radial = math.cos(latitude)
+            z = cz + rz * math.sin(latitude)
+            ring = [
+                (cx + rx * radial * math.cos(2.0 * math.pi * i / segments),
+                 cy + ry * radial * math.sin(2.0 * math.pi * i / segments),
+                 z)
+                for i in range(segments)
+            ]
+            rings.append(ring)
+        bottom = (cx, cy, cz - rz)
+        top = (cx, cy, cz + rz)
+        for i in range(segments):
+            j = (i + 1) % segments
+            self.face([bottom, rings[0][j], rings[0][i]], material)
+            self.face([top, rings[-1][i], rings[-1][j]], material)
+        for lower, upper in zip(rings, rings[1:]):
+            for i in range(segments):
+                j = (i + 1) % segments
+                self.face([lower[i], lower[j], upper[j], upper[i]], material)
 
     # ---- примитивы -----------------------------------------------------------------------------
     def box(self, x0, y0, z0, x1, y1, z1, m, skip=""):
@@ -1128,7 +1161,7 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
         markings.box(4.965, y, 0.222, 5.035, y + 1.1, 0.232, "NC_JP_sign_cream")
     tactile = A.part("Tactile_Paving")
     for side in (0.50, 8.55):
-        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_sign_cream")
+        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_tactile_yellow")
         for y in (2.68, 3.08, 3.48, 3.88, 4.28, 4.68):
             for x in (side + 0.12, side + 0.42, side + 0.72):
                 tactile.frustum("z", (x, y), 0.365, 0.395, 0.045, 0.045, 8, "NC_JP_sign_cream")
@@ -1144,6 +1177,32 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
     return A
 
 
+def jp_street_tree(name="JP_ZelkovaTree_01"):
+    """Stylized Japanese street zelkova: tapered trunk, branching limbs and layered faceted canopy."""
+    A = Asset(name)
+    A.asset_type = "prop.street_tree"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (3.0, 3.0)
+
+    planter = A.part("Planter")
+    planter.frustum("z", (0.0, 0.0), 0.08, 0.48, 0.78, 0.86, 12, "NC_JP_concrete")
+    planter.frustum("z", (0.0, 0.0), 0.46, 0.54, 0.86, 0.86, 12, "NC_JP_concrete_dark")
+
+    trunk = A.part("Trunk")
+    trunk.frustum("z", (0.0, 0.0), 0.48, 4.45, 0.24, 0.13, 10, "NC_JP_wood")
+    trunk.frustum("x", (0.0, 3.25), -1.02, 0.48, 0.105, 0.065, 8, "NC_JP_wood")
+    trunk.frustum("x", (0.0, 3.05), -0.38, 1.24, 0.10, 0.055, 8, "NC_JP_wood")
+    trunk.frustum("y", (0.0, 3.45), -0.82, 0.74, 0.095, 0.05, 8, "NC_JP_wood")
+
+    foliage = A.part("Canopy")
+    foliage.ellipsoid((0.0, 0.0, 4.55), (1.38, 1.22, 0.92), "NC_JP_leaf_dark", 12, 6)
+    foliage.ellipsoid((-0.72, 0.08, 4.88), (0.86, 0.90, 0.78), "NC_JP_leaf", 12, 6)
+    foliage.ellipsoid((0.72, -0.04, 4.96), (0.84, 0.91, 0.80), "NC_JP_leaf", 12, 6)
+    foliage.ellipsoid((0.02, 0.02, 5.52), (0.92, 0.88, 0.92), "NC_JP_leaf_light", 12, 6)
+    A.collider = (-1.55, -1.45, 0.0, 1.55, 1.45, 6.48)
+    return A
+
+
 def japan_catalog(seed=0):
     """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
     return [
@@ -1155,6 +1214,7 @@ def japan_catalog(seed=0):
         jp_vending_machine(),
         jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
         jp_utility_pole(),
+        jp_street_tree(),
         jp_bus_stop(),
         jp_bench(),
         jp_street_segment()
