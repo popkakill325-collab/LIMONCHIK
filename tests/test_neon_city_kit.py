@@ -48,6 +48,10 @@ class JapaneseCatalogTests(unittest.TestCase):
             "JP_ZelkovaTree_01",
             "JP_BusStop_01",
             "JP_Bench_01",
+            "JP_CityBicycle_01",
+            "JP_StreetLamp_01",
+            "JP_TrafficSignal_01",
+            "JP_OverheadWires_01",
             "JP_StreetSegment_10x20",
         }
         self.assertTrue(expected.issubset(names))
