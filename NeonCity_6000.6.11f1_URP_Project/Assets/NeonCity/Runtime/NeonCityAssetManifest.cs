@@ -33,6 +33,10 @@ namespace NeonCity
             try
             {
                 manifest = JsonUtility.FromJson<NeonCityAssetManifest>(json);
+                // JsonUtility may materialize an empty nested object for an omitted field.
+                // Normalize that representation so optional module metadata stays optional.
+                if (manifest != null && manifest.module != null && !manifest.module.HasAnyData())
+                    manifest.module = null;
             }
             catch (Exception exception)
             {
@@ -124,9 +128,69 @@ namespace NeonCity
                 return Fail("Unsupported collider type: " + collider.type, out error);
             }
 
-            if (module != null && !module.TryValidate(out error))
-                return false;
+            bool expectsModule = assetType.StartsWith("building.module.", StringComparison.Ordinal);
+            if (expectsModule != (module != null))
+                return Fail(expectsModule
+                    ? "Module metadata is required for module assets."
+                    : "Module metadata is only valid on module assets.", out error);
+
+            if (module != null)
+            {
+                if (!module.TryValidate(out error))
+                    return false;
+                if (!string.Equals(assetType, "building.module." + module.role, StringComparison.Ordinal))
+                    return Fail("assetType does not match module.role.", out error);
+                if (lotSizeMeters == null ||
+                    Mathf.Abs(lotSizeMeters[0] - module.footprintMeters[0]) > 0.001f ||
+                    Mathf.Abs(lotSizeMeters[1] - module.footprintMeters[1]) > 0.001f)
+                    return Fail("module.footprintMeters must match lotSizeMeters.", out error);
+                if (!string.Equals(frontAxis, module.frontAxis, StringComparison.Ordinal))
+                    return Fail("module.frontAxis must match asset frontAxis.", out error);
+                if (pivot == null || !string.Equals(pivot.type, module.pivotType, StringComparison.Ordinal))
+                    return Fail("module.pivotType must match pivot.type.", out error);
+
+                if (string.Equals(module.family, "jp_shop_house_5x10", StringComparison.Ordinal) &&
+                    !ValidateVerticalShopHouseSnapPoints(module, out error))
+                    return false;
+            }
             return true;
+        }
+
+        static bool ValidateVerticalShopHouseSnapPoints(NeonCityAssetModule module, out string error)
+        {
+            error = null;
+            NeonCityAssetSnapPoint bottom = null;
+            NeonCityAssetSnapPoint top = null;
+            foreach (NeonCityAssetSnapPoint point in module.snapPoints)
+            {
+                if (string.Equals(point.name, "stack_bottom", StringComparison.Ordinal))
+                    bottom = point;
+                else if (string.Equals(point.name, "stack_top", StringComparison.Ordinal))
+                    top = point;
+            }
+
+            if (bottom == null || top == null)
+                return Fail("Shop-house modules require stack_bottom and stack_top snap points.", out error);
+            if (!IsExpectedSnap(bottom.positionMeters, 0f) ||
+                !IsExpectedSnap(top.positionMeters, module.moduleHeightMeters))
+                return Fail("Shop-house snap points must align with the module's vertical bounds.", out error);
+            if (!IsExpectedNormal(bottom.normal, -1f) || !IsExpectedNormal(top.normal, 1f))
+                return Fail("Shop-house snap normals must face outward along the vertical axis.", out error);
+            return true;
+        }
+
+        static bool IsExpectedSnap(float[] position, float height)
+        {
+            return Mathf.Abs(position[0]) <= 0.001f &&
+                   Mathf.Abs(position[1]) <= 0.001f &&
+                   Mathf.Abs(position[2] - height) <= 0.001f;
+        }
+
+        static bool IsExpectedNormal(float[] normal, float verticalDirection)
+        {
+            return Mathf.Abs(normal[0]) <= 0.001f &&
+                   Mathf.Abs(normal[1]) <= 0.001f &&
+                   Mathf.Abs(normal[2] - verticalDirection) <= 0.001f;
         }
 
         static bool Fail(string message, out string error)
@@ -161,6 +225,15 @@ namespace NeonCity
         public NeonCityAssetSnapPoint[] snapPoints;
         public string[] compatibleWith;
         public string[] materialSet;
+
+        public bool HasAnyData()
+        {
+            return !string.IsNullOrEmpty(family) || !string.IsNullOrEmpty(role) ||
+                   !string.IsNullOrEmpty(variant) || footprintMeters != null ||
+                   gridMeters != 0f || moduleHeightMeters != 0f ||
+                   !string.IsNullOrEmpty(frontAxis) || !string.IsNullOrEmpty(pivotType) ||
+                   snapPoints != null || compatibleWith != null || materialSet != null;
+        }
 
         public bool TryValidate(out string error)
         {
@@ -202,6 +275,16 @@ namespace NeonCity
 
             if (compatibleWith == null || materialSet == null)
                 return Fail("module.compatibleWith and module.materialSet must be arrays.", out error);
+            for (int i = 0; i < compatibleWith.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(compatibleWith[i]))
+                    return Fail("module.compatibleWith cannot contain empty roles.", out error);
+            }
+            for (int i = 0; i < materialSet.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(materialSet[i]))
+                    return Fail("module.materialSet cannot contain empty material names.", out error);
+            }
             return true;
         }
 

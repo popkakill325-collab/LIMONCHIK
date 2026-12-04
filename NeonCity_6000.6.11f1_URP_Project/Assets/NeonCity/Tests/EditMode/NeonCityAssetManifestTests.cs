@@ -22,6 +22,22 @@ namespace NeonCity.Tests
         const string ValidModuleJson =
             @"{""family"":""jp_shop_house_5x10"",""role"":""upper_floor.residential"",""variant"":""front_balcony"",""footprintMeters"":[5,10],""gridMeters"":1,""moduleHeightMeters"":2.82,""frontAxis"":""-Y"",""pivotType"":""lot_front_left_ground"",""snapPoints"":[{""name"":""stack_bottom"",""positionMeters"":[0,0,0],""normal"":[0,0,-1],""accepts"":[""ground_floor.shop""]},{""name"":""stack_top"",""positionMeters"":[0,0,2.82],""normal"":[0,0,1],""accepts"":[""roof.flat_urban""]}],""compatibleWith"":[""upper_floor.residential"",""roof.flat_urban""],""materialSet"":[""NC_JP_wood"",""NC_JP_glass""]}";
 
+        static string BuildValidModuleManifest(string moduleJson)
+        {
+            string json = ValidBoxManifest
+                .Replace("\\"assetType\\":\\"building.shop_house\\"",
+                         "\\"assetType\\":\\"building.module.upper_floor.residential\\"")
+                .Replace("\\"type\\":\\"front_left_lot_corner\\"",
+                         "\\"type\\":\\"lot_front_left_ground\\"")
+                .Replace("\\"max\\":[5.1,10.2,9]", "\\"max\\":[5.1,10.2,2.82]")
+                .Replace("\\"size\\":[5.2,10.4,9]", "\\"size\\":[5.2,10.4,2.82]");
+
+            return json.Replace(
+                "\\"collider\\":{\\"type\\":\\"box\\",\\"center\\":[2.5,5,4.5],\\"size\\":[5,10,9]}}",
+                "\\"module\\":" + moduleJson + "," +
+                "\\"collider\\":{\\"type\\":\\"box\\",\\"center\\":[2.5,5,1.41],\\"size\\":[5,10,2.82]}}");
+        }
+
         [Test]
         public void BlenderPositionAndSizeConvertToUnityYUpWithoutScale()
         {
@@ -54,9 +70,7 @@ namespace NeonCity.Tests
         [Test]
         public void ModuleConnectionContractIsDeserializedAndValidated()
         {
-            string json = ValidBoxManifest.Replace(
-                @"""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}",
-                @"""module"":" + ValidModuleJson + @",""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}");
+            string json = BuildValidModuleManifest(ValidModuleJson);
 
             bool parsed = NeonCityAssetManifest.TryParse(
                 json, out NeonCityAssetManifest manifest, out string error);
@@ -74,9 +88,7 @@ namespace NeonCity.Tests
         public void InvalidModuleSnapNormalIsRejected()
         {
             string module = ValidModuleJson.Replace(@"""normal"":[0,0,1]", @"""normal"":[0,0,2]");
-            string json = ValidBoxManifest.Replace(
-                @"""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}",
-                @"""module"":" + module + @",""collider"":{""type"":""box"",""center"":[2.5,5,4.5],""size"":[5,10,9]}}");
+            string json = BuildValidModuleManifest(module);
 
             bool parsed = NeonCityAssetManifest.TryParse(json, out _, out string error);
 

@@ -138,7 +138,7 @@ namespace NeonCity.Editor
 
                 Dictionary<string, Transform> nodes = BuildNodeLookup(visualRoot.transform);
                 ValidateManifestNodes(manifest, nodes);
-                ApplyColliderContract(prefabRoot.transform, manifest, nodes, visualRoot.transform);
+                ApplyColliderContract(prefabRoot.transform, manifest, nodes);
 
                 Bounds importedBounds = CalculateLocalBounds(prefabRoot.transform, visualRoot.transform);
                 Vector2 lotSize = manifest.lotSizeMeters != null
@@ -169,8 +169,9 @@ namespace NeonCity.Editor
             for (int i = 0; i < transforms.Length; i++)
             {
                 Transform item = transforms[i];
-                if (!result.ContainsKey(item.name))
-                    result.Add(item.name, item);
+                if (result.ContainsKey(item.name))
+                    throw new InvalidDataException("GLB contains an ambiguous duplicate node name: " + item.name);
+                result.Add(item.name, item);
             }
             return result;
         }
@@ -182,17 +183,21 @@ namespace NeonCity.Editor
             for (int i = 0; i < manifest.parts.Length; i++)
             {
                 string nodeName = manifest.parts[i].nodeName;
-                if (!nodes.ContainsKey(nodeName))
+                if (!nodes.TryGetValue(nodeName, out Transform node))
                     throw new InvalidDataException(
                         "GLB is missing a node declared by its sidecar: " + nodeName);
+
+                MeshFilter filter = node.GetComponent<MeshFilter>();
+                if (filter == null || filter.sharedMesh == null)
+                    throw new InvalidDataException(
+                        "GLB part node has no renderable mesh: " + nodeName);
             }
         }
 
         static void ApplyColliderContract(
             Transform prefabRoot,
             NeonCityAssetManifest manifest,
-            Dictionary<string, Transform> nodes,
-            Transform visualRoot)
+            Dictionary<string, Transform> nodes)
         {
             if (string.Equals(manifest.collider.type, "box", StringComparison.Ordinal))
             {
