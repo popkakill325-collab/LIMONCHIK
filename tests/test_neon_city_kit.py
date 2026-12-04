@@ -48,9 +48,45 @@ class JapaneseCatalogTests(unittest.TestCase):
             "JP_ZelkovaTree_01",
             "JP_BusStop_01",
             "JP_Bench_01",
+            "JP_CityBicycle_01",
+            "JP_StreetLamp_01",
+            "JP_TrafficSignal_01",
+            "JP_OverheadWires_01",
             "JP_StreetSegment_10x20",
         }
         self.assertTrue(expected.issubset(names))
+
+    def test_shopfronts_have_japanese_architectural_details_and_distinct_styles(self):
+        green = kit.jp_shop_house("Test_Green_Shop", shop_style="green")
+        red = kit.jp_shop_house("Test_Red_Shop", shop_style="red", upper_floors=1)
+        green_names = {part.name for part in green.parts}
+        red_names = {part.name for part in red.parts}
+
+        required = {
+            "Shop_Noren_Panels",
+            "Projecting_Shop_Sign",
+            "Shop_Lantern_Left",
+            "Shop_Lantern_Right",
+            "Street_Display_Shelving",
+            "Street_Display_Counter",
+        }
+        self.assertTrue(required.issubset(green_names))
+        self.assertTrue(required.issubset(red_names))
+
+        green_manifest = kit.asset_manifest(green)
+        red_manifest = kit.asset_manifest(red)
+        self.assertEqual(green_manifest["collider"]["type"], "box")
+        self.assertEqual(red_manifest["collider"]["type"], "box")
+
+        green_materials = {m for part in green.parts for m in part.mats}
+        red_materials = {m for part in red.parts for m in part.mats}
+        self.assertIn("NC_JP_noren_indigo", green_materials)
+        self.assertIn("NC_JP_noren_burgundy", red_materials)
+        self.assertIn("NC_JP_lantern_warm", green_materials)
+
+    def test_invalid_shopfront_style_fails_explicitly(self):
+        with self.assertRaisesRegex(ValueError, "Unknown Japanese shop style"):
+            kit.jp_shop_house(shop_style="random")
 
     def test_all_renderable_geometry_is_finite_and_non_degenerate(self):
         for asset in self.assets:
@@ -150,8 +186,8 @@ class JapaneseCatalogTests(unittest.TestCase):
         zs = [vertex[2] for vertex in part.verts]
         self.assertAlmostEqual(min(xs), 1.3, places=5)
         self.assertAlmostEqual(max(xs), 1.7, places=5)
-        self.assertAlmostEqual(min(ys), -2.2, places=5)
-        self.assertAlmostEqual(max(ys), 2.2, places=5)
+        self.assertAlmostEqual(min(ys), -2.0, places=5)
+        self.assertAlmostEqual(max(ys), 2.0, places=5)
         self.assertAlmostEqual(min(zs), 2.3, places=5)
         self.assertAlmostEqual(max(zs), 2.7, places=5)
 
