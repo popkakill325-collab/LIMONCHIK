@@ -6,13 +6,18 @@ asset meshes; it recreates only the source Parts that exhibited GLB candidates.
 import math
 import os
 import sys
+import tempfile
+from pathlib import Path
 
+import numpy as np
 import bpy
 import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, os.getcwd())
+sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
 import neon_city_kit as kit
+import validate_glb_export as glb_validator
 
 
 def audit_mesh(mesh, label):
@@ -76,6 +81,103 @@ def audit_part(part):
     return source_candidates, triangulated_candidates
 
 
+def exported_candidate_count(glb_path):
+    gltf, binary = glb_validator.read_glb(Path(glb_path))
+    candidates = 0
+    for mesh in gltf.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            attributes = primitive.get("attributes", {})
+            if "POSITION" not in attributes or "NORMAL" not in attributes or "indices" not in primitive:
+                continue
+            positions = np.asarray(list(glb_validator.read_accessor(
+                gltf, binary, Path(glb_path), attributes["POSITION"]
+            )), dtype=np.float64)
+            normals = np.asarray(list(glb_validator.read_accessor(
+                gltf, binary, Path(glb_path), attributes["NORMAL"]
+            )), dtype=np.float64)
+            indices = np.asarray(list(glb_validator.read_accessor(
+                gltf, binary, Path(glb_path), primitive["indices"]
+            )), dtype=np.int64).reshape(-1)
+            for offset in range(0, len(indices), 3):
+                vertex_indices = indices[offset:offset + 3]
+                if len(vertex_indices) != 3:
+                    continue
+                points = positions[vertex_indices]
+                geometric = np.cross(points[1] - points[0], points[2] - points[0])
+                averaged = normals[vertex_indices].sum(axis=0)
+                denominator = np.linalg.norm(geometric) * np.linalg.norm(averaged)
+                if denominator > 1e-10 and float(np.dot(geometric, averaged) / denominator) < -0.25:
+                    candidates += 1
+    return candidates
+
+
+def export_probe(part, export_yup, output_path):
+    mesh = bpy.data.meshes.new("NormalExportProbe_" + part.name)
+    mesh.from_pydata([tuple(vertex) for vertex in part.verts], [], part.faces)
+    mesh.update()
+
+    materials = []
+    for material_name in part.mats:
+        material = bpy.data.materials.new(material_name + "_Probe")
+        material.use_nodes = True
+        mesh.materials.append(material)
+        materials.append(material)
+
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    for polygon, material_index, face_uvs in zip(mesh.polygons, part.fmat, part.uvs):
+        polygon.material_index = material_index
+        for loop_index, uv in zip(polygon.loop_indices, face_uvs):
+            uv_layer.data[loop_index].uv = uv
+
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bmesh.ops.triangulate(
+            bm,
+            faces=list(bm.faces),
+            quad_method="BEAUTY",
+            ngon_method="BEAUTY",
+        )
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.update()
+
+    root = bpy.data.objects.new("JP_CityBicycle_01_Probe", None)
+    obj = bpy.data.objects.new("JP_CityBicycle_01__Drivetrain_Probe", mesh)
+    bpy.context.scene.collection.objects.link(root)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.parent = root
+    obj.location = part.origin
+
+    bpy.ops.object.select_all(action="DESELECT")
+    root.select_set(True)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    result = bpy.ops.export_scene.gltf(
+        filepath=str(output_path),
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_yup=export_yup,
+        export_materials="EXPORT",
+        export_cameras=False,
+        export_lights=False,
+        export_draco_mesh_compression_enable=False,
+    )
+    if "FINISHED" not in result or not output_path.is_file():
+        raise RuntimeError("Isolated GLB export probe failed: " + str(output_path))
+
+    candidates = exported_candidate_count(output_path)
+
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.objects.remove(root, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+    for material in materials:
+        bpy.data.materials.remove(material)
+    return candidates
+
+
 def main():
     wheels = kit.Part("JP_CityBicycle_01__Wheels")
     x, front_y, rear_y, wheel_z = 0.16, -0.70, 0.70, 0.36
@@ -114,6 +216,16 @@ def main():
     )
     if source_total:
         raise RuntimeError("Source Blender loop normals oppose triangle winding")
+
+    with tempfile.TemporaryDirectory(prefix="neoncity-glb-probe-") as temp_dir:
+        for export_yup in (True, False):
+            output_path = Path(temp_dir) / ("drivetrain_yup.glb" if export_yup else "drivetrain_zup.glb")
+            candidates = export_probe(drivetrain, export_yup, output_path)
+            print(
+                "[Blender GLB export probe] export_yup={}: {} candidates".format(
+                    export_yup, candidates
+                )
+            )
 
 
 if __name__ == "__main__":
