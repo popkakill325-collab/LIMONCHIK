@@ -277,7 +277,7 @@ namespace NeonCity.Editor
 
                 GameObject cameraObject = new GameObject("Explorer Camera");
                 cameraObject.tag = "MainCamera";
-                cameraObject.transform.position = new Vector3(0f, 94f, -185f);
+                cameraObject.transform.position = new Vector3(0f, 18.8f, -37f);
                 cameraObject.transform.rotation = Quaternion.Euler(22f, 0f, 0f);
 
                 Camera camera = cameraObject.AddComponent<Camera>();
@@ -293,7 +293,7 @@ namespace NeonCity.Editor
                 cameraObject.AddComponent<AudioListener>();
 
                 NeonCityExplorer explorer = cameraObject.AddComponent<NeonCityExplorer>();
-                explorer.moveSpeed = 70f;
+                explorer.moveSpeed = 14f;
                 explorer.fastMultiplier = 2.8f;
                 explorer.lookSensitivity = 2.2f;
                 explorer.showHud = true;

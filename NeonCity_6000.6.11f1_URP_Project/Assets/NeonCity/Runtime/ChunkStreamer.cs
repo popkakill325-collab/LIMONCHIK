@@ -77,6 +77,12 @@ namespace NeonCity
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
         public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
+        public float ChunkSize => CH * (config != null ? config.worldScale : 1f);
+
+        public Vector3 UnitsToWorld(float x, float z)
+        {
+            return transform.TransformPoint(new Vector3(x, WorldMath.Ground(x, z), z));
+        }
 
         void Awake()
         {
@@ -96,6 +102,12 @@ namespace NeonCity
                 enabled = false;
                 return;
             }
+
+            if (float.IsNaN(config.worldScale) || float.IsInfinity(config.worldScale))
+                config.worldScale = 0.2f;
+
+            config.worldScale = Mathf.Clamp(config.worldScale, 0.01f, 1f);
+            transform.localScale = Vector3.one * config.worldScale;
 
             loadRadius = Mathf.Clamp(config.loadRadius, 1, 4);
             unloadRadius = Mathf.Clamp(config.unloadRadius, loadRadius + 1, 6);
@@ -399,11 +411,12 @@ namespace NeonCity
                    Mathf.Abs(coordinate.y - center.y) <= unloadRadius;
         }
 
-        static Vector2Int ChunkAt(Vector3 position)
+        Vector2Int ChunkAt(Vector3 position)
         {
+            Vector3 local = transform.InverseTransformPoint(position);
             return new Vector2Int(
-                Mathf.FloorToInt(position.x / CH),
-                Mathf.FloorToInt(position.z / CH));
+                Mathf.FloorToInt(local.x / CH),
+                Mathf.FloorToInt(local.z / CH));
         }
 
         void RaiseLoaded(ChunkView view)

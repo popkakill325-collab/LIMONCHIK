@@ -263,11 +263,12 @@ namespace NeonCity
                 GameObject housePrefab = cfg.housePrefabs[building.colorIdx % cfg.housePrefabs.Length];
                 if (housePrefab != null)
                 {
-                    Object.Instantiate(
+                    GameObject houseInstance = Object.Instantiate(
                         housePrefab,
                         new Vector3(center.x, building.baseY, center.y),
                         Quaternion.Euler(0f, 90f * (building.colorIdx % 4), 0f),
                         root);
+                    houseInstance.transform.localScale = housePrefab.transform.localScale / cfg.worldScale;
                     return;
                 }
             }
@@ -492,7 +493,7 @@ namespace NeonCity
                 tree.species < cfg.treePrefabs.Length &&
                 cfg.treePrefabs[tree.species] != null)
             {
-                Spawn(cfg.treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale, root);
+                Spawn(cfg.treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale / cfg.worldScale, root);
                 return;
             }
 
@@ -538,11 +539,12 @@ namespace NeonCity
                 kindIndex < cfg.propPrefabs.Length &&
                 cfg.propPrefabs[kindIndex] != null)
             {
-                Object.Instantiate(
+                GameObject propInstance = Object.Instantiate(
                     cfg.propPrefabs[kindIndex],
                     prop.pos,
                     Quaternion.Euler(0f, prop.yaw, 0f),
                     root);
+                propInstance.transform.localScale = cfg.propPrefabs[kindIndex].transform.localScale / cfg.worldScale;
                 return;
             }
 
