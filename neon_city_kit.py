@@ -875,7 +875,7 @@ def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_f
     jp_add_ac_unit(A, "Roof_AC_01", 2.65, 1.2, total_h + 0.42, 0.86, 0.42)
     jp_add_downpipe(A, "Front_Downpipe_L", 0.12, -0.13, 0.3, total_h)
     jp_add_downpipe(A, "Front_Downpipe_R", width - 0.12, -0.13, 0.3, total_h)
-    A.collider = (-0.08, -0.10, 0, width + 0.08, depth + 0.08, total_h + 0.2)
+    A.collider = (-0.08, -0.10, 0, width + 0.08, depth + 0.08, total_h + 1.75)
     return A
 
 
@@ -958,7 +958,7 @@ def jp_pencil_office(name="JP_PencilOffice_01", seed=0):
     jp_add_ac_unit(A, "Roof_AC_01", 0.7, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_ac_unit(A, "Roof_AC_02", 2.0, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_downpipe(A, "Front_Downpipe", W - 0.12, -0.13, 0.25, top)
-    A.collider = (-0.08, -0.10, 0, W + 0.08, D + 0.08, top + 0.2)
+    A.collider = (-0.08, -0.10, 0, W + 0.08, D + 0.08, top + 0.95)
     return A
 
 
@@ -1029,7 +1029,7 @@ def jp_vending_machine(name="JP_VendingMachine_01", body_mat="NC_JP_vending_whit
         for col in range(4):
             x = 0.15 + col * 0.145
             z = 0.42 + row * 0.32
-            products.frustum("z", (x, -0.045), z, z + 0.21, 0.045, 0.038, 8, mats[(row + col) % len(mats)])
+            products.frustum("z", (x, 0.08), z, z + 0.21, 0.045, 0.038, 8, mats[(row + col) % len(mats)])
     controls = A.part("Controls")
     controls.box(0.55, -0.055, 0.34, 0.70, -0.018, 0.55, "NC_JP_shop_green")
     controls.box(0.57, -0.065, 0.16, 0.68, -0.018, 0.27, "NC_JP_metal")
@@ -1051,7 +1051,7 @@ def jp_utility_pole(name="JP_UtilityPole_01"):
     for x in (-0.34, 0.0, 0.36, 0.72, 1.04):
         insulators.frustum("z", (x, 0.35), 7.48, 7.73, 0.065, 0.065, 8, "NC_JP_sign_cream")
         insulators.frustum("z", (x, 0.35), 8.08, 8.31, 0.052, 0.052, 8, "NC_JP_sign_cream")
-    A.collider = (0.05, 0.05, 0.0, 0.65, 0.65, 8.6)
+    A.collider = (-0.55, 0.12, 0.0, 1.25, 0.54, 8.6)
     return A
 
 
@@ -1356,7 +1356,8 @@ def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
     collection.objects.link(root)
     objs = [root]
     for p in asset.parts:
-        objs.append(build_object(p, root, collection))
+        if p.faces:
+            objs.append(build_object(p, root, collection))
     # Do not create a wireframe mesh named Collider here. GLTF exporters can
     # export it as visible geometry; Unity collider data belongs in metadata.
     return root, objs
@@ -1383,7 +1384,7 @@ def asset_manifest(asset, include_collider=True):
             "max": bounds_max,
             "size": [bounds_max[i] - bounds_min[i] for i in range(3)]
         },
-        "parts": [part.name for part in asset.parts]
+        "parts": [part.name for part in asset.parts if part.faces]
     }
     if asset.lot_size is not None:
         result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
