@@ -1,0 +1,2199 @@
+[
+ {
+  "name": "SSK_Wall_2m",
+  "family": "Structure",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 240,
+  "vertices": 122,
+  "dimensions_m": [
+   2.0,
+   0.1441,
+   2.5
+  ],
+  "bbox_min": [
+   -1.0,
+   -0.072,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0,
+   0.072,
+   2.5
+  ],
+  "objects": [
+   "SSK_Wall_2m"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   2.0,
+   0.144,
+   2.5
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 6,
+   "triangles_before_union": 168,
+   "buried_faces_removed": -72
+  }
+ },
+ {
+  "name": "SSK_Floor_2m_Tile",
+  "family": "Structure",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 660,
+  "vertices": 332,
+  "dimensions_m": [
+   2.0,
+   2.0,
+   0.03
+  ],
+  "bbox_min": [
+   -1.0,
+   -1.0,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0,
+   1.0,
+   0.03
+  ],
+  "objects": [
+   "SSK_Floor_2m_Tile"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   2.0,
+   2.0,
+   0.03
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 17,
+   "triangles_before_union": 716,
+   "buried_faces_removed": 56
+  }
+ },
+ {
+  "name": "SSK_Floor_2m_Concrete",
+  "family": "Structure",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 288,
+  "vertices": 146,
+  "dimensions_m": [
+   2.0,
+   2.0,
+   0.03
+  ],
+  "bbox_min": [
+   -1.0,
+   -1.0,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0,
+   1.0,
+   0.03
+  ],
+  "objects": [
+   "SSK_Floor_2m_Concrete"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   2.0,
+   2.0,
+   0.03
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 8,
+   "triangles_before_union": 224,
+   "buried_faces_removed": -64
+  }
+ },
+ {
+  "name": "SSK_Shelf_Gondola_1m_3Tier",
+  "family": "Shelving",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1016,
+  "vertices": 484,
+  "dimensions_m": [
+   1.0,
+   0.46,
+   1.35
+  ],
+  "bbox_min": [
+   -0.5,
+   -0.23,
+   -0.0
+  ],
+  "bbox_max": [
+   0.5,
+   0.23,
+   1.35
+  ],
+  "objects": [
+   "SSK_Shelf_Gondola_1m_3Tier"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.0,
+   0.46,
+   1.35
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 28,
+   "triangles_before_union": 624,
+   "buried_faces_removed": -392
+  }
+ },
+ {
+  "name": "SSK_Shelf_Gondola_1m_4Tier",
+  "family": "Shelving",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1262,
+  "vertices": 599,
+  "dimensions_m": [
+   1.0,
+   0.46,
+   1.7
+  ],
+  "bbox_min": [
+   -0.5,
+   -0.23,
+   -0.0
+  ],
+  "bbox_max": [
+   0.5,
+   0.23,
+   1.7
+  ],
+  "objects": [
+   "SSK_Shelf_Gondola_1m_4Tier"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.0,
+   0.46,
+   1.7
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 35,
+   "triangles_before_union": 772,
+   "buried_faces_removed": -490
+  }
+ },
+ {
+  "name": "SSK_Rack_Warehouse_1m_2Level",
+  "family": "Shelving",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 964,
+  "vertices": 454,
+  "dimensions_m": [
+   1.0,
+   0.6,
+   1.35
+  ],
+  "bbox_min": [
+   -0.5,
+   -0.3,
+   -0.0
+  ],
+  "bbox_max": [
+   0.5,
+   0.3,
+   1.35
+  ],
+  "objects": [
+   "SSK_Rack_Warehouse_1m_2Level"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.0,
+   0.6,
+   1.35
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 18,
+   "triangles_before_union": 536,
+   "buried_faces_removed": -428
+  }
+ },
+ {
+  "name": "SSK_Rack_Warehouse_1m_3Level",
+  "family": "Shelving",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1296,
+  "vertices": 602,
+  "dimensions_m": [
+   1.0,
+   0.6,
+   2.05
+  ],
+  "bbox_min": [
+   -0.5,
+   -0.3,
+   -0.0
+  ],
+  "bbox_max": [
+   0.5,
+   0.3,
+   2.05
+  ],
+  "objects": [
+   "SSK_Rack_Warehouse_1m_3Level"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.0,
+   0.6,
+   2.05
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 23,
+   "triangles_before_union": 692,
+   "buried_faces_removed": -604
+  }
+ },
+ {
+  "name": "SSK_Fridge_Upright_1Door",
+  "family": "Refrigeration",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1368,
+  "vertices": 642,
+  "dimensions_m": [
+   1.0,
+   0.7741,
+   2.0
+  ],
+  "bbox_min": [
+   -0.5,
+   -0.387,
+   -0.0
+  ],
+  "bbox_max": [
+   0.5,
+   0.387,
+   2.0
+  ],
+  "objects": [
+   "SSK_Fridge_Upright_1Door",
+   "SSK_Fridge_Upright_1Door_Door_1"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Fridge_Upright_1Door_Door_1",
+    "pivot": [
+     -0.47999998927116394,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   }
+  ],
+  "expect_m": [
+   1.0,
+   0.774,
+   2.0
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 17,
+   "triangles_before_union": 588,
+   "buried_faces_removed": -428
+  }
+ },
+ {
+  "name": "SSK_Fridge_Upright_2Door",
+  "family": "Refrigeration",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2050,
+  "vertices": 969,
+  "dimensions_m": [
+   2.0,
+   0.7741,
+   2.0
+  ],
+  "bbox_min": [
+   -1.0,
+   -0.387,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0,
+   0.387,
+   2.0
+  ],
+  "objects": [
+   "SSK_Fridge_Upright_2Door",
+   "SSK_Fridge_Upright_2Door_Door_1",
+   "SSK_Fridge_Upright_2Door_Door_2"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Fridge_Upright_2Door_Door_1",
+    "pivot": [
+     -0.9800000190734863,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   },
+   {
+    "name": "SSK_Fridge_Upright_2Door_Door_2",
+    "pivot": [
+     0.9800000190734863,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   }
+  ],
+  "expect_m": [
+   2.0,
+   0.774,
+   2.0
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 18,
+   "triangles_before_union": 632,
+   "buried_faces_removed": -714
+  }
+ },
+ {
+  "name": "SSK_Fridge_Upright_3Door",
+  "family": "Refrigeration",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2728,
+  "vertices": 1294,
+  "dimensions_m": [
+   3.0,
+   0.7741,
+   2.0
+  ],
+  "bbox_min": [
+   -1.5,
+   -0.387,
+   -0.0
+  ],
+  "bbox_max": [
+   1.5,
+   0.387,
+   2.0
+  ],
+  "objects": [
+   "SSK_Fridge_Upright_3Door",
+   "SSK_Fridge_Upright_3Door_Door_1",
+   "SSK_Fridge_Upright_3Door_Door_2",
+   "SSK_Fridge_Upright_3Door_Door_3"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Fridge_Upright_3Door_Door_1",
+    "pivot": [
+     -1.4800000190734863,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   },
+   {
+    "name": "SSK_Fridge_Upright_3Door_Door_2",
+    "pivot": [
+     -0.47999998927116394,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   },
+   {
+    "name": "SSK_Fridge_Upright_3Door_Door_3",
+    "pivot": [
+     1.4800000190734863,
+     -0.320499986410141,
+     0.1700051724910736
+    ],
+    "kind": "hinge",
+    "axis": "Z",
+    "note": "glass door, swings on the outer edge"
+   }
+  ],
+  "expect_m": [
+   3.0,
+   0.774,
+   2.0
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 19,
+   "triangles_before_union": 676,
+   "buried_faces_removed": -996
+  }
+ },
+ {
+  "name": "SSK_Checkout_Counter_2m",
+  "family": "Checkout",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1006,
+  "vertices": 497,
+  "dimensions_m": [
+   2.0,
+   0.8001,
+   0.9275
+  ],
+  "bbox_min": [
+   -1.0,
+   -0.4,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0,
+   0.4,
+   0.9275
+  ],
+  "objects": [
+   "SSK_Checkout_Counter_2m",
+   "SSK_Checkout_Counter_2m_Belt"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Checkout_Counter_2m_Belt",
+    "pivot": [
+     -0.3700000047683716,
+     -0.10000000149011612,
+     0.9025051593780518
+    ],
+    "kind": "slide",
+    "axis": "X",
+    "note": "belt strand; slide or scroll the UVs along X"
+   }
+  ],
+  "expect_m": [
+   2.0,
+   0.8,
+   0.925
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 14,
+   "triangles_before_union": 520,
+   "buried_faces_removed": -202
+  }
+ },
+ {
+  "name": "SSK_Cash_Register",
+  "family": "Checkout",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1792,
+  "vertices": 902,
+  "dimensions_m": [
+   0.38,
+   0.4,
+   0.515
+  ],
+  "bbox_min": [
+   -0.19,
+   -0.2,
+   -0.0
+  ],
+  "bbox_max": [
+   0.19,
+   0.2,
+   0.515
+  ],
+  "objects": [
+   "SSK_Cash_Register",
+   "SSK_Cash_Register_Drawer"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Cash_Register_Drawer",
+    "pivot": [
+     0.0,
+     0.14499999582767487,
+     0.020005175843834877
+    ],
+    "kind": "slide",
+    "axis": "Y",
+    "note": "cash drawer, slides out along -Y"
+   }
+  ],
+  "expect_m": [
+   0.38,
+   0.4,
+   0.515
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 33,
+   "triangles_before_union": 1340,
+   "buried_faces_removed": -296
+  }
+ },
+ {
+  "name": "SSK_Scanner_Handheld",
+  "family": "Checkout",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 250,
+  "vertices": 135,
+  "dimensions_m": [
+   0.15,
+   0.155,
+   0.209
+  ],
+  "bbox_min": [
+   -0.075,
+   -0.0775,
+   -0.0
+  ],
+  "bbox_max": [
+   0.075,
+   0.0775,
+   0.209
+  ],
+  "objects": [
+   "SSK_Scanner_Handheld"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.15,
+   0.15,
+   0.21
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    2.5,
+    0.0
+   ],
+   "shells": 8,
+   "triangles_before_union": 224,
+   "buried_faces_removed": -26
+  }
+ },
+ {
+  "name": "SSK_Basket_Hand",
+  "family": "Retail",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1564,
+  "vertices": 716,
+  "dimensions_m": [
+   0.4456,
+   0.3161,
+   0.309
+  ],
+  "bbox_min": [
+   -0.2228,
+   -0.158,
+   -0.0
+  ],
+  "bbox_max": [
+   0.2228,
+   0.158,
+   0.309
+  ],
+  "objects": [
+   "SSK_Basket_Hand"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.45,
+   0.31,
+   0.3
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 31,
+   "triangles_before_union": 580,
+   "buried_faces_removed": -984
+  }
+ },
+ {
+  "name": "SSK_Basket_Hand_Stack",
+  "family": "Retail",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 6254,
+  "vertices": 2863,
+  "dimensions_m": [
+   0.4456,
+   0.3161,
+   0.789
+  ],
+  "bbox_min": [
+   -0.2228,
+   -0.158,
+   -0.0
+  ],
+  "bbox_max": [
+   0.2228,
+   0.158,
+   0.789
+  ],
+  "objects": [
+   "SSK_Basket_Hand_Stack"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.45,
+   0.31,
+   0.78
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 124,
+   "triangles_before_union": 2320,
+   "buried_faces_removed": -3934
+  }
+ },
+ {
+  "name": "SSK_Cart_Shopping",
+  "family": "Retail",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 3194,
+  "vertices": 1276,
+  "dimensions_m": [
+   0.6027,
+   0.956,
+   0.995
+  ],
+  "bbox_min": [
+   -0.3013,
+   -0.478,
+   -0.0
+  ],
+  "bbox_max": [
+   0.3013,
+   0.478,
+   0.995
+  ],
+  "objects": [
+   "SSK_Cart_Shopping",
+   "SSK_Cart_Shopping_Seat_Flap"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Cart_Shopping_Seat_Flap",
+    "pivot": [
+     0.0,
+     -0.3980163633823395,
+     0.780005156993866
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "child seat gate, swings forward"
+   }
+  ],
+  "expect_m": [
+   0.6,
+   0.96,
+   0.99
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    2.0,
+    0.0
+   ],
+   "shells": 56,
+   "triangles_before_union": 960,
+   "buried_faces_removed": -1480
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Closed_S",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 146,
+  "vertices": 75,
+  "dimensions_m": [
+   0.3001,
+   0.205,
+   0.202
+  ],
+  "bbox_min": [
+   -0.15,
+   -0.1025,
+   -0.0
+  ],
+  "bbox_max": [
+   0.15,
+   0.1025,
+   0.202
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Closed_S"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.3,
+   0.2,
+   0.2
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    0.5,
+    0.0
+   ],
+   "shells": 6,
+   "triangles_before_union": 104,
+   "buried_faces_removed": -42
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Open_S",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 396,
+  "vertices": 208,
+  "dimensions_m": [
+   0.4058,
+   0.3058,
+   0.2838
+  ],
+  "bbox_min": [
+   -0.2029,
+   -0.1529,
+   -0.0
+  ],
+  "bbox_max": [
+   0.2029,
+   0.1529,
+   0.2838
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Open_S",
+   "SSK_Box_Cardboard_Open_S_Flap_Front",
+   "SSK_Box_Cardboard_Open_S_Flap_Left",
+   "SSK_Box_Cardboard_Open_S_Flap_Back",
+   "SSK_Box_Cardboard_Open_S_Flap_Right"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Box_Cardboard_Open_S_Flap_Front",
+    "pivot": [
+     0.0,
+     -0.09600000083446503,
+     0.2000051736831665
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_S_Flap_Left",
+    "pivot": [
+     -0.1459999978542328,
+     0.0,
+     0.2000051736831665
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_S_Flap_Back",
+    "pivot": [
+     0.0,
+     0.09600000083446503,
+     0.2000051736831665
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_S_Flap_Right",
+    "pivot": [
+     0.1459999978542328,
+     0.0,
+     0.2000051736831665
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   }
+  ],
+  "expect_m": [
+   0.3,
+   0.2,
+   0.2
+  ],
+  "is_prop": false,
+  "open_flaps": true,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 5,
+   "triangles_before_union": 188,
+   "buried_faces_removed": -32
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Closed_M",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 146,
+  "vertices": 75,
+  "dimensions_m": [
+   0.4,
+   0.405,
+   0.302
+  ],
+  "bbox_min": [
+   -0.2,
+   -0.2025,
+   -0.0
+  ],
+  "bbox_max": [
+   0.2,
+   0.2025,
+   0.302
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Closed_M"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.4,
+   0.4,
+   0.3
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    0.5,
+    0.0
+   ],
+   "shells": 6,
+   "triangles_before_union": 104,
+   "buried_faces_removed": -42
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Open_M",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 396,
+  "vertices": 208,
+  "dimensions_m": [
+   0.6206,
+   0.6206,
+   0.4657
+  ],
+  "bbox_min": [
+   -0.3103,
+   -0.3103,
+   -0.0
+  ],
+  "bbox_max": [
+   0.3103,
+   0.3103,
+   0.4657
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Open_M",
+   "SSK_Box_Cardboard_Open_M_Flap_Front",
+   "SSK_Box_Cardboard_Open_M_Flap_Left",
+   "SSK_Box_Cardboard_Open_M_Flap_Back",
+   "SSK_Box_Cardboard_Open_M_Flap_Right"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Box_Cardboard_Open_M_Flap_Front",
+    "pivot": [
+     0.0,
+     -0.19599999487400055,
+     0.3000051975250244
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_M_Flap_Left",
+    "pivot": [
+     -0.19599999487400055,
+     0.0,
+     0.3000051975250244
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_M_Flap_Back",
+    "pivot": [
+     0.0,
+     0.19599999487400055,
+     0.3000051975250244
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_M_Flap_Right",
+    "pivot": [
+     0.19599999487400055,
+     0.0,
+     0.3000051975250244
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   }
+  ],
+  "expect_m": [
+   0.4,
+   0.4,
+   0.3
+  ],
+  "is_prop": false,
+  "open_flaps": true,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 5,
+   "triangles_before_union": 188,
+   "buried_faces_removed": -32
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Closed_L",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 146,
+  "vertices": 75,
+  "dimensions_m": [
+   0.6,
+   0.405,
+   0.402
+  ],
+  "bbox_min": [
+   -0.3,
+   -0.2025,
+   -0.0
+  ],
+  "bbox_max": [
+   0.3,
+   0.2025,
+   0.402
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Closed_L"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.6,
+   0.4,
+   0.4
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    0.5,
+    0.0
+   ],
+   "shells": 6,
+   "triangles_before_union": 104,
+   "buried_faces_removed": -42
+  }
+ },
+ {
+  "name": "SSK_Box_Cardboard_Open_L",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 396,
+  "vertices": 208,
+  "dimensions_m": [
+   0.8205,
+   0.6205,
+   0.5657
+  ],
+  "bbox_min": [
+   -0.4102,
+   -0.3103,
+   -0.0
+  ],
+  "bbox_max": [
+   0.4102,
+   0.3103,
+   0.5657
+  ],
+  "objects": [
+   "SSK_Box_Cardboard_Open_L",
+   "SSK_Box_Cardboard_Open_L_Flap_Front",
+   "SSK_Box_Cardboard_Open_L_Flap_Left",
+   "SSK_Box_Cardboard_Open_L_Flap_Back",
+   "SSK_Box_Cardboard_Open_L_Flap_Right"
+  ],
+  "moving_parts": [
+   {
+    "name": "SSK_Box_Cardboard_Open_L_Flap_Front",
+    "pivot": [
+     0.0,
+     -0.19599999487400055,
+     0.40000519156455994
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_L_Flap_Left",
+    "pivot": [
+     -0.29600000381469727,
+     0.0,
+     0.40000519156455994
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_L_Flap_Back",
+    "pivot": [
+     0.0,
+     0.19599999487400055,
+     0.40000519156455994
+    ],
+    "kind": "hinge",
+    "axis": "X",
+    "note": "major flap"
+   },
+   {
+    "name": "SSK_Box_Cardboard_Open_L_Flap_Right",
+    "pivot": [
+     0.29600000381469727,
+     0.0,
+     0.40000519156455994
+    ],
+    "kind": "hinge",
+    "axis": "Y",
+    "note": "minor flap"
+   }
+  ],
+  "expect_m": [
+   0.6,
+   0.4,
+   0.4
+  ],
+  "is_prop": false,
+  "open_flaps": true,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 5,
+   "triangles_before_union": 188,
+   "buried_faces_removed": -32
+  }
+ },
+ {
+  "name": "SSK_Pallet_Wood_Empty",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 1140,
+  "vertices": 544,
+  "dimensions_m": [
+   1.2,
+   0.8001,
+   0.1445
+  ],
+  "bbox_min": [
+   -0.6,
+   -0.4,
+   -0.0
+  ],
+  "bbox_max": [
+   0.6,
+   0.4,
+   0.1445
+  ],
+  "objects": [
+   "SSK_Pallet_Wood_Empty"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.2,
+   0.8,
+   0.145
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 20,
+   "triangles_before_union": 592,
+   "buried_faces_removed": -548
+  }
+ },
+ {
+  "name": "SSK_Pallet_Wood_Boxes",
+  "family": "Warehouse",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 3040,
+  "vertices": 1410,
+  "dimensions_m": [
+   1.21,
+   0.8099,
+   1.347
+  ],
+  "bbox_min": [
+   -0.605,
+   -0.405,
+   -0.0
+  ],
+  "bbox_max": [
+   0.605,
+   0.405,
+   1.347
+  ],
+  "objects": [
+   "SSK_Pallet_Wood_Boxes"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   1.2,
+   0.81,
+   1.345
+  ],
+  "is_prop": false,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 68,
+   "triangles_before_union": 1552,
+   "buried_faces_removed": -1488
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Food_Red",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 332,
+  "vertices": 168,
+  "dimensions_m": [
+   0.0747,
+   0.0765,
+   0.106
+  ],
+  "bbox_min": [
+   -0.0374,
+   -0.0383,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0374,
+   0.0383,
+   0.106
+  ],
+  "objects": [
+   "SSK_Prop_Can_Food_Red"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.075,
+   0.075,
+   0.106
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 356,
+   "buried_faces_removed": 24
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Food_Green",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 332,
+  "vertices": 168,
+  "dimensions_m": [
+   0.0747,
+   0.0765,
+   0.106
+  ],
+  "bbox_min": [
+   -0.0374,
+   -0.0383,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0374,
+   0.0383,
+   0.106
+  ],
+  "objects": [
+   "SSK_Prop_Can_Food_Green"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.075,
+   0.075,
+   0.106
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 356,
+   "buried_faces_removed": 24
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Food_Yellow",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 332,
+  "vertices": 168,
+  "dimensions_m": [
+   0.0747,
+   0.0765,
+   0.106
+  ],
+  "bbox_min": [
+   -0.0374,
+   -0.0383,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0374,
+   0.0383,
+   0.106
+  ],
+  "objects": [
+   "SSK_Prop_Can_Food_Yellow"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.075,
+   0.075,
+   0.106
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 356,
+   "buried_faces_removed": 24
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Food_Blue",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 332,
+  "vertices": 168,
+  "dimensions_m": [
+   0.0747,
+   0.0765,
+   0.106
+  ],
+  "bbox_min": [
+   -0.0374,
+   -0.0383,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0374,
+   0.0383,
+   0.106
+  ],
+  "objects": [
+   "SSK_Prop_Can_Food_Blue"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.075,
+   0.075,
+   0.106
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 356,
+   "buried_faces_removed": 24
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Red",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 300,
+  "vertices": 152,
+  "dimensions_m": [
+   0.0676,
+   0.0676,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.0338,
+   -0.0338,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0338,
+   0.0338,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Red"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.066,
+   0.066,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 308,
+   "buried_faces_removed": 8
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Pack6_Red",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2112,
+  "vertices": 1040,
+  "dimensions_m": [
+   0.2741,
+   0.1408,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.137,
+   -0.0704,
+   -0.0
+  ],
+  "bbox_max": [
+   0.137,
+   0.0704,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Pack6_Red"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.28,
+   0.14,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 49,
+   "triangles_before_union": 1932,
+   "buried_faces_removed": -180
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Blue",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 300,
+  "vertices": 152,
+  "dimensions_m": [
+   0.0676,
+   0.0676,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.0338,
+   -0.0338,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0338,
+   0.0338,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Blue"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.066,
+   0.066,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 308,
+   "buried_faces_removed": 8
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Pack6_Blue",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2112,
+  "vertices": 1040,
+  "dimensions_m": [
+   0.2741,
+   0.1408,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.137,
+   -0.0704,
+   -0.0
+  ],
+  "bbox_max": [
+   0.137,
+   0.0704,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Pack6_Blue"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.28,
+   0.14,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 49,
+   "triangles_before_union": 1932,
+   "buried_faces_removed": -180
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Green",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 300,
+  "vertices": 152,
+  "dimensions_m": [
+   0.0676,
+   0.0676,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.0338,
+   -0.0338,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0338,
+   0.0338,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Green"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.066,
+   0.066,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 308,
+   "buried_faces_removed": 8
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Pack6_Green",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2112,
+  "vertices": 1040,
+  "dimensions_m": [
+   0.2741,
+   0.1408,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.137,
+   -0.0704,
+   -0.0
+  ],
+  "bbox_max": [
+   0.137,
+   0.0704,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Pack6_Green"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.28,
+   0.14,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 49,
+   "triangles_before_union": 1932,
+   "buried_faces_removed": -180
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Orange",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 300,
+  "vertices": 152,
+  "dimensions_m": [
+   0.0676,
+   0.0676,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.0338,
+   -0.0338,
+   -0.0
+  ],
+  "bbox_max": [
+   0.0338,
+   0.0338,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Orange"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.066,
+   0.066,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 7,
+   "triangles_before_union": 308,
+   "buried_faces_removed": 8
+  }
+ },
+ {
+  "name": "SSK_Prop_Can_Drink_Pack6_Orange",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 2112,
+  "vertices": 1040,
+  "dimensions_m": [
+   0.2741,
+   0.1408,
+   0.1232
+  ],
+  "bbox_min": [
+   -0.137,
+   -0.0704,
+   -0.0
+  ],
+  "bbox_max": [
+   0.137,
+   0.0704,
+   0.1232
+  ],
+  "objects": [
+   "SSK_Prop_Can_Drink_Pack6_Orange"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.28,
+   0.14,
+   0.124
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 49,
+   "triangles_before_union": 1932,
+   "buried_faces_removed": -180
+  }
+ },
+ {
+  "name": "SSK_Prop_Cereal_Box_Red",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 368,
+  "vertices": 186,
+  "dimensions_m": [
+   0.2,
+   0.079,
+   0.3015
+  ],
+  "bbox_min": [
+   -0.1,
+   -0.0395,
+   -0.0
+  ],
+  "bbox_max": [
+   0.1,
+   0.0395,
+   0.3015
+  ],
+  "objects": [
+   "SSK_Prop_Cereal_Box_Red"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.2,
+   0.08,
+   0.302
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 14,
+   "triangles_before_union": 288,
+   "buried_faces_removed": -80
+  }
+ },
+ {
+  "name": "SSK_Prop_Cereal_Box_Blue",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 368,
+  "vertices": 186,
+  "dimensions_m": [
+   0.2,
+   0.079,
+   0.3015
+  ],
+  "bbox_min": [
+   -0.1,
+   -0.0395,
+   -0.0
+  ],
+  "bbox_max": [
+   0.1,
+   0.0395,
+   0.3015
+  ],
+  "objects": [
+   "SSK_Prop_Cereal_Box_Blue"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.2,
+   0.08,
+   0.302
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 14,
+   "triangles_before_union": 288,
+   "buried_faces_removed": -80
+  }
+ },
+ {
+  "name": "SSK_Prop_Cereal_Box_Green",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 368,
+  "vertices": 186,
+  "dimensions_m": [
+   0.2,
+   0.079,
+   0.3015
+  ],
+  "bbox_min": [
+   -0.1,
+   -0.0395,
+   -0.0
+  ],
+  "bbox_max": [
+   0.1,
+   0.0395,
+   0.3015
+  ],
+  "objects": [
+   "SSK_Prop_Cereal_Box_Green"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.2,
+   0.08,
+   0.302
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 14,
+   "triangles_before_union": 288,
+   "buried_faces_removed": -80
+  }
+ },
+ {
+  "name": "SSK_Prop_Snack_Bag_Red",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 584,
+  "vertices": 294,
+  "dimensions_m": [
+   0.16,
+   0.051,
+   0.24
+  ],
+  "bbox_min": [
+   -0.08,
+   -0.0255,
+   -0.0
+  ],
+  "bbox_max": [
+   0.08,
+   0.0255,
+   0.24
+  ],
+  "objects": [
+   "SSK_Prop_Snack_Bag_Red"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.16,
+   0.06,
+   0.24
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 15,
+   "triangles_before_union": 368,
+   "buried_faces_removed": -216
+  }
+ },
+ {
+  "name": "SSK_Prop_Snack_Bag_Yellow",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 584,
+  "vertices": 294,
+  "dimensions_m": [
+   0.16,
+   0.051,
+   0.24
+  ],
+  "bbox_min": [
+   -0.08,
+   -0.0255,
+   -0.0
+  ],
+  "bbox_max": [
+   0.08,
+   0.0255,
+   0.24
+  ],
+  "objects": [
+   "SSK_Prop_Snack_Bag_Yellow"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.16,
+   0.06,
+   0.24
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 15,
+   "triangles_before_union": 368,
+   "buried_faces_removed": -216
+  }
+ },
+ {
+  "name": "SSK_Prop_Snack_Bag_Blue",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 584,
+  "vertices": 294,
+  "dimensions_m": [
+   0.16,
+   0.051,
+   0.24
+  ],
+  "bbox_min": [
+   -0.08,
+   -0.0255,
+   -0.0
+  ],
+  "bbox_max": [
+   0.08,
+   0.0255,
+   0.24
+  ],
+  "objects": [
+   "SSK_Prop_Snack_Bag_Blue"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.16,
+   0.06,
+   0.24
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 15,
+   "triangles_before_union": 368,
+   "buried_faces_removed": -216
+  }
+ },
+ {
+  "name": "SSK_Prop_Snack_Bag_Green",
+  "family": "Products",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 584,
+  "vertices": 294,
+  "dimensions_m": [
+   0.16,
+   0.051,
+   0.24
+  ],
+  "bbox_min": [
+   -0.08,
+   -0.0255,
+   -0.0
+  ],
+  "bbox_max": [
+   0.08,
+   0.0255,
+   0.24
+  ],
+  "objects": [
+   "SSK_Prop_Snack_Bag_Green"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.16,
+   0.06,
+   0.24
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 15,
+   "triangles_before_union": 368,
+   "buried_faces_removed": -216
+  }
+ },
+ {
+  "name": "SSK_Sign_Price_Tag",
+  "family": "Signage",
+  "lite": true,
+  "kind": "mesh",
+  "triangles": 282,
+  "vertices": 143,
+  "dimensions_m": [
+   0.07,
+   0.016,
+   0.053
+  ],
+  "bbox_min": [
+   -0.035,
+   -0.008,
+   -0.0
+  ],
+  "bbox_max": [
+   0.035,
+   0.008,
+   0.053
+  ],
+  "objects": [
+   "SSK_Sign_Price_Tag"
+  ],
+  "moving_parts": [],
+  "expect_m": [
+   0.07,
+   0.016,
+   0.05
+  ],
+  "is_prop": true,
+  "open_flaps": false,
+  "build": {
+   "auto_centred_mm": [
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "shells": 11,
+   "triangles_before_union": 196,
+   "buried_faces_removed": -86
+  }
+ }
+]

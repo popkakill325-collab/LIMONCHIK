@@ -1,0 +1,49 @@
+LOD list – lighter far-away versions (triangles)
+
+model                                    LOD0    LOD1    LOD2
+------------------------------------------------------------------
+tb_danchi_4f_01                           15732    8246       -
+tb_danchi_5f_01                           28460   14481   10991
+tb_danchi_5f_01_b                         28460   14613   11135
+tb_danchi_5f_01_c                         28460   14613   11135
+tb_danchi_module_floor_01                  1864    1320       -
+tb_danchi_module_ground_01                 2056    1430    1135
+tb_danchi_water_tower_01                   1886    1231       -
+tb_garbage_station_01                      1540    1165       -
+tb_house_modern_2f_01                      1788    1043       -
+tb_house_modern_2f_01_b                    1788    1043       -
+tb_house_modern_2f_01_c                    1788    1043       -
+tb_house_tile_2f_01                        2952    2033       -
+tb_house_tile_2f_01_b                      2952    2033       -
+tb_house_tile_2f_01_c                      2952    2033       -
+tb_mansion_10f_01                         37144   17581   13415
+tb_mansion_10f_01_b                       37144   17581   13415
+tb_mansion_10f_01_c                       37144   17647   13487
+tb_mansion_5f_01                          14280    6955       -
+tb_mansion_5f_01_b                        14280    6955       -
+tb_mansion_5f_01_c                        14280    6917       -
+tb_mansion_module_floor_01                  908     624       -
+tb_mansion_module_ground_01                 908     611       -
+tb_office_building_8f_01                   7508    4624       -
+tb_office_building_8f_01_b                 7508    4624       -
+tb_office_building_8f_01_c                 7508    4624       -
+tb_parking_garage_3f_01                    1904    1298       -
+tb_pencil_building_6f_01                   3454    2372       -
+tb_pencil_building_6f_01_b                 3454    2372       -
+tb_pencil_building_6f_01_c                 3454    2372       -
+tb_rooftop_ac_rack_01                       596     450       -
+tb_shop_house_3f_01                        2772    1893       -
+tb_shop_house_3f_01_b                      2772    1893       -
+tb_shop_house_3f_01_c                      2772    1893       -
+tb_tenant_building_7f_01                   6164    4015       -
+tb_tenant_building_7f_01_b                 6164    4015       -
+tb_tenant_building_7f_01_c                 6164    4015       -
+tb_tower_mansion_24f_01                   27260   17196   12357
+tb_warehouse_workshop_01                   4564    2947    2229
+tb_wooden_apartment_2f_01                  7630    4942       -
+tb_wooden_apartment_2f_01_b                7630    4942       -
+tb_wooden_apartment_2f_01_c                7630    4942       -
+
+Total for these 41 models: LOD0 395674 / LOD1 216627 / LOD2 187837 triangles.
+Models not listed are already light (under ~300 triangles, or no lighter version looked the same) and need no LOD.
+Suggested switch: LOD1 when the model is under 25 % of the screen height, LOD2 under 10 %, cull under 1 %.
