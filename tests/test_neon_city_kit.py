@@ -234,6 +234,49 @@ class JapaneseCatalogTests(unittest.TestCase):
             outward = tuple(centroid[i] - center[i] for i in range(3))
             self.assertGreater(sum(normal[i] * outward[i] for i in range(3)), 0.0)
 
+    def test_rod_winding_is_outward_for_vertical_and_arbitrary_directions(self):
+        directions = (
+            (0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+            (0.0, 1.0, 0.0), (0.0, -1.0, 0.0),
+            (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0),
+            (0.1, 0.2, 0.9), (0.1, 0.2, -0.9),
+            (0.1, 0.2, 0.7), (0.1, 0.2, -0.7),
+        )
+        segments = 8
+        start = (0.3, -0.2, 0.4)
+
+        for direction in directions:
+            end = tuple(start[i] + direction[i] for i in range(3))
+            part = kit.Part("Rod_Winding")
+            part.rod(start, end, 0.05, "NC_JP_metal", segments)
+            unit = tuple(v / math.sqrt(sum(x * x for x in direction)) for v in direction)
+            self.assertEqual(len(part.faces), segments + 2)
+
+            for face in part.faces[:segments]:
+                a, b, c = (part.verts[index] for index in face[:3])
+                ab = tuple(b[i] - a[i] for i in range(3))
+                ac = tuple(c[i] - a[i] for i in range(3))
+                normal = cross3(ab, ac)
+                centroid = tuple(sum(part.verts[index][i] for index in face) / len(face)
+                                  for i in range(3))
+                along = sum((centroid[i] - start[i]) * unit[i] for i in range(3))
+                closest = tuple(start[i] + along * unit[i] for i in range(3))
+                radial = tuple(centroid[i] - closest[i] for i in range(3))
+                self.assertGreater(sum(normal[i] * radial[i] for i in range(3)), 0.0)
+
+            bottom = [part.verts[index] for index in part.faces[segments]]
+            top = [part.verts[index] for index in part.faces[segments + 1]]
+            bottom_normal = cross3(
+                tuple(bottom[1][i] - bottom[0][i] for i in range(3)),
+                tuple(bottom[2][i] - bottom[0][i] for i in range(3)),
+            )
+            top_normal = cross3(
+                tuple(top[1][i] - top[0][i] for i in range(3)),
+                tuple(top[2][i] - top[0][i] for i in range(3)),
+            )
+            self.assertLess(sum(bottom_normal[i] * unit[i] for i in range(3)), 0.0)
+            self.assertGreater(sum(top_normal[i] * unit[i] for i in range(3)), 0.0)
+
     def test_torus_x_winding_is_outward_for_positive_and_negative_centers(self):
         for center_y in (-0.70, 0.70):
             part = kit.Part("Torus_Winding")
