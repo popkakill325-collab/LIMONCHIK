@@ -265,7 +265,9 @@ class Asset:
     def __init__(self, name):
         self.name = name
         self.parts = []
-        self.collider = None    # (x0, y0, z0, x1, y1, z1), local meters
+        self.collider = None    # box bounds in local meters, or mesh part names
+        self.collider_type = "box"
+        self.collider_parts = []
         self.asset_type = "unclassified"
         self.pivot_type = "base_center"
         self.lot_size = None
@@ -903,8 +905,8 @@ def jp_machiya(name="JP_Machiya_01", seed=0):
                   frame_mat="NC_JP_lattice", glass_mat="NC_JP_glass",
                   trim_mat="NC_JP_wood_dark", door_mat="NC_JP_wood")
     lattice = A.part("Facade_Lattice")
-    for c in (1.12, 3.50, 5.88):
-        jp_add_lattice(lattice, c - 0.48, c + 0.48, -0.13, 4.28, 5.72, spacing=0.13)
+    for c in (1.60, 3.50, 5.40):
+        jp_add_lattice(lattice, c - 0.54, c + 0.54, -0.13, 4.28, 5.72, spacing=0.13)
     eaves = A.part("Deep_Eaves")
     eaves.box(-0.55, -0.68, 6.00, W + 0.55, D + 0.50, 6.18, "NC_JP_wood_dark")
     roof = A.part("Tiled_Gable_Roof")
@@ -1134,7 +1136,11 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
     for y in (1.0, 6.0, 11.0, 16.0):
         drains.box(1.48, y, 0.342, 1.78, y + 0.72, 0.35, "NC_JP_metal")
         drains.box(8.22, y, 0.342, 8.52, y + 0.72, 0.35, "NC_JP_metal")
-    A.collider = (0.0, 0.0, 0.0, 10.0, 20.0, 0.36)
+    # A thin box collider would create an invisible solid slab across the entire street.
+    # Unity should build MeshCollider(s) from the actual walkable/driveable surface parts.
+    A.collider_type = "mesh"
+    A.collider_parts = ["Asphalt", "Sidewalks", "Curbs"]
+    A.collider = True
     return A
 
 
@@ -1473,12 +1479,20 @@ def asset_manifest(asset, include_collider=True):
     if asset.lot_size is not None:
         result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
     if include_collider and asset.collider is not None:
-        c = asset.collider
-        result["collider"] = {
-            "type": "box",
-            "center": [(c[i] + c[i + 3]) * 0.5 for i in range(3)],
-            "size": [c[i + 3] - c[i] for i in range(3)]
-        }
+        if asset.collider_type == "box":
+            c = asset.collider
+            result["collider"] = {
+                "type": "box",
+                "center": [(c[i] + c[i + 3]) * 0.5 for i in range(3)],
+                "size": [c[i + 3] - c[i] for i in range(3)]
+            }
+        elif asset.collider_type == "mesh":
+            result["collider"] = {
+                "type": "mesh",
+                "parts": list(asset.collider_parts)
+            }
+        else:
+            raise ValueError("Unsupported collider type: " + asset.collider_type)
     return result
 
 
