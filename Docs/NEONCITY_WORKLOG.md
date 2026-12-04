@@ -94,6 +94,9 @@
 - Документация: `Docs/NEONCITY_ASSET_IMPORT.md`.
 
 ### Реальная GLB → Unity prefab интеграция добавлена в CI
+- `ProjectSettings/ProjectSettings.asset` включает `GLTFAST_KEEP_MESH_DATA` для Standalone/iOS/Android, чтобы collider importer мог работать с CPU mesh data; memory overhead обязательно профилировать на финальном каталоге.
+- Генератор workflow расширен job `unity-prefab-import`: Unity получает только artifact из того же run, импортирует каждый GLB через glTFast и проверяет mesh node list, точные meter bounds, collider center/size, prefab descriptor и root scale.
+
 
 - Importer изолирован в Editor-only assembly `NeonCity.AssetImport.Editor`; Runtime assembly не получает зависимость от UnityEditor.
 - Добавлена публичная deterministic entry point `NeonCityAssetImporter.BuildPrefabForValidation`, которая использует тот же production-код, что и меню импорта.
