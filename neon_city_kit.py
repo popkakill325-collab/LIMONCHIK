@@ -2078,31 +2078,6 @@ def build_object(part, parent, collection, object_prefix=""):
     me = bpy.data.meshes.new(node_name)
     me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
     me.update()
-    me.calc_normals_split()
-    me.calc_loop_triangles()
-    orientation_candidates = 0
-    orientation_examples = []
-    for triangle in me.loop_triangles:
-        points = [me.vertices[index].co for index in triangle.vertices]
-        geometric_normal = (points[1] - points[0]).cross(points[2] - points[0])
-        loop_normals = [me.loops[index].normal for index in triangle.loops]
-        averaged_normal = loop_normals[0] + loop_normals[1] + loop_normals[2]
-        if geometric_normal.length > 1e-10 and averaged_normal.length > 1e-6:
-            alignment = geometric_normal.dot(averaged_normal) / (
-                geometric_normal.length * averaged_normal.length
-            )
-            if alignment < -0.25:
-                orientation_candidates += 1
-                if len(orientation_examples) < 4:
-                    orientation_examples.append(
-                        f"polygon[{triangle.polygon_index}] alignment={alignment:.3f}"
-                    )
-    if orientation_candidates:
-        print(
-            f"[NeonCity normal audit] {node_name}: "
-            f"{orientation_candidates} candidate triangles before GLB export; "
-            + ", ".join(orientation_examples)
-        )
     for m in part.mats:
         me.materials.append(get_material(m))
     uv_layer = me.uv_layers.new(name="UVMap")
@@ -2110,6 +2085,39 @@ def build_object(part, parent, collection, object_prefix=""):
         poly.material_index = mi
         for li, uv in zip(poly.loop_indices, uvs):
             uv_layer.data[li].uv = uv
+
+    # Audit a disposable copy after UV/material assignment. The glTF exporter
+    # relies on the production mesh's own loop-triangle cache; never mutate it
+    # merely to collect diagnostics.
+    audit_mesh = me.copy()
+    try:
+        audit_mesh.calc_normals_split()
+        audit_mesh.calc_loop_triangles()
+        orientation_candidates = 0
+        orientation_examples = []
+        for triangle in audit_mesh.loop_triangles:
+            points = [audit_mesh.vertices[index].co for index in triangle.vertices]
+            geometric_normal = (points[1] - points[0]).cross(points[2] - points[0])
+            loop_normals = [audit_mesh.loops[index].normal for index in triangle.loops]
+            averaged_normal = loop_normals[0] + loop_normals[1] + loop_normals[2]
+            if geometric_normal.length > 1e-10 and averaged_normal.length > 1e-6:
+                alignment = geometric_normal.dot(averaged_normal) / (
+                    geometric_normal.length * averaged_normal.length
+                )
+                if alignment < -0.25:
+                    orientation_candidates += 1
+                    if len(orientation_examples) < 4:
+                        orientation_examples.append(
+                            f"polygon[{triangle.polygon_index}] alignment={alignment:.3f}"
+                        )
+        if orientation_candidates:
+            print(
+                f"[NeonCity normal audit] {node_name}: "
+                f"{orientation_candidates} candidate triangles before GLB export; "
+                + ", ".join(orientation_examples)
+            )
+    finally:
+        bpy.data.meshes.remove(audit_mesh)
     ob = bpy.data.objects.new(node_name, me)
     ob.location = part.origin
     ob.parent = parent
