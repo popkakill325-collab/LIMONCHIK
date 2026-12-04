@@ -46,3 +46,8 @@ The project defines `GLTFAST_KEEP_MESH_DATA` for Standalone, iOS and Android in 
 - MeshCollider назначен только поверхностям из sidecar и имеет sharedMesh.
 - Prefab root scale равен единице, а descriptor содержит корректные bounds.
 - Эталонный квартал должен быть собран и проверен в Unity с реальной игровой камерой. Сам факт успешного экспорта GLB не является художественной приёмкой.
+
+
+## Модульный контракт
+
+Для ассетов с полем `module` Unity сохраняет в `NeonCityAssetDescriptor` исходный контракт модульной сборки: `family`, `role`, `variant`, footprint/grid/height, `snapPoints`, нормали и списки `accepts`, `compatibleWith`, `materialSet`. Эти данные остаются в prefab как сериализуемые метаданные; координаты точек стыковки хранятся в исходной системе Blender Z-up и в метрах. Преобразование в Unity Y-up выполняется только при использовании координат для размещения, а не при чтении sidecar.
