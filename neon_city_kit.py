@@ -1,0 +1,1070 @@
+"""
+NEON CITY KIT — процедурные low-poly модели для Blender (3.6 – 5.x)
+Сегментированные дома (Нью-Йорк + пригород), машины и уличная мебель.
+
+Каждая модель = пустышка-корень + много отдельных объектов-сегментов (этаж, окна, дверь, капот, колесо...),
+чтобы их можно было ломать и разбрасывать в игре. Единицы — метры. Начало координат — центр основания.
+Фасад и перед машины смотрят в -Y Blender (при экспорте glTF это +Z).
+
+Запуск без интерфейса:
+    blender -b --python neon_city_kit.py -- --out ./NeonCityKit
+Из Blender: Scripting -> Open -> Run Script (сложит витрину из всех моделей и экспортирует .glb в папку рядом с .blend).
+
+Параметры после "--":
+    --out DIR        куда писать .glb (по умолчанию ./NeonCityKit)
+    --only TEXT      строить только модели, в имени которых есть TEXT (например: Brownstone, Car_, Suburb)
+    --no-export      только собрать сцену
+    --no-collider    не добавлять объект Collider в модели
+    --seed N         случайное зерно вариаций
+
+Соглашения для Unity (совместимы с TrafficSystem из NeonCityUnity):
+    Wheel_FL/FR/RL/RR  — центр колеса в начале координат объекта, ось вращения X
+    Door_*, Hood, Trunk, Tailgate, Bumper_* — отрываются при аварии
+    Floor_N_Wall / Floor_N_Glass / Floor_N_Frames / Floor_N_Trim — этаж N по частям
+    Collider — простая коробка для коллайдера (в Unity: Add Component -> Mesh Collider, или замените на Box Collider)
+"""
+import math
+import os
+import random
+import sys
+
+try:
+    import bpy
+except ImportError:  # возможен запуск геометрии вне Blender (тесты)
+    bpy = None
+
+# ======================================================================================================
+# 1. МАТЕРИАЛЫ (имя -> (цвет RGB, шероховатость, металл, свечение))
+# ======================================================================================================
+MATERIALS = {
+    "NC_brick_red": ((0.55, 0.20, 0.14), 0.9, 0, 0),
+    "NC_brick_brown": ((0.36, 0.20, 0.14), 0.9, 0, 0),
+    "NC_brick_tan": ((0.62, 0.48, 0.34), 0.9, 0, 0),
+    "NC_brick_gray": ((0.42, 0.42, 0.45), 0.9, 0, 0),
+    "NC_brownstone": ((0.40, 0.24, 0.18), 0.95, 0, 0),
+    "NC_stone": ((0.68, 0.66, 0.60), 0.9, 0, 0),
+    "NC_concrete": ((0.55, 0.55, 0.57), 0.95, 0, 0),
+    "NC_concrete_dark": ((0.30, 0.31, 0.34), 0.95, 0, 0),
+    "NC_glass": ((0.35, 0.55, 0.70), 0.1, 0, 0),
+    "NC_glass_dark": ((0.12, 0.18, 0.26), 0.1, 0, 0),
+    "NC_frame_white": ((0.90, 0.90, 0.88), 0.6, 0, 0),
+    "NC_frame_dark": ((0.12, 0.12, 0.14), 0.6, 0, 0),
+    "NC_wood": ((0.40, 0.26, 0.14), 0.8, 0, 0),
+    "NC_door_red": ((0.50, 0.10, 0.10), 0.7, 0, 0),
+    "NC_door_green": ((0.10, 0.32, 0.18), 0.7, 0, 0),
+    "NC_metal_dark": ((0.10, 0.11, 0.12), 0.5, 0.6, 0),
+    "NC_metal_green": ((0.05, 0.28, 0.18), 0.5, 0.5, 0),
+    "NC_roof_dark": ((0.16, 0.16, 0.18), 0.95, 0, 0),
+    "NC_roof_brown": ((0.28, 0.16, 0.12), 0.95, 0, 0),
+    "NC_roof_gray": ((0.30, 0.31, 0.34), 0.95, 0, 0),
+    "NC_copper": ((0.30, 0.55, 0.45), 0.6, 0.4, 0),
+    "NC_siding_white": ((0.88, 0.88, 0.84), 0.8, 0, 0),
+    "NC_siding_beige": ((0.80, 0.72, 0.56), 0.8, 0, 0),
+    "NC_siding_blue": ((0.40, 0.55, 0.70), 0.8, 0, 0),
+    "NC_siding_gray": ((0.55, 0.58, 0.60), 0.8, 0, 0),
+    "NC_siding_green": ((0.45, 0.58, 0.45), 0.8, 0, 0),
+    "NC_siding_yellow": ((0.85, 0.74, 0.40), 0.8, 0, 0),
+    "NC_shutter": ((0.14, 0.22, 0.34), 0.8, 0, 0),
+    "NC_awning_green": ((0.06, 0.34, 0.20), 0.9, 0, 0),
+    "NC_awning_red": ((0.60, 0.10, 0.10), 0.9, 0, 0),
+    "NC_awning_blue": ((0.10, 0.20, 0.50), 0.9, 0, 0),
+    "NC_sign": ((0.95, 0.85, 0.20), 0.6, 0, 0.3),
+    "NC_hydrant": ((0.75, 0.10, 0.08), 0.5, 0.2, 0),
+    "NC_mailbox": ((0.10, 0.24, 0.55), 0.5, 0.2, 0),
+    "NC_water_wood": ((0.34, 0.22, 0.13), 0.9, 0, 0),
+    "NC_lamp": ((1.00, 0.92, 0.65), 0.4, 0, 1.2),
+    # машины
+    "NC_car_red": ((0.60, 0.06, 0.06), 0.35, 0.3, 0),
+    "NC_car_blue": ((0.08, 0.18, 0.50), 0.35, 0.3, 0),
+    "NC_car_white": ((0.88, 0.88, 0.90), 0.35, 0.3, 0),
+    "NC_car_black": ((0.05, 0.05, 0.06), 0.3, 0.3, 0),
+    "NC_car_silver": ((0.55, 0.57, 0.60), 0.3, 0.5, 0),
+    "NC_car_green": ((0.08, 0.35, 0.22), 0.35, 0.3, 0),
+    "NC_car_taxi": ((0.95, 0.70, 0.05), 0.35, 0.3, 0),
+    "NC_car_orange": ((0.85, 0.40, 0.08), 0.35, 0.3, 0),
+    "NC_bus_blue": ((0.06, 0.22, 0.55), 0.4, 0.2, 0),
+    "NC_car_glass": ((0.10, 0.16, 0.20), 0.05, 0.1, 0),
+    "NC_tire": ((0.04, 0.04, 0.05), 0.9, 0, 0),
+    "NC_rim": ((0.70, 0.72, 0.75), 0.3, 0.8, 0),
+    "NC_plastic": ((0.10, 0.10, 0.11), 0.7, 0, 0),
+    "NC_light_head": ((1.00, 0.95, 0.80), 0.2, 0, 2.0),
+    "NC_light_tail": ((0.90, 0.05, 0.05), 0.2, 0, 1.5),
+    "NC_light_amber": ((1.00, 0.60, 0.05), 0.2, 0, 1.0),
+}
+
+# ======================================================================================================
+# 2. ГЕОМЕТРИЯ (чистый Python — ничего не требует от Blender)
+# ======================================================================================================
+
+
+class Part:
+    """Один сегмент модели: вершины, грани (в т.ч. n-угольники), материал на грань, UV по граням."""
+
+    def __init__(self, name, origin=(0.0, 0.0, 0.0)):
+        self.name = name
+        self.origin = origin
+        self.verts = []
+        self._vmap = {}
+        self.faces = []
+        self.fmat = []
+        self.mats = []
+        self.uvs = []   # для каждой грани — список (u, v) по углам
+
+    def _mi(self, m):
+        if m not in self.mats:
+            self.mats.append(m)
+        return self.mats.index(m)
+
+    def _v(self, p):
+        k = (round(p[0], 5), round(p[1], 5), round(p[2], 5))
+        i = self._vmap.get(k)
+        if i is None:
+            i = len(self.verts)
+            self._vmap[k] = i
+            self.verts.append(k)
+        return i
+
+    def face(self, pts, m):
+        """Грань по точкам (против часовой стрелки снаружи). UV — по доминирующей оси нормали (1 м = 1 единица)."""
+        ax, ay, az = pts[0]
+        bx, by, bz = pts[1]
+        cx, cy, cz = pts[2]
+        ux, uy, uz = bx - ax, by - ay, bz - az
+        vx, vy, vz = cx - ax, cy - ay, cz - az
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        if abs(nz) >= abs(nx) and abs(nz) >= abs(ny):
+            uv = [(p[0], p[1]) for p in pts]
+        elif abs(ny) >= abs(nx):
+            uv = [(p[0], p[2]) for p in pts]
+        else:
+            uv = [(p[1], p[2]) for p in pts]
+        self.faces.append([self._v(p) for p in pts])
+        self.fmat.append(self._mi(m))
+        self.uvs.append(uv)
+
+    # ---- примитивы -----------------------------------------------------------------------------
+    def box(self, x0, y0, z0, x1, y1, z1, m, skip=""):
+        """Параллелепипед. skip: буквы граней, которые не строить: f(-Y) k(+Y) w(-X) e(+X) t(+Z) b(-Z)."""
+        if x1 < x0:
+            x0, x1 = x1, x0
+        if y1 < y0:
+            y0, y1 = y1, y0
+        if z1 < z0:
+            z0, z1 = z1, z0
+        if "f" not in skip:
+            self.face([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], m)
+        if "k" not in skip:
+            self.face([(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)], m)
+        if "w" not in skip:
+            self.face([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)], m)
+        if "e" not in skip:
+            self.face([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], m)
+        if "t" not in skip:
+            self.face([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], m)
+        if "b" not in skip:
+            self.face([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)], m)
+
+    def prism(self, bot, top, m):
+        """Призма из двух четырёхугольников (одинаковый обход, против часовой при взгляде сверху)."""
+        n = len(bot)
+        self.face(list(top), m)
+        self.face(list(reversed(bot)), m)
+        for i in range(n):
+            j = (i + 1) % n
+            self.face([bot[i], bot[j], top[j], top[i]], m)
+
+    def frustum(self, axis, c, a0, a1, r0, r1, n, m, caps=True):
+        """Цилиндр/конус вдоль оси axis ('x','y','z') от a0 до a1, центр кольца c=(u,v) в двух других осях."""
+        def P(u, v, w):
+            if axis == "z":
+                return (u, v, w)
+            if axis == "x":
+                return (w, u, v)
+            return (v, w, u)   # 'y'
+        cu, cv = c
+        ang = [2 * math.pi * i / n for i in range(n)]
+        b = [P(cu + r0 * math.cos(a), cv + r0 * math.sin(a), a0) for a in ang]
+        t = [P(cu + r1 * math.cos(a), cv + r1 * math.sin(a), a1) for a in ang]
+        for i in range(n):
+            j = (i + 1) % n
+            if r1 > 1e-6:
+                self.face([b[i], b[j], t[j], t[i]], m)
+            else:
+                self.face([b[i], b[j], t[i]], m)
+        if caps:
+            if r1 > 1e-6:
+                self.face(t, m)
+            self.face(list(reversed(b)), m)
+
+    def gable(self, x0, y0, x1, y1, z0, h, m, ridge="x", m_end=None):
+        """Двускатная крыша; ridge — направление конька ('x' или 'y')."""
+        m_end = m_end or m
+
+        def P(x, y, z):
+            return (x, y, z) if ridge == "x" else (y, x, z)
+        ym = (y0 + y1) / 2.0
+        z1 = z0 + h
+        faces = [
+            ([P(x0, y0, z0), P(x1, y0, z0), P(x1, ym, z1), P(x0, ym, z1)], m),
+            ([P(x1, y1, z0), P(x0, y1, z0), P(x0, ym, z1), P(x1, ym, z1)], m),
+            ([P(x0, y1, z0), P(x0, y0, z0), P(x0, ym, z1)], m_end),
+            ([P(x1, y0, z0), P(x1, y1, z0), P(x1, ym, z1)], m_end),
+            ([P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0), P(x0, y0, z0)], m),
+        ]
+        for pts, mm in faces:
+            self.face(pts if ridge == "x" else list(reversed(pts)), mm)
+
+    # ---- «автомобильные» координаты: x вбок, f вперёд (перед = -Y Blender), z вверх ----------
+    def box_f(self, x0, x1, f0, f1, z0, z1, m, skip=""):
+        self.box(x0, -f1, z0, x1, -f0, z1, m, skip=skip.translate(str.maketrans("fk", "kf")))
+
+    def prism_f(self, bot, top, m):
+        """bot/top — точки (x, f, z) против часовой при взгляде сверху в системе (x вправо, f вперёд)."""
+        bb = [(p[0], -p[1], p[2]) for p in bot]
+        tt = [(p[0], -p[1], p[2]) for p in top]
+        self.prism(list(reversed(bb)), list(reversed(tt)), m)
+
+    def signed_volume(self):
+        v = 0.0
+        for f in self.faces:
+            p0 = self.verts[f[0]]
+            for i in range(1, len(f) - 1):
+                p1, p2 = self.verts[f[i]], self.verts[f[i + 1]]
+                v += (p0[0] * (p1[1] * p2[2] - p1[2] * p2[1]) - p0[1] * (p1[0] * p2[2] - p1[2] * p2[0])
+                      + p0[2] * (p1[0] * p2[1] - p1[1] * p2[0])) / 6.0
+        return v
+
+
+class Asset:
+    def __init__(self, name):
+        self.name = name
+        self.parts = []
+        self.collider = None    # (x0, y0, z0, x1, y1, z1)
+
+    def part(self, name, origin=(0.0, 0.0, 0.0)):
+        p = Part(name, origin)
+        self.parts.append(p)
+        return p
+
+    def bounds(self):
+        xs, ys, zs = [], [], []
+        for p in self.parts:
+            for v in p.verts:
+                xs.append(v[0] + p.origin[0]); ys.append(v[1] + p.origin[1]); zs.append(v[2] + p.origin[2])
+        return (min(xs), min(ys), min(zs), max(xs), max(ys), max(zs))
+
+    def stats(self):
+        return len(self.parts), sum(len(p.faces) for p in self.parts)
+
+
+# ======================================================================================================
+# 3. СТЕНЫ С ОКНАМИ
+# ======================================================================================================
+# Окно: dict(uc=центр от левого края фасада (если смотреть снаружи), w, h, sill, kind='win'|'door'|'shop')
+
+def win(uc, w=1.0, h=1.7, sill=0.9, kind="win"):
+    return {"uc": uc, "w": w, "h": h, "sill": sill, "kind": kind}
+
+
+def even(length, n, w=1.0, h=1.7, sill=0.9, margin=0.0, kind="win"):
+    span = (length - 2 * margin) / n
+    return [win(margin + span * (i + 0.5), w, h, sill, kind) for i in range(n)]
+
+
+def wall(part, mat, origin, u, n, length, thick, z0, h, wins):
+    """Стена вдоль u (единичный вектор в XY), наружная нормаль n, с проёмами. Возвращает прямоугольники проёмов."""
+    d = (-n[0], -n[1])
+    rects = []
+
+    def B(a0, a1, b0, b1, za, zb):
+        if a1 - a0 < 1e-4 or zb - za < 1e-4:
+            return
+        p0 = (origin[0] + a0 * u[0] + b0 * d[0], origin[1] + a0 * u[1] + b0 * d[1])
+        p1 = (origin[0] + a1 * u[0] + b1 * d[0], origin[1] + a1 * u[1] + b1 * d[1])
+        part.box(min(p0[0], p1[0]), min(p0[1], p1[1]), za, max(p0[0], p1[0]), max(p0[1], p1[1]), zb, mat)
+
+    cur = 0.0
+    for w_ in sorted(wins, key=lambda q: q["uc"]):
+        a0, a1 = w_["uc"] - w_["w"] / 2, w_["uc"] + w_["w"] / 2
+        B(cur, a0, 0, thick, z0, z0 + h)                       # простенок
+        zs, ze = z0 + w_["sill"], z0 + w_["sill"] + w_["h"]
+        if w_["sill"] > 1e-4:
+            B(a0, a1, 0, thick, z0, zs)                          # подоконная часть
+        B(a0, a1, 0, thick, ze, z0 + h)                          # перемычка
+        rects.append((a0, a1, zs, ze, w_["kind"]))
+        cur = a1
+    B(cur, length, 0, thick, z0, z0 + h)
+    return rects
+
+
+def opening_fill(glass, frames, trim, door, origin, u, n, thick, z0, rects, frame_m, glass_m, trim_m=None, door_m="NC_wood", shutters=None):
+    """Стекло, рамы, наличники и двери в проёмах стены."""
+    d = (-n[0], -n[1])
+
+    def box_ab(part, a0, a1, b0, b1, za, zb, m):
+        p0 = (origin[0] + a0 * u[0] + b0 * d[0], origin[1] + a0 * u[1] + b0 * d[1])
+        p1 = (origin[0] + a1 * u[0] + b1 * d[0], origin[1] + a1 * u[1] + b1 * d[1])
+        part.box(min(p0[0], p1[0]), min(p0[1], p1[1]), za, max(p0[0], p1[0]), max(p0[1], p1[1]), zb, m)
+
+    for a0, a1, zs, ze, kind in rects:
+        fw = 0.07
+        if kind == "door":
+            box_ab(door, a0 + 0.04, a1 - 0.04, thick * 0.35, thick * 0.6, z0 + 0.02, ze - 0.05, door_m)
+            box_ab(frames, a0, a0 + fw, 0.0, thick * 0.7, z0, ze, frame_m)
+            box_ab(frames, a1 - fw, a1, 0.0, thick * 0.7, z0, ze, frame_m)
+            box_ab(frames, a0, a1, 0.0, thick * 0.7, ze - fw, ze, frame_m)
+            continue
+        box_ab(glass, a0 + fw, a1 - fw, thick * 0.4, thick * 0.55, zs + fw, ze - fw, glass_m)
+        box_ab(frames, a0, a1, 0.0, thick * 0.7, zs, zs + fw, frame_m)
+        box_ab(frames, a0, a1, 0.0, thick * 0.7, ze - fw, ze, frame_m)
+        box_ab(frames, a0, a0 + fw, 0.0, thick * 0.7, zs, ze, frame_m)
+        box_ab(frames, a1 - fw, a1, 0.0, thick * 0.7, zs, ze, frame_m)
+        if kind == "win" and (a1 - a0) > 0.7:                    # средник
+            box_ab(frames, (a0 + a1) / 2 - 0.025, (a0 + a1) / 2 + 0.025, thick * 0.3, thick * 0.65, zs, ze, frame_m)
+        if trim is not None and kind != "shop":                  # каменные подоконник и перемычка
+            box_ab(trim, a0 - 0.12, a1 + 0.12, -0.12, thick * 0.3, zs - 0.1, zs, trim_m or "NC_stone")
+            box_ab(trim, a0 - 0.12, a1 + 0.12, -0.10, thick * 0.3, ze, ze + 0.16, trim_m or "NC_stone")
+        if shutters is not None and kind == "win":
+            box_ab(shutters, a0 - 0.45, a0 - 0.04, -0.06, 0.02, zs, ze, "NC_shutter")
+            box_ab(shutters, a1 + 0.04, a1 + 0.45, -0.06, 0.02, zs, ze, "NC_shutter")
+
+
+def floor_ring(asset, k, mat, z0, h, W, D, thick, fronts, backs, lefts, rights,
+               frame_m="NC_frame_white", glass_m="NC_glass", trim=True, trim_m="NC_stone", door_m="NC_wood", shutters=False):
+    """Этаж: 4 стены с окнами как отдельные сегменты Floor_k_Wall / _Glass / _Frames / _Trim (+ _Door)."""
+    wallp = asset.part("Floor_%d_Wall" % k)
+    glass = asset.part("Floor_%d_Glass" % k)
+    frames = asset.part("Floor_%d_Frames" % k)
+    tr = asset.part("Floor_%d_Trim" % k) if trim else None
+    dr = asset.part("Floor_%d_Door" % k) if any(w_["kind"] == "door" for w_ in fronts + backs) else frames
+    sh = asset.part("Floor_%d_Shutters" % k) if shutters else None
+    sides = [
+        ((-W / 2, -D / 2), (1, 0), (0, -1), W, fronts),
+        ((W / 2, D / 2), (-1, 0), (0, 1), W, backs),
+        ((-W / 2, D / 2), (0, -1), (-1, 0), D, lefts),
+        ((W / 2, -D / 2), (0, 1), (1, 0), D, rights),
+    ]
+    for origin, u, n, length, wins in sides:
+        rects = wall(wallp, mat, origin, u, n, length, thick, z0, h, wins)
+        opening_fill(glass, frames, tr, dr, origin, u, n, thick, z0, rects, frame_m, glass_m, trim_m, door_m, sh)
+    # перекрытие этажа (пол), чтобы здание не было полым сверху
+    wallp.box(-W / 2 + thick, -D / 2 + thick, z0, W / 2 - thick, D / 2 - thick, z0 + 0.15, mat, skip="b")
+
+
+# ======================================================================================================
+# 4. ЗДАНИЯ: НЬЮ-ЙОРК
+# ======================================================================================================
+
+def fire_escape(asset, x0, x1, y_face, z_floors, depth=1.0, name="FireEscape", mat="NC_metal_dark"):
+    """Пожарная лестница по фасаду: площадка с перилами на каждом этаже + стремянки между ними."""
+    p = asset.part(name)
+    zs = z_floors
+    for i, z in enumerate(zs):
+        p.box(x0, y_face - depth, z, x1, y_face, z + 0.06, mat)
+        p.box(x0, y_face - depth, z + 0.06, x1, y_face - depth + 0.03, z + 0.95, mat)       # перила спереди
+        p.box(x0, y_face - depth, z + 0.06, x0 + 0.03, y_face, z + 0.95, mat)
+        p.box(x1 - 0.03, y_face - depth, z + 0.06, x1, y_face, z + 0.95, mat)
+        for xx in (x0 + 0.02, (x0 + x1) / 2, x1 - 0.05):
+            p.box(xx, y_face - depth, z + 0.06, xx + 0.03, y_face - depth + 0.03, z + 1.0, mat)
+        if i + 1 < len(zs):                                                                  # стремянка на этаж выше
+            lx = x1 - 0.55 if i % 2 == 0 else x0 + 0.25
+            p.box(lx, y_face - depth + 0.1, z + 0.06, lx + 0.04, y_face - depth + 0.14, zs[i + 1], mat)
+            p.box(lx + 0.35, y_face - depth + 0.1, z + 0.06, lx + 0.39, y_face - depth + 0.14, zs[i + 1], mat)
+            for r in range(1, 7):
+                zr = z + 0.06 + (zs[i + 1] - z - 0.06) * r / 7.0
+                p.box(lx, y_face - depth + 0.1, zr, lx + 0.39, y_face - depth + 0.14, zr + 0.03, mat)
+    return p
+
+
+def cornice(asset, W, D, z, mat="NC_stone", depth=0.6, bracket=True):
+    p = asset.part("Cornice")
+    p.box(-W / 2 - 0.1, -D / 2 - depth, z, W / 2 + 0.1, -D / 2 + 0.2, z + 0.35, mat)                 # карниз спереди
+    p.box(-W / 2 - 0.1, -D / 2 - depth * 0.7, z - 0.25, W / 2 + 0.1, -D / 2 + 0.1, z, mat)
+    if bracket:
+        n = max(3, int(W / 0.9))
+        for i in range(n):
+            x = -W / 2 + (i + 0.5) * W / n
+            p.box(x - 0.12, -D / 2 - depth * 0.7, z - 0.55, x + 0.12, -D / 2, z - 0.25, mat)
+    return p
+
+
+def roof_flat(asset, W, D, z, parapet=0.6, mat="NC_roof_dark", wall_m="NC_stone"):
+    r = asset.part("Roof")
+    r.box(-W / 2, -D / 2, z, W / 2, D / 2, z + 0.2, mat)
+    pp = asset.part("Parapet")
+    t = 0.25
+    pp.box(-W / 2, -D / 2, z + 0.2, W / 2, -D / 2 + t, z + 0.2 + parapet, wall_m)
+    pp.box(-W / 2, D / 2 - t, z + 0.2, W / 2, D / 2, z + 0.2 + parapet, wall_m)
+    pp.box(-W / 2, -D / 2 + t, z + 0.2, -W / 2 + t, D / 2 - t, z + 0.2 + parapet, wall_m)
+    pp.box(W / 2 - t, -D / 2 + t, z + 0.2, W / 2, D / 2 - t, z + 0.2 + parapet, wall_m)
+    return r
+
+
+def water_tower(asset, x, y, z, mat_wood="NC_water_wood", name="WaterTower"):
+    p = asset.part(name)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box(x + sx * 1.0 - 0.07, y + sy * 1.0 - 0.07, z, x + sx * 1.0 + 0.07, y + sy * 1.0 + 0.07, z + 2.2, "NC_metal_dark")
+    p.box(x - 1.15, y - 1.15, z + 2.2, x + 1.15, y + 1.15, z + 2.3, "NC_metal_dark")
+    p.frustum("z", (x, y), z + 2.3, z + 4.4, 1.35, 1.35, 12, mat_wood)
+    p.frustum("z", (x, y), z + 4.4, z + 5.4, 1.45, 0.0, 12, "NC_roof_dark", caps=False)
+    return p
+
+
+def stoop(asset, W, D, base_h, door_x):
+    """Крыльцо брауни-стоуна: ступени, боковые парапеты, перила."""
+    p = asset.part("Stoop")
+    r = asset.part("Stoop_Rail")
+    steps = 7
+    run = 0.32
+    w = 1.5
+    x0, x1 = door_x - w / 2, door_x + w / 2
+    for i in range(steps):
+        top = base_h * (steps - i) / steps
+        p.box(x0, -D / 2 - run * (i + 1), 0, x1, -D / 2 - run * i, top, "NC_stone")
+    for xx in (x0 - 0.2, x1):
+        p.box(xx, -D / 2 - run * steps, 0, xx + 0.2, -D / 2, base_h + 0.15, "NC_stone")
+        # балясины и поручень вдоль лестницы
+        for i in range(steps + 1):
+            yy = -D / 2 - run * i
+            zz = base_h * (steps - i) / steps + 0.15
+            r.box(xx + 0.08, yy - 0.03, zz, xx + 0.12, yy + 0.03, zz + 0.8, "NC_metal_dark")
+        r.box(xx + 0.06, -D / 2 - run * steps, base_h + 0.95, xx + 0.14, -D / 2, base_h + 1.0, "NC_metal_dark")
+
+
+def brownstone(floors=4, W=6.4, D=14.0, brick="NC_brownstone", name="NYC_Brownstone", seed=0, fire=True, windows_per_floor=2):
+    rnd = random.Random(seed)
+    A = Asset(name)
+    FH, base = 3.3, 1.5
+    H = base + floors * FH
+    th = 0.4
+    fnd = A.part("Foundation")
+    fnd.box(-W / 2, -D / 2, 0, W / 2, D / 2, base, "NC_stone")
+    door_u = rnd.choice([1.1, W - 1.1])
+    stoop(A, W, D, base, -W / 2 + door_u)
+    for k in range(floors):
+        z0 = base + k * FH
+        if k == 0:
+            other = W - door_u
+            fr = [win(door_u, 1.1, 2.4, 0.0, "door"), win(other, 1.1, 2.0, 0.9)]
+        else:
+            fr = even(W, windows_per_floor, 1.1, 2.1, 0.7, margin=0.4)
+        bk = even(W, windows_per_floor, 1.1, 2.0, 0.8, margin=0.4)
+        floor_ring(A, k + 1, brick, z0, FH, W, D, th, fr, bk, [], [], door_m=rnd.choice(["NC_wood", "NC_door_red", "NC_door_green"]))
+    cornice(A, W, D, H)
+    roof_flat(A, W, D, H + 0.1, 0.5)
+    if fire:
+        fire_escape(A, -W / 2 + 0.5, W / 2 - 0.5, -D / 2, [base + k * FH + 0.4 for k in range(1, floors)], 1.0)
+    bulk = A.part("Roof_Bulkhead")
+    bulk.box(W / 2 - 2.2, D / 2 - 3.0, H + 0.3, W / 2 - 0.4, D / 2 - 0.5, H + 2.5, "NC_brick_gray")
+    A.collider = (-W / 2 - 0.2, -D / 2 - 2.6, 0, W / 2 + 0.2, D / 2, H + 0.7)
+    return A
+
+
+def midrise(floors=7, W=12.0, D=18.0, brick="NC_brick_red", name="NYC_Apartment", seed=0, awning="NC_awning_green"):
+    rnd = random.Random(seed)
+    A = Asset(name)
+    FH, th = 3.2, 0.45
+    H = 4.4 + (floors - 1) * FH
+    # первый этаж — магазины с большими витринами и тентом
+    shop = [win(1.8, 2.4, 3.0, 0.55, "shop"), win(4.6, 2.4, 3.0, 0.55, "shop"), win(7.4, 1.2, 2.5, 0.0, "door"), win(10.2, 2.4, 3.0, 0.55, "shop")]
+    floor_ring(A, 1, "NC_concrete", 0, 4.4, W, D, th, shop, even(W, 3, 1.4, 2.4, 0.7), [], [], frame_m="NC_frame_dark", trim=False, door_m="NC_door_green")
+    aw = A.part("Awning")
+    aw.prism([(-W / 2, -D / 2 - 1.6, 3.55), (W / 2, -D / 2 - 1.6, 3.55), (W / 2, -D / 2, 4.05), (-W / 2, -D / 2, 4.05)],
+             [(-W / 2, -D / 2 - 1.6, 3.7), (W / 2, -D / 2 - 1.6, 3.7), (W / 2, -D / 2, 4.2), (-W / 2, -D / 2, 4.2)], awning)
+    sign = A.part("Signboard")
+    sign.box(-W / 2 + 0.6, -D / 2 - 0.2, 4.4 - 0.9, W / 2 - 0.6, -D / 2, 4.4 - 0.15, "NC_sign")
+    for k in range(1, floors):
+        z0 = 4.4 + (k - 1) * FH
+        fr = even(W, 4, 1.2, 1.9, 0.8, margin=0.3)
+        bk = even(W, 4, 1.2, 1.9, 0.8, margin=0.3)
+        side = even(D, 5, 1.2, 1.9, 0.8, margin=1.2) if k >= 2 else []
+        floor_ring(A, k + 1, brick, z0, FH, W, D, th, fr, bk, side, side)
+    cornice(A, W, D, H, "NC_stone", 0.9)
+    roof_flat(A, W, D, H + 0.1, 0.7)
+    water_tower(A, -W / 4, 0, H + 0.3)
+    fire_escape(A, -W / 2 + 1.2, -W / 2 + 4.2, -D / 2, [4.8 + i * FH for i in range(floors - 2)], 1.1)
+    A.collider = (-W / 2 - 0.2, -D / 2 - 1.8, 0, W / 2 + 0.2, D / 2, H + 6)
+    return A
+
+
+def bodega(name="NYC_CornerStore", brick="NC_brick_brown", seed=0, floors=3, W=8.0, D=12.0, awning="NC_awning_red"):
+    A = Asset(name)
+    FH, th = 3.2, 0.4
+    shop = [win(2.2, 3.4, 2.6, 0.5, "shop"), win(5.8, 1.2, 2.4, 0.0, "door")]
+    side = [win(3.0, 2.8, 2.4, 0.5, "shop"), win(8.0, 2.8, 2.4, 0.5, "shop")]
+    floor_ring(A, 1, "NC_concrete", 0, 4.0, W, D, th, shop, even(W, 2, 1.2, 1.6, 1.0), side, [], frame_m="NC_frame_dark", trim=False, door_m="NC_frame_dark")
+    aw = A.part("Awning")
+    aw.prism([(-W / 2, -D / 2 - 1.5, 3.2), (W / 2, -D / 2 - 1.5, 3.2), (W / 2, -D / 2, 3.7), (-W / 2, -D / 2, 3.7)],
+             [(-W / 2, -D / 2 - 1.5, 3.35), (W / 2, -D / 2 - 1.5, 3.35), (W / 2, -D / 2, 3.85), (-W / 2, -D / 2, 3.85)], awning)
+    sign = A.part("Signboard")
+    sign.box(-W / 2 + 0.3, -D / 2 - 0.25, 3.5, W / 2 - 0.3, -D / 2 - 0.05, 4.0, "NC_sign")
+    for k in range(1, floors):
+        z0 = 4.0 + (k - 1) * FH
+        floor_ring(A, k + 1, brick, z0, FH, W, D, th, even(W, 3, 1.1, 1.9, 0.8, margin=0.4), even(W, 3, 1.1, 1.9, 0.8, margin=0.4),
+                   even(D, 3, 1.1, 1.9, 0.8, margin=1.0), [])
+    H = 4.0 + (floors - 1) * FH
+    cornice(A, W, D, H)
+    roof_flat(A, W, D, H + 0.1, 0.5)
+    A.collider = (-W / 2 - 0.2, -D / 2 - 1.6, 0, W / 2 + 0.2, D / 2, H + 0.8)
+    return A
+
+
+def tower(name="NYC_Tower", floors=(10, 8, 6), tiers=((16, 16), (12, 12), (8, 8)), glass="NC_glass", frame="NC_concrete_dark", FH=3.4, crown=True):
+    """Ар-деко башня уступами: этаж = стена (бетон) + стеклянная лента, на каждом уступе карниз; шпиль наверху."""
+    A = Asset(name)
+    z = 0.0
+    k = 0
+    for ti, (nf, (W, D)) in enumerate(zip(floors, tiers)):
+        for _ in range(nf):
+            k += 1
+            wp = A.part("Floor_%d_Wall" % k)
+            wp.box(-W / 2, -D / 2, z, W / 2, D / 2, z + FH, frame)
+            gp = A.part("Floor_%d_Glass" % k)
+            gz0, gz1 = z + 0.9, z + FH - 0.35
+            for s in ("f", "k"):
+                y = -D / 2 - 0.05 if s == "f" else D / 2
+                gp.box(-W / 2 + 0.5, y, gz0, W / 2 - 0.5, y + 0.05, gz1, glass, skip="b")
+            for s in ("w", "e"):
+                x = -W / 2 - 0.05 if s == "w" else W / 2
+                gp.box(x, -D / 2 + 0.5, gz0, x + 0.05, D / 2 - 0.5, gz1, glass, skip="b")
+            z += FH
+        cp = A.part("Setback_%d" % (ti + 1))
+        cp.box(-W / 2 - 0.3, -D / 2 - 0.3, z, W / 2 + 0.3, D / 2 + 0.3, z + 0.5, "NC_stone")
+        z += 0.5
+    if crown:
+        W, D = tiers[-1]
+        c = A.part("Crown")
+        c.box(-W / 4, -D / 4, z, W / 4, D / 4, z + 3.5, "NC_stone")
+        c.frustum("z", (0, 0), z + 3.5, z + 11.0, 1.6, 0.0, 8, "NC_copper", caps=False)
+        z += 11.0
+    W0, D0 = tiers[0]
+    A.collider = (-W0 / 2 - 0.3, -D0 / 2 - 0.3, 0, W0 / 2 + 0.3, D0 / 2 + 0.3, z)
+    return A
+
+
+# ======================================================================================================
+# 5. ЗДАНИЯ: ПРИГОРОД
+# ======================================================================================================
+
+def suburb_house(name="Suburb_House", siding="NC_siding_beige", roof="NC_roof_brown", seed=0, W=9.0, D=8.0, garage=True, two_story=True, shutters=True):
+    rnd = random.Random(seed)
+    A = Asset(name)
+    FH, th = 2.8, 0.25
+    base = A.part("Foundation")
+    base.box(-W / 2 - 0.05, -D / 2 - 0.05, 0, W / 2 + 0.05, D / 2 + 0.05, 0.5, "NC_concrete")
+    floors = 2 if two_story else 1
+    door_u = rnd.choice([W * 0.3, W * 0.7])
+    for k in range(floors):
+        z0 = 0.5 + k * FH
+        if k == 0:
+            fr = [win(door_u, 1.0, 2.2, 0.0, "door"), win(W - door_u, 1.6, 1.3, 0.8)]
+        else:
+            fr = even(W, 3, 1.1, 1.3, 0.8, margin=0.5)
+        bk = even(W, 3, 1.1, 1.3, 0.8, margin=0.5)
+        sd = even(D, 1, 1.0, 1.3, 0.8)
+        floor_ring(A, k + 1, siding, z0, FH, W, D, th, fr, bk, sd, sd, trim=False, shutters=shutters and k >= 0,
+                   door_m=rnd.choice(["NC_door_red", "NC_door_green", "NC_wood"]))
+    H = 0.5 + floors * FH
+    r = A.part("Roof")
+    r.gable(-W / 2 - 0.5, -D / 2 - 0.5, W / 2 + 0.5, D / 2 + 0.5, H, D * 0.38, roof, ridge="x", m_end=siding)
+    ch = A.part("Chimney")
+    ch.box(W / 4, 0.4, H + 0.5, W / 4 + 0.9, 1.3, H + 3.0, "NC_brick_red")
+    # крыльцо с навесом
+    po = A.part("Porch")
+    po.box(door_u - 1.6 - W / 2, -D / 2 - 1.7, 0, door_u + 1.6 - W / 2, -D / 2, 0.45, "NC_concrete")
+    for sx in (-1.5, 1.5):
+        po.box(door_u - W / 2 + sx - 0.08, -D / 2 - 1.65, 0.45, door_u - W / 2 + sx + 0.08, -D / 2 - 1.5, 2.7, "NC_frame_white")
+    po.box(door_u - W / 2 - 1.8, -D / 2 - 1.9, 2.7, door_u - W / 2 + 1.8, -D / 2 + 0.1, 2.9, roof)
+    if garage:
+        gw, gd = 4.2, D - 1.0
+        gx = -W / 2 - gw / 2 + 0.01 if door_u > W / 2 else W / 2 + gw / 2 - 0.01
+        ga = A.part("Garage")
+        ga.box(gx - gw / 2, -gd / 2 - 0.5, 0, gx + gw / 2, gd / 2 - 0.5, 3.0, siding, skip="")
+        gd_ = A.part("Garage_Door")
+        gd_.box(gx - gw / 2 + 0.4, -gd / 2 - 0.5 - 0.06, 0.05, gx + gw / 2 - 0.4, -gd / 2 - 0.5, 2.5, "NC_frame_white")
+        for i in range(4):
+            gd_.box(gx - gw / 2 + 0.4, -gd / 2 - 0.5 - 0.09, 0.05 + 0.62 * i, gx + gw / 2 - 0.4, -gd / 2 - 0.5 - 0.06, 0.05 + 0.62 * i + 0.04, "NC_concrete")
+        gr = A.part("Garage_Roof")
+        gr.gable(gx - gw / 2 - 0.4, -gd / 2 - 0.9, gx + gw / 2 + 0.4, gd / 2 - 0.1, 3.0, 1.2, roof, ridge="y", m_end=siding)
+    xs = [-W / 2 - (4.4 if garage and door_u > W / 2 else 0.5), W / 2 + (4.4 if garage and door_u <= W / 2 else 0.5)]
+    A.collider = (xs[0], -D / 2 - 1.9, 0, xs[1], D / 2, H + D * 0.38)
+    return A
+
+
+def ranch_house(name="Suburb_Ranch", siding="NC_siding_green", roof="NC_roof_gray", seed=0, W=14.0, D=8.0):
+    rnd = random.Random(seed)
+    A = Asset(name)
+    base = A.part("Foundation")
+    base.box(-W / 2 - 0.05, -D / 2 - 0.05, 0, W / 2 + 0.05, D / 2 + 0.05, 0.4, "NC_concrete")
+    fr = [win(2.0, 1.8, 1.3, 0.8), win(5.0, 1.0, 2.2, 0.0, "door"), win(8.0, 1.8, 1.3, 0.8)]
+    floor_ring(A, 1, siding, 0.4, 2.8, W, D, 0.25, fr, even(W, 4, 1.4, 1.3, 0.8, margin=0.5), even(D, 1, 1.0, 1.3, 0.8), even(D, 1, 1.0, 1.3, 0.8), trim=False, shutters=True,
+               door_m=rnd.choice(["NC_door_red", "NC_wood"]))
+    r = A.part("Roof")
+    r.gable(-W / 2 - 0.6, -D / 2 - 0.6, W / 2 + 0.6, D / 2 + 0.6, 3.2, D * 0.28, roof, ridge="x", m_end=siding)
+    gd = A.part("Garage_Door")
+    gd.box(W / 2 - 4.2, -D / 2 - 0.06, 0.45, W / 2 - 0.6, -D / 2, 2.6, "NC_frame_white")
+    ch = A.part("Chimney")
+    ch.box(-W / 4, 0, 3.2, -W / 4 + 0.9, 0.9, 5.4, "NC_brick_red")
+    A.collider = (-W / 2 - 0.6, -D / 2 - 0.6, 0, W / 2 + 0.6, D / 2 + 0.6, 3.2 + D * 0.28)
+    return A
+
+
+# ======================================================================================================
+# 6. УЛИЧНАЯ МЕБЕЛЬ
+# ======================================================================================================
+
+def prop_hydrant():
+    A = Asset("Prop_Hydrant")
+    p = A.part("Body")
+    p.frustum("z", (0, 0), 0, 0.12, 0.2, 0.2, 10, "NC_metal_dark")
+    p.frustum("z", (0, 0), 0.12, 0.75, 0.15, 0.13, 10, "NC_hydrant")
+    p.frustum("z", (0, 0), 0.75, 0.9, 0.2, 0.2, 10, "NC_hydrant")
+    p.frustum("z", (0, 0), 0.9, 1.0, 0.13, 0.0, 10, "NC_hydrant", caps=False)
+    p.frustum("x", (0.5, 0), -0.28, 0.28, 0.07, 0.07, 8, "NC_hydrant")
+    A.collider = (-0.3, -0.3, 0, 0.3, 0.3, 1.0)
+    return A
+
+
+def prop_lamp():
+    A = Asset("Prop_StreetLamp")
+    p = A.part("Pole")
+    p.frustum("z", (0, 0), 0, 0.2, 0.18, 0.18, 8, "NC_metal_dark")
+    p.frustum("z", (0, 0), 0.2, 7.0, 0.1, 0.07, 8, "NC_metal_dark")
+    arm = A.part("Arm")
+    arm.box(-0.05, -2.0, 6.7, 0.05, 0.0, 6.85, "NC_metal_dark")
+    head = A.part("Head")
+    head.box(-0.25, -2.5, 6.6, 0.25, -1.7, 6.8, "NC_metal_dark")
+    head.box(-0.2, -2.4, 6.55, 0.2, -1.8, 6.6, "NC_lamp")
+    A.collider = (-0.3, -2.6, 0, 0.3, 0.3, 7.0)
+    return A
+
+
+def prop_bench():
+    A = Asset("Prop_Bench")
+    p = A.part("Seat")
+    p.box(-0.9, -0.25, 0.42, 0.9, 0.25, 0.47, "NC_wood")
+    p.box(-0.9, 0.22, 0.47, 0.9, 0.27, 0.95, "NC_wood")
+    f = A.part("Frame")
+    for x in (-0.8, 0.8):
+        f.box(x - 0.03, -0.25, 0, x + 0.03, 0.25, 0.45, "NC_metal_dark")
+    A.collider = (-0.95, -0.3, 0, 0.95, 0.3, 0.95)
+    return A
+
+
+def prop_bin():
+    A = Asset("Prop_TrashBin")
+    p = A.part("Bin")
+    p.frustum("z", (0, 0), 0, 0.85, 0.3, 0.35, 10, "NC_metal_green")
+    p.frustum("z", (0, 0), 0.85, 0.92, 0.37, 0.37, 10, "NC_metal_dark")
+    A.collider = (-0.4, -0.4, 0, 0.4, 0.4, 0.92)
+    return A
+
+
+def prop_mailbox():
+    A = Asset("Prop_Mailbox")
+    p = A.part("Box")
+    p.box(-0.3, -0.25, 0.0, 0.3, 0.25, 0.1, "NC_metal_dark")
+    p.box(-0.3, -0.25, 0.1, 0.3, 0.25, 1.1, "NC_mailbox")
+    p.frustum("y", (0.0, 1.1), -0.25, 0.25, 0.3, 0.3, 10, "NC_mailbox")
+    A.collider = (-0.35, -0.3, 0, 0.35, 0.3, 1.4)
+    return A
+
+
+def prop_subway():
+    """Вход в метро: лестница вниз под зелёными перилами и шарами-фонарями."""
+    A = Asset("Prop_SubwayEntrance")
+    r = A.part("Rails")
+    for sx in (-1.0, 1.0):
+        r.box(sx - 0.05, -1.8, 0.0, sx + 0.05, 1.8, 0.08, "NC_metal_green")
+        for yy in (-1.8, -0.6, 0.6, 1.8):
+            r.box(sx - 0.05, yy - 0.04, 0.0, sx + 0.05, yy + 0.04, 1.1, "NC_metal_green")
+        r.box(sx - 0.06, -1.8, 1.0, sx + 0.06, 1.8, 1.1, "NC_metal_green")
+    for yy in (-1.8, 1.8):
+        for sx in (-1.0, 1.0):
+            g = A.part("Globe")
+            g.frustum("z", (sx, yy), 1.1, 1.5, 0.15, 0.15, 8, "NC_lamp")
+    s = A.part("Stairs")
+    for i in range(8):
+        s.box(-0.95, -1.7 + i * 0.4, -0.2 * (i + 1), 0.95, -1.3 + i * 0.4, 0.0, "NC_concrete_dark", skip="b")
+    A.collider = (-1.1, -1.9, 0, 1.1, 1.9, 1.5)
+    return A
+
+
+def prop_fence(length=3.0):
+    A = Asset("Prop_Fence")
+    p = A.part("Fence")
+    n = int(length / 0.15)
+    for i in range(n + 1):
+        x = -length / 2 + i * length / n
+        p.box(x - 0.04, -0.02, 0, x + 0.04, 0.02, 1.0, "NC_frame_white")
+    p.box(-length / 2, -0.03, 0.2, length / 2, 0.03, 0.28, "NC_frame_white")
+    p.box(-length / 2, -0.03, 0.7, length / 2, 0.03, 0.78, "NC_frame_white")
+    A.collider = (-length / 2, -0.1, 0, length / 2, 0.1, 1.0)
+    return A
+
+
+def prop_busstop():
+    A = Asset("Prop_BusStop")
+    p = A.part("Frame")
+    for x in (-1.6, 1.6):
+        p.box(x - 0.04, -0.8, 0, x + 0.04, -0.7, 2.5, "NC_metal_dark")
+        p.box(x - 0.04, 0.7, 0, x + 0.04, 0.8, 2.5, "NC_metal_dark")
+    r = A.part("Roof")
+    r.box(-1.9, -1.0, 2.5, 1.9, 1.0, 2.62, "NC_bus_blue")
+    g = A.part("Glass")
+    g.box(-1.6, 0.72, 0.3, 1.6, 0.78, 2.4, "NC_glass", skip="b")
+    b = A.part("Bench")
+    b.box(-1.2, 0.3, 0.42, 1.2, 0.7, 0.48, "NC_wood")
+    A.collider = (-1.9, -1.0, 0, 1.9, 1.0, 2.62)
+    return A
+
+
+# ======================================================================================================
+# 7. МАШИНЫ (сегментированные)
+# ======================================================================================================
+# kind: (L, W, Hbelt, Hroof, hood, trunk, doors, roof_front_inset, roof_rear_inset, clearance, wheel_r)
+CAR_KINDS = {
+    "sedan": (4.6, 1.82, 0.98, 1.45, 1.15, 0.95, 4, 0.60, 0.50, 0.16, 0.33),
+    "hatch": (3.9, 1.74, 0.96, 1.45, 0.95, 0.25, 2, 0.55, 0.15, 0.17, 0.31),
+    "suv":   (4.7, 1.90, 1.12, 1.78, 1.10, 0.20, 4, 0.55, 0.12, 0.24, 0.37),
+    "taxi":  (4.7, 1.84, 0.98, 1.46, 1.15, 0.95, 4, 0.60, 0.50, 0.16, 0.33),
+    "police": (4.8, 1.86, 0.98, 1.45, 1.20, 0.95, 4, 0.60, 0.50, 0.16, 0.34),
+}
+
+
+def _wheel(A, name, x, f, r, width=0.22):
+    w = A.part(name, origin=(x, -f, r))
+    w.frustum("x", (0, 0), -width / 2, width / 2, r, r, 12, "NC_tire")
+    side = 1 if x > 0 else -1
+    w.frustum("x", (0, 0), side * (width / 2 - 0.01), side * (width / 2 + 0.015), r * 0.62, r * 0.62, 10, "NC_rim")
+    return w
+
+
+def car(kind="sedan", color="NC_car_blue", name=None):
+    L, W, Hb, Hr, hood, trunk, doors, rfi, rri, cl, wr = CAR_KINDS[kind]
+    A = Asset(name or "Car_%s_%s" % (kind.capitalize(), color.replace("NC_car_", "")))
+    hw = W / 2
+    f_front, f_rear = L / 2, -L / 2
+    cab_f1 = f_front - hood              # передний край кабины (основание лобового)
+    cab_f0 = f_rear + trunk              # задний край кабины
+    roof_f1, roof_f0 = cab_f1 - rfi, cab_f0 + rri
+    body_m = color
+    ch = A.part("Chassis")
+    ch.box_f(-hw + 0.14, hw - 0.14, f_rear + 0.15, f_front - 0.15, cl, cl + 0.26, "NC_plastic")
+    b = A.part("Body")
+    b.box_f(-hw + 0.06, hw - 0.06, f_rear + 0.1, f_front - 0.1, cl + 0.26, Hb - 0.1, body_m)
+    h = A.part("Hood")
+    h.prism_f([(-hw + 0.06, cab_f1, Hb - 0.1), (hw - 0.06, cab_f1, Hb - 0.1), (hw - 0.06, f_front - 0.05, Hb - 0.1), (-hw + 0.06, f_front - 0.05, Hb - 0.1)],
+              [(-hw + 0.1, cab_f1, Hb + 0.06), (hw - 0.1, cab_f1, Hb + 0.06), (hw - 0.1, f_front - 0.05, Hb - 0.04), (-hw + 0.1, f_front - 0.05, Hb - 0.04)], body_m)
+    if trunk > 0.3:
+        t = A.part("Trunk")
+        t.prism_f([(-hw + 0.06, f_rear + 0.05, Hb - 0.1), (hw - 0.06, f_rear + 0.05, Hb - 0.1), (hw - 0.06, cab_f0, Hb - 0.1), (-hw + 0.06, cab_f0, Hb - 0.1)],
+                  [(-hw + 0.1, f_rear + 0.05, Hb - 0.02), (hw - 0.1, f_rear + 0.05, Hb - 0.02), (hw - 0.1, cab_f0, Hb + 0.06), (-hw + 0.1, cab_f0, Hb + 0.06)], body_m)
+    else:
+        t = A.part("Tailgate")
+        t.box_f(-hw + 0.1, hw - 0.1, f_rear + 0.04, f_rear + 0.14, Hb - 0.1, Hr - 0.25, body_m)
+    # двери
+    mid = (cab_f0 + cab_f1) / 2
+    door_defs = [("FL", 1, mid + 0.02, cab_f1 - 0.05), ("FR", -1, mid + 0.02, cab_f1 - 0.05)]
+    if doors == 4:
+        door_defs += [("RL", 1, cab_f0 + 0.05, mid - 0.02), ("RR", -1, cab_f0 + 0.05, mid - 0.02)]
+    else:
+        door_defs = [("FL", 1, cab_f0 + 0.4, cab_f1 - 0.05), ("FR", -1, cab_f0 + 0.4, cab_f1 - 0.05)]
+    for nm, s, f0, f1 in door_defs:
+        d = A.part("Door_" + nm)
+        x0, x1 = (hw - 0.1, hw) if s > 0 else (-hw, -hw + 0.1)
+        d.box_f(x0, x1, f0, f1, cl + 0.3, Hb + 0.02, body_m)
+        d.box_f(x0 - 0.02 if s > 0 else x1, x1 if s > 0 else x1 + 0.02, f0 + 0.1, f0 + 0.3, Hb - 0.15, Hb - 0.1, "NC_plastic")
+    # кабина: стекло + крыша
+    g = A.part("Glass")
+    g.prism_f([(-hw + 0.12, cab_f0, Hb - 0.1), (hw - 0.12, cab_f0, Hb - 0.1), (hw - 0.12, cab_f1, Hb - 0.1), (-hw + 0.12, cab_f1, Hb - 0.1)],
+              [(-hw + 0.32, roof_f0, Hr - 0.06), (hw - 0.32, roof_f0, Hr - 0.06), (hw - 0.32, roof_f1, Hr - 0.06), (-hw + 0.32, roof_f1, Hr - 0.06)], "NC_car_glass")
+    r = A.part("Roof")
+    r.box_f(-hw + 0.30, hw - 0.30, roof_f0, roof_f1, Hr - 0.07, Hr, body_m if kind != "police" else "NC_car_white")
+    # бамперы, фары
+    bf = A.part("Bumper_F")
+    bf.box_f(-hw + 0.04, hw - 0.04, f_front - 0.12, f_front + 0.08, cl + 0.05, cl + 0.40, "NC_plastic")
+    br = A.part("Bumper_B")
+    br.box_f(-hw + 0.04, hw - 0.04, f_rear - 0.08, f_rear + 0.12, cl + 0.05, cl + 0.40, "NC_plastic")
+    lf = A.part("Lights_F")
+    for s in (-1, 1):
+        lf.box_f(s * (hw - 0.55) - 0.28, s * (hw - 0.55) + 0.28, f_front - 0.08, f_front + 0.02, cl + 0.45, cl + 0.62, "NC_light_head")
+    lb = A.part("Lights_B")
+    for s in (-1, 1):
+        lb.box_f(s * (hw - 0.4) - 0.3, s * (hw - 0.4) + 0.3, f_rear - 0.02, f_rear + 0.08, cl + 0.5, cl + 0.66, "NC_light_tail")
+    for s, nm in ((1, "Mirror_L"), (-1, "Mirror_R")):
+        m = A.part(nm)
+        m.box_f(s * (hw + 0.02) - 0.08 if s > 0 else s * (hw + 0.12), s * (hw + 0.12) if s > 0 else s * (hw + 0.02) + 0.08, cab_f1 - 0.35, cab_f1 - 0.15, Hb + 0.0, Hb + 0.16, body_m)
+    # колёса
+    axle_f = f_front - 0.95 if kind != "hatch" else f_front - 0.8
+    axle_r = f_rear + 0.95 if kind != "hatch" else f_rear + 0.8
+    for nm, sx, ff in (("Wheel_FL", 1, axle_f), ("Wheel_FR", -1, axle_f), ("Wheel_RL", 1, axle_r), ("Wheel_RR", -1, axle_r)):
+        _wheel(A, nm, sx * (hw - 0.1), ff, wr)
+    if kind == "taxi":
+        rs = A.part("RoofSign")
+        rs.box_f(-0.35, 0.35, mid - 0.2, mid + 0.2, Hr, Hr + 0.16, "NC_sign")
+    if kind == "police":
+        lb2 = A.part("Lightbar")
+        lb2.box_f(-0.5, 0.0, mid - 0.15, mid + 0.15, Hr, Hr + 0.14, "NC_mailbox")
+        lb3 = A.part("Lightbar_R")
+        lb3.box_f(0.0, 0.5, mid - 0.15, mid + 0.15, Hr, Hr + 0.14, "NC_light_tail")
+    A.parts = [p for p in A.parts if p.faces]
+    A.collider = (-hw, -f_front - 0.1, cl, hw, -f_rear + 0.1, Hr)
+    return A
+
+
+def pickup(color="NC_car_red", name=None):
+    L, W, Hb, Hr, cl, wr = 5.4, 1.98, 1.1, 1.85, 0.25, 0.38
+    A = Asset(name or "Car_Pickup_%s" % color.replace("NC_car_", "").capitalize())
+    hw = W / 2
+    f_front, f_rear = L / 2, -L / 2
+    cab_f1, cab_f0 = f_front - 1.35, f_front - 3.05
+    ch = A.part("Chassis")
+    ch.box_f(-hw + 0.15, hw - 0.15, f_rear + 0.15, f_front - 0.15, cl, cl + 0.3, "NC_plastic")
+    b = A.part("Body")
+    b.box_f(-hw + 0.06, hw - 0.06, cab_f0, f_front - 0.1, cl + 0.3, Hb - 0.1, color)
+    h = A.part("Hood")
+    h.box_f(-hw + 0.08, hw - 0.08, cab_f1, f_front - 0.05, Hb - 0.1, Hb + 0.1, color)
+    mid = (cab_f0 + cab_f1) / 2
+    for nm, s in (("Door_FL", 1), ("Door_FR", -1)):
+        d = A.part(nm)
+        x0, x1 = (hw - 0.1, hw) if s > 0 else (-hw, -hw + 0.1)
+        d.box_f(x0, x1, cab_f0 + 0.1, cab_f1 - 0.05, cl + 0.35, Hb + 0.05, color)
+    g = A.part("Glass")
+    g.prism_f([(-hw + 0.12, cab_f0, Hb - 0.1), (hw - 0.12, cab_f0, Hb - 0.1), (hw - 0.12, cab_f1, Hb - 0.1), (-hw + 0.12, cab_f1, Hb - 0.1)],
+              [(-hw + 0.3, cab_f0 + 0.1, Hr - 0.07), (hw - 0.3, cab_f0 + 0.1, Hr - 0.07), (hw - 0.3, cab_f1 - 0.6, Hr - 0.07), (-hw + 0.3, cab_f1 - 0.6, Hr - 0.07)], "NC_car_glass")
+    r = A.part("Roof")
+    r.box_f(-hw + 0.28, hw - 0.28, cab_f0 + 0.1, cab_f1 - 0.6, Hr - 0.08, Hr, color)
+    bed = A.part("Bed")
+    bed.box_f(-hw + 0.06, hw - 0.06, f_rear + 0.05, cab_f0 - 0.05, cl + 0.3, Hb - 0.25, color)
+    for nm, s in (("Bed_L", 1), ("Bed_R", -1)):
+        w = A.part(nm)
+        x0, x1 = (hw - 0.12, hw) if s > 0 else (-hw, -hw + 0.12)
+        w.box_f(x0, x1, f_rear + 0.05, cab_f0 - 0.05, Hb - 0.25, Hb + 0.2, color)
+    tg = A.part("Tailgate")
+    tg.box_f(-hw + 0.12, hw - 0.12, f_rear + 0.02, f_rear + 0.12, Hb - 0.25, Hb + 0.2, color)
+    bf = A.part("Bumper_F")
+    bf.box_f(-hw + 0.04, hw - 0.04, f_front - 0.12, f_front + 0.1, cl + 0.05, cl + 0.45, "NC_rim")
+    br = A.part("Bumper_B")
+    br.box_f(-hw + 0.04, hw - 0.04, f_rear - 0.1, f_rear + 0.1, cl + 0.05, cl + 0.40, "NC_rim")
+    lf = A.part("Lights_F")
+    for s in (-1, 1):
+        lf.box_f(s * (hw - 0.5) - 0.3, s * (hw - 0.5) + 0.3, f_front - 0.08, f_front + 0.02, cl + 0.55, cl + 0.75, "NC_light_head")
+    lb = A.part("Lights_B")
+    for s in (-1, 1):
+        lb.box_f(s * (hw - 0.3) - 0.2, s * (hw - 0.3) + 0.2, f_rear - 0.02, f_rear + 0.06, cl + 0.6, cl + 0.9, "NC_light_tail")
+    for nm, sx, ff in (("Wheel_FL", 1, f_front - 1.0), ("Wheel_FR", -1, f_front - 1.0), ("Wheel_RL", 1, f_rear + 1.0), ("Wheel_RR", -1, f_rear + 1.0)):
+        _wheel(A, nm, sx * (hw - 0.1), ff, wr, 0.26)
+    A.collider = (-hw, -f_front - 0.1, cl, hw, -f_rear + 0.1, Hr)
+    return A
+
+
+def bus(name="Car_Bus_City", color="NC_bus_blue"):
+    L, W, H, cl, wr = 11.5, 2.55, 3.2, 0.35, 0.5
+    A = Asset(name)
+    hw = W / 2
+    ff, fr = L / 2, -L / 2
+    ch = A.part("Chassis")
+    ch.box_f(-hw + 0.1, hw - 0.1, fr + 0.2, ff - 0.2, cl, cl + 0.3, "NC_plastic")
+    b = A.part("Body")
+    b.box_f(-hw, hw, fr, ff, cl + 0.3, 1.25, color)
+    g = A.part("Glass")
+    for s in (-1, 1):
+        x = s * hw
+        g.box_f(x - 0.02 if s > 0 else x, x if s > 0 else x + 0.02, fr + 0.6, ff - 1.0, 1.25, 2.55, "NC_car_glass")
+    g.box_f(-hw + 0.1, hw - 0.1, ff - 0.02, ff + 0.01, 1.35, 2.7, "NC_car_glass")
+    g.box_f(-hw + 0.2, hw - 0.2, fr - 0.01, fr + 0.02, 1.5, 2.5, "NC_car_glass")
+    r = A.part("Roof")
+    r.box_f(-hw, hw, fr, ff, 2.55, H, "NC_car_white")
+    ac = A.part("RoofAC")
+    ac.box_f(-0.8, 0.8, fr + 1.5, fr + 4.0, H, H + 0.35, "NC_concrete")
+    pil = A.part("Pillars")
+    for f in (fr + 0.6, ff - 1.0, (fr + ff) / 2 - 1.0, (fr + ff) / 2 + 1.0, fr + 3.2, ff - 3.2):
+        for s in (-1, 1):
+            pil.box_f(s * hw - 0.03 if s > 0 else s * hw - 0.0, s * hw + 0.0 if s > 0 else s * hw + 0.03, f - 0.04, f + 0.04, 1.25, 2.55, color)
+    for nm, f0 in (("Door_Front", ff - 2.4), ("Door_Mid", -0.4)):
+        d = A.part(nm)
+        d.box_f(hw - 0.06, hw + 0.03, f0, f0 + 1.2, cl + 0.3, 2.45, "NC_car_glass")
+    sign = A.part("DestinationSign")
+    sign.box_f(-hw + 0.3, hw - 0.3, ff - 0.03, ff + 0.01, 2.75, 3.0, "NC_light_amber")
+    bf = A.part("Bumper_F")
+    bf.box_f(-hw + 0.05, hw - 0.05, ff - 0.1, ff + 0.12, cl + 0.05, cl + 0.5, "NC_plastic")
+    br = A.part("Bumper_B")
+    br.box_f(-hw + 0.05, hw - 0.05, fr - 0.12, fr + 0.1, cl + 0.05, cl + 0.5, "NC_plastic")
+    lf = A.part("Lights_F")
+    for s in (-1, 1):
+        lf.box_f(s * (hw - 0.4) - 0.25, s * (hw - 0.4) + 0.25, ff - 0.02, ff + 0.04, cl + 0.6, cl + 0.85, "NC_light_head")
+    lb = A.part("Lights_B")
+    for s in (-1, 1):
+        lb.box_f(s * (hw - 0.3) - 0.2, s * (hw - 0.3) + 0.2, fr - 0.04, fr + 0.02, cl + 0.7, cl + 1.1, "NC_light_tail")
+    for nm, sx, f in (("Wheel_FL", 1, ff - 2.2), ("Wheel_FR", -1, ff - 2.2), ("Wheel_RL", 1, fr + 2.2), ("Wheel_RR", -1, fr + 2.2)):
+        _wheel(A, nm, sx * (hw - 0.15), f, wr, 0.32)
+    A.collider = (-hw, -ff, cl, hw, -fr, H)
+    return A
+
+
+# ======================================================================================================
+# 8. КАТАЛОГ
+# ======================================================================================================
+
+def catalog(seed=0):
+    rnd = random.Random(seed)
+    items = []
+    bricks = ["NC_brownstone", "NC_brick_red", "NC_brick_tan", "NC_brick_gray"]
+    for i, b in enumerate(bricks):
+        items.append(brownstone(floors=4 + (i % 2), W=6.0 + 0.4 * i, D=14.0, brick=b, name="NYC_Brownstone_%d" % (i + 1), seed=seed + i))
+    items.append(midrise(7, brick="NC_brick_red", name="NYC_Apartment_1", seed=seed, awning="NC_awning_green"))
+    items.append(midrise(9, W=13.0, brick="NC_brick_tan", name="NYC_Apartment_2", seed=seed + 1, awning="NC_awning_blue"))
+    items.append(bodega("NYC_CornerStore_1", "NC_brick_brown", awning="NC_awning_red"))
+    items.append(bodega("NYC_CornerStore_2", "NC_brick_red", floors=4, awning="NC_awning_green"))
+    items.append(tower("NYC_Tower_1"))
+    items.append(tower("NYC_Tower_2", floors=(14, 10, 6, 4), tiers=((18, 14), (14, 12), (10, 9), (6, 6)), glass="NC_glass_dark"))
+    sidings = ["NC_siding_beige", "NC_siding_white", "NC_siding_blue", "NC_siding_gray", "NC_siding_green", "NC_siding_yellow"]
+    for i, s in enumerate(sidings):
+        items.append(suburb_house("Suburb_House_%d" % (i + 1), siding=s, roof=rnd.choice(["NC_roof_brown", "NC_roof_gray", "NC_roof_dark"]), seed=seed + i, garage=(i % 3 != 2)))
+    items.append(ranch_house("Suburb_Ranch_1", "NC_siding_green", "NC_roof_gray", seed))
+    items.append(ranch_house("Suburb_Ranch_2", "NC_siding_beige", "NC_roof_brown", seed + 1))
+    for nm, fn in (("hydrant", prop_hydrant), ("lamp", prop_lamp), ("bench", prop_bench), ("bin", prop_bin), ("mailbox", prop_mailbox),
+                   ("subway", prop_subway), ("fence", prop_fence), ("busstop", prop_busstop)):
+        items.append(fn())
+    for kind, color in (("sedan", "NC_car_blue"), ("sedan", "NC_car_red"), ("sedan", "NC_car_silver"), ("hatch", "NC_car_green"), ("hatch", "NC_car_orange"),
+                        ("suv", "NC_car_black"), ("suv", "NC_car_white"), ("taxi", "NC_car_taxi"), ("police", "NC_car_black")):
+        items.append(car(kind, color, name=("Car_Taxi" if kind == "taxi" else "Car_Police" if kind == "police" else "Car_%s_%s" % (kind.capitalize(), color.replace("NC_car_", "").capitalize()))))
+    items.append(pickup("NC_car_red"))
+    items.append(pickup("NC_car_silver", "Car_Pickup_Silver"))
+    items.append(bus())
+    return items
+
+
+# ======================================================================================================
+# 9. BLENDER: СБОРКА СЦЕНЫ И ЭКСПОРТ
+# ======================================================================================================
+_mat_cache = {}
+
+
+def get_material(name):
+    if name in _mat_cache:
+        return _mat_cache[name]
+    col, rough, metal, emit = MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.8, 0, 0))
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (col[0], col[1], col[2], 1.0)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = metal
+        if emit > 0:
+            for key in ("Emission Color", "Emission"):
+                if key in bsdf.inputs:
+                    bsdf.inputs[key].default_value = (col[0], col[1], col[2], 1.0)
+                    break
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = emit
+    m.diffuse_color = (col[0], col[1], col[2], 1.0)
+    _mat_cache[name] = m
+    return m
+
+
+def build_object(part, parent, collection):
+    me = bpy.data.meshes.new(part.name)
+    me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
+    me.update()
+    for m in part.mats:
+        me.materials.append(get_material(m))
+    uv_layer = me.uv_layers.new(name="UVMap")
+    for poly, mi, uvs in zip(me.polygons, part.fmat, part.uvs):
+        poly.material_index = mi
+        for li, uv in zip(poly.loop_indices, uvs):
+            uv_layer.data[li].uv = uv
+    ob = bpy.data.objects.new(part.name, me)
+    ob.location = part.origin
+    ob.parent = parent
+    collection.objects.link(ob)
+    return ob
+
+
+def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
+    root = bpy.data.objects.new(asset.name, None)
+    root.empty_display_type = "PLAIN_AXES"
+    root.location = offset
+    collection.objects.link(root)
+    objs = [root]
+    for p in asset.parts:
+        objs.append(build_object(p, root, collection))
+    if collider and asset.collider:
+        c = Part("Collider")
+        x0, y0, z0, x1, y1, z1 = asset.collider
+        c.box(x0, y0, z0, x1, y1, z1, "NC_plastic")
+        ob = build_object(c, root, collection)
+        ob.display_type = "WIRE"
+        objs.append(ob)
+    return root, objs
+
+
+def export_asset(root, objs, out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    saved = tuple(root.location)
+    root.location = (0, 0, 0)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, root.name + ".glb"), export_format="GLB", use_selection=True,
+                              export_apply=True, export_yup=True, export_materials="EXPORT", export_cameras=False, export_lights=False)
+    root.location = saved
+
+
+def parse_args(argv):
+    args = {"out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(), "NeonCityKit"),
+            "only": None, "export": True, "collider": True, "seed": 0}
+    if "--" in argv:
+        a = argv[argv.index("--") + 1:]
+        i = 0
+        while i < len(a):
+            if a[i] == "--out":
+                args["out"] = a[i + 1]; i += 1
+            elif a[i] == "--only":
+                args["only"] = a[i + 1]; i += 1
+            elif a[i] == "--seed":
+                args["seed"] = int(a[i + 1]); i += 1
+            elif a[i] == "--no-export":
+                args["export"] = False
+            elif a[i] == "--no-collider":
+                args["collider"] = False
+            i += 1
+    return args
+
+
+def main():
+    args = parse_args(sys.argv)
+    items = catalog(args["seed"])
+    if args["only"]:
+        items = [a for a in items if args["only"].lower() in a.name.lower()]
+    # чистая сцена
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    coll = bpy.context.scene.collection
+    x_b, x_c = 0.0, 0.0
+    report = []
+    for a in items:
+        b = a.bounds()
+        width = b[3] - b[0]
+        is_car = a.name.startswith("Car_")
+        off = (x_c, -30.0, 0.0) if is_car else (x_b, 0.0, 0.0)
+        if is_car:
+            x_c += width + 2.0
+        else:
+            x_b += width + 3.0
+        root, objs = build_asset(a, coll, off, args["collider"])
+        n_parts, n_faces = a.stats()
+        report.append("%-28s сегментов %3d, граней %5d" % (a.name, n_parts, n_faces))
+        if args["export"]:
+            export_asset(root, objs, args["out"])
+    print("\n".join(report))
+    if args["export"]:
+        print("Экспортировано в:", os.path.abspath(args["out"]))
+
+
+if __name__ == "__main__" and bpy is not None:
+    main()
