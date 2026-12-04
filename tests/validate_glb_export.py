@@ -51,8 +51,14 @@ def main():
         assert manifest["unityUnitsPerMeter"] == 1.0, glb_path.name
         assert manifest["schemaVersion"] == 1, glb_path.name
         assert manifest["parts"], glb_path.name
-        assert manifest["collider"]["type"] == "box", glb_path.name
-        assert all(value > 0 for value in manifest["collider"]["size"]), glb_path.name
+        collider = manifest["collider"]
+        if collider["type"] == "box":
+            assert all(value > 0 for value in collider["size"]), glb_path.name
+        elif collider["type"] == "mesh":
+            assert collider["parts"], glb_path.name
+            assert set(collider["parts"]).issubset(set(manifest["parts"])), glb_path.name
+        else:
+            raise AssertionError(f"{glb_path.name}: unknown collider type {collider['type']}")
 
         meshes = gltf.get("meshes", [])
         nodes = gltf.get("nodes", [])
