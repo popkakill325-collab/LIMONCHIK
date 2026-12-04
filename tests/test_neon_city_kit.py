@@ -10,6 +10,14 @@ sys.path.insert(0, str(ROOT))
 import neon_city_kit as kit
 
 
+def cross3(a, b):
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
 def triangle_area_twice(a, b, c):
     ab = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
     ac = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
@@ -266,6 +274,46 @@ class JapaneseCatalogTests(unittest.TestCase):
             part.frustum("z", (0.0, 0.0), 0.0, 1.0, 0.0, 0.0, 8, "NC_JP_metal")
         with self.assertRaisesRegex(ValueError, "center must be finite"):
             part.frustum("z", (float("nan"), 0.0), 0.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
+
+    def test_frustum_side_and_cap_winding_is_outward_for_all_axes(self):
+        for axis in ("x", "y", "z"):
+            part = kit.Part("Cylinder_Winding")
+            center = (0.1, 0.2)
+            part.frustum(axis, center, -1.0, 1.0, 0.4, 0.4, 8, "NC_JP_metal")
+            self.assertEqual(len(part.faces), 10)
+
+            for face in part.faces[:8]:
+                a, b, c = (part.verts[index] for index in face[:3])
+                ab = tuple(b[i] - a[i] for i in range(3))
+                ac = tuple(c[i] - a[i] for i in range(3))
+                normal = (
+                    ab[1] * ac[2] - ab[2] * ac[1],
+                    ab[2] * ac[0] - ab[0] * ac[2],
+                    ab[0] * ac[1] - ab[1] * ac[0],
+                )
+                centroid = tuple(sum(part.verts[index][i] for index in face) / len(face)
+                                  for i in range(3))
+                if axis == "x":
+                    radial = (0.0, centroid[1] - center[0], centroid[2] - center[1])
+                elif axis == "y":
+                    radial = (centroid[0] - center[0], 0.0, centroid[2] - center[1])
+                else:
+                    radial = (centroid[0] - center[0], centroid[1] - center[1], 0.0)
+                self.assertGreater(sum(normal[i] * radial[i] for i in range(3)), 0.0)
+
+            top = [part.verts[index] for index in part.faces[8]]
+            bottom = [part.verts[index] for index in part.faces[9]]
+            top_normal = cross3(
+                tuple(top[1][i] - top[0][i] for i in range(3)),
+                tuple(top[2][i] - top[0][i] for i in range(3)),
+            )
+            bottom_normal = cross3(
+                tuple(bottom[1][i] - bottom[0][i] for i in range(3)),
+                tuple(bottom[2][i] - bottom[0][i] for i in range(3)),
+            )
+            axis_index = {"x": 0, "y": 1, "z": 2}[axis]
+            self.assertGreater(top_normal[axis_index], 0.0)
+            self.assertLess(bottom_normal[axis_index], 0.0)
 
     def test_frustum_supports_apex_at_either_endpoint_without_degenerate_caps(self):
         cases = (
