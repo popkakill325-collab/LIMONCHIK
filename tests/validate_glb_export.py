@@ -313,16 +313,18 @@ def validate_asset(glb_path, root):
     total_primitives = 0
     total_triangles = 0
     total_vertices = 0
+    winding_candidates = 0
+    winding_examples = []
 
     for node in mesh_nodes:
         if not 0 <= node["mesh"] < len(meshes):
             fail(glb_path, f"node {node['name']} references an invalid mesh")
 
-    for mesh in meshes:
+    for mesh_index, mesh in enumerate(meshes):
         primitives = mesh.get("primitives", [])
         if not primitives:
             fail(glb_path, "empty mesh primitive list")
-        for primitive in primitives:
+        for primitive_index, primitive in enumerate(primitives):
             total_primitives += 1
             if primitive.get("mode", 4) != 4:
                 fail(glb_path, "only triangle-list primitives are supported")
@@ -397,6 +399,27 @@ def validate_asset(glb_path, root):
                 if not math.isfinite(area) or area <= 1e-10:
                     fail(glb_path, "degenerate or non-finite triangle")
 
+                # Diagnostic only: a strongly opposing averaged vertex normal can
+                # indicate reversed triangle winding. Smooth shading and triangulated
+                # non-planar polygons can make borderline cases ambiguous, so these
+                # candidates are reported for inspection and never fail CI by themselves.
+                averaged_normal = tuple(
+                    normals[a][axis] + normals[b][axis] + normals[c][axis]
+                    for axis in range(3)
+                )
+                averaged_length = math.sqrt(sum(value * value for value in averaged_normal))
+                if averaged_length > 1e-6:
+                    alignment = sum(cross[axis] * averaged_normal[axis] for axis in range(3)) / (
+                        (2.0 * area) * averaged_length
+                    )
+                    if alignment < -0.25:
+                        winding_candidates += 1
+                        if len(winding_examples) < 8:
+                            winding_examples.append(
+                                f"mesh[{mesh_index}].primitive[{primitive_index}].triangle[{offset // 3}] "
+                                f"normal_alignment={alignment:.3f}"
+                            )
+
             if "material" in primitive:
                 material_index = primitive["material"]
                 if not isinstance(material_index, int) or not 0 <= material_index < len(materials):
@@ -411,7 +434,7 @@ def validate_asset(glb_path, root):
     if materials and used_materials != set(range(len(materials))):
         fail(glb_path, "GLB contains unused materials")
 
-    return len(meshes), len(mesh_nodes), total_primitives, total_vertices, total_triangles, len(materials)
+    return len(meshes), len(mesh_nodes), total_primitives, total_vertices, total_triangles, len(materials), winding_candidates, winding_examples
 
 
 def main():
@@ -428,21 +451,30 @@ def main():
     }:
         raise AssertionError("GLB and NeonCity sidecar file sets do not match")
 
-    totals = [0, 0, 0, 0, 0, 0]
+    totals = [0, 0, 0, 0, 0, 0, 0]
     for glb_path in glbs:
         stats = validate_asset(glb_path, root)
         totals = [total + value for total, value in zip(totals, stats)]
-        meshes, nodes, primitives, vertices, triangles, materials = stats
+        meshes, nodes, primitives, vertices, triangles, materials, winding_candidates, winding_examples = stats
         print(
             f"PASS {glb_path.name}: {meshes} meshes, {nodes} mesh nodes, "
-            f"{primitives} primitives, {triangles} triangles, {materials} materials"
+            f"{primitives} primitives, {triangles} triangles, {materials} materials, "
+            f"{winding_candidates} winding candidates"
         )
 
     print(
         f"Validated {len(glbs)} GLBs and {len(sidecars)} sidecars; "
         f"{totals[0]} meshes, {totals[2]} primitives, {totals[3]} vertices, "
-        f"{totals[4]} triangles and {totals[5]} materials total."
+        f"{totals[4]} triangles and {totals[5]} materials total. "
+        f"Orientation candidates: {totals[6]} (diagnostic only)."
     )
+    if totals[6]:
+        for glb_path in glbs:
+            stats = validate_asset(glb_path, root)
+            if stats[6]:
+                print(f"Inspect orientation candidates in {glb_path.name}: {stats[6]}")
+                for example in stats[7]:
+                    print("  " + example)
 
 
 if __name__ == "__main__":
