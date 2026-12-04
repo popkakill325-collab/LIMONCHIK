@@ -132,12 +132,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: neoncity-jp-asset-library
-          path: NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Source/JapanStreet
+          path: neoncity-artifact
 
       - name: Verify the generated source pairs
         shell: bash
         run: |
-          source="NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Source/JapanStreet"
+          source="neoncity-artifact"
           glb_count=$(find "$source" -maxdepth 1 -type f -name '*.glb' | wc -l)
           sidecar_count=$(find "$source" -maxdepth 1 -type f -name '*.neoncity.json' | wc -l)
           echo "Unity import receives $glb_count GLBs and $sidecar_count sidecars."
@@ -171,6 +171,9 @@ jobs:
       - name: Prepare Unity import diagnostics
         run: mkdir -p NeonCity_6000.6.11f1_URP_Project/Logs
 
+      - name: Stage Unity GLB import batch A
+        run: python tests/stage_neoncity_batch.py --batch 0
+
       - name: Import generated GLBs — batch A
         uses: game-ci/unity-test-runner@v4.4.0
         env:
@@ -189,6 +192,10 @@ jobs:
           dockerCpuLimit: 2
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchA -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-a
+
+      - name: Stage Unity GLB import batch B
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 1
 
       - name: Import generated GLBs — batch B
         if: always()
@@ -209,6 +216,10 @@ jobs:
           dockerCpuLimit: 2
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchB -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-b
+
+      - name: Stage Unity GLB import batch C
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 2
 
       - name: Import generated GLBs — batch C
         if: always()
