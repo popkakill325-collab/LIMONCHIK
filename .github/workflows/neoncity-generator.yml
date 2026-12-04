@@ -79,7 +79,10 @@ jobs:
           curl --fail --location --retry 3 "${url}" --output "${RUNNER_TEMP}/${archive}"
           echo "${BLENDER_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check -
           tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64" >> "${GITHUB_PATH}"
+          blender_dir="${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64"
+          echo "${blender_dir}" >> "${GITHUB_PATH}"
+          export PATH="${blender_dir}:${PATH}"
+          command -v blender
           blender --version
           blender --background --factory-startup --python-expr "import bpy, bmesh, numpy; print('Blender Python modules OK:', bpy.app.version_string)"
 
