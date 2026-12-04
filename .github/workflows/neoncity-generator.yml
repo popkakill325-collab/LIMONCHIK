@@ -95,7 +95,8 @@ jobs:
           output="$RUNNER_TEMP/neoncity-glb"
           log="$RUNNER_TEMP/neoncity-generator.log"
           mkdir -p "$output"
-          EGL_PLATFORM=surfaceless blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview 2>&1 | tee "$log"
+          EGL_PLATFORM=surfaceless blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview >"$log" 2>&1
+          cat "$log"
           if grep -Eq 'WARNING: Mesh .* is not valid, and may be exported wrongly' "$log"; then
             echo "::error::Blender glTF exporter repaired invalid mesh data; inspect the warnings above."
             exit 1
