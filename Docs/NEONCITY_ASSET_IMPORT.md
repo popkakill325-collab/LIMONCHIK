@@ -59,6 +59,18 @@ The generator uses Blender's glTF 2.0 exporter and Principled BSDF materials. Ke
 
 Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,096 bytes total, approximately 44,050 triangles. Every primitive in the inspected catalog has UVs and normals; the catalog has no duplicate node names, unused material slots, or degenerate triangles. The current generator emits no external texture files. This is small enough that no mesh optimizer is justified yet; preserve the baseline and profile again when the catalog grows or a target device shows a measurable bottleneck.
 
+### Geometry, winding and triangulation validation
+
+- Treat glTF triangle winding as an exported-space contract: front-facing triangles use counter-clockwise vertex order, and a node transform with a negative determinant reverses the effective facing. Validate after applying the complete node transform, not against raw local-space indices alone.
+- Blender's glTF exporter triangulates quads and n-gons. A polygon-level normal or a smooth/interpolated vertex normal is therefore not a valid oracle for every exported triangle. Compare geometric triangle normals with the appropriate transformed/interpolated surface normal and classify smooth surfaces separately from flat-shaded surfaces.
+- Do not automatically rewrite polygon winding or enable double-sided materials to hide a mismatch. First inspect the source face orientation, exported triangle indices, node transform determinant, and exported NORMAL accessor. A mismatch in only one of these layers requires a different fix.
+- Cone/frustum generation supports an apex at either endpoint. Zero-radius ends are points, not caps; emit triangular side faces and omit the degenerate cap. Both endpoint orderings must produce the same outward-facing geometry.
+
+References:
+- [Khronos glTF 2.0 — coordinate system, geometry and facing](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+- [Blender 4.5 — glTF 2.0 exporter, mesh triangulation and normals](https://docs.blender.org/manual/en/4.5/addons/import_export/scene_gltf2.html)
+- [Blender exporter implementation — mesh gathering](https://github.com/blender/blender/blob/bd29083c3cbe989d9de4f9d54233bff6294df230/scripts/addons_core/io_scene_gltf2/blender/exp/obj_data.py)
+
 ### Tooling decisions
 
 - **Blender glTF 2.0 exporter:** keep using the built-in exporter. Materials must remain within the supported Principled BSDF/PBR path; quads and n-gons are triangulated during export, so validate the exported triangles rather than assuming Blender polygon topology survives unchanged.
