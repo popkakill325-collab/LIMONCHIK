@@ -7,6 +7,11 @@ on:
     paths:
       - 'neon_city_kit.py'
       - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
       - '.github/workflows/neoncity-generator.yml'
   pull_request:
     branches:
@@ -14,6 +19,11 @@ on:
     paths:
       - 'neon_city_kit.py'
       - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
       - '.github/workflows/neoncity-generator.yml'
   workflow_dispatch:
 
