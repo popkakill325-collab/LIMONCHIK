@@ -206,6 +206,34 @@ class JapaneseCatalogTests(unittest.TestCase):
             radial = (center_x - 1.5, center_z - 2.5)
             self.assertGreater(normal[0] * radial[0] + normal[2] * radial[1], 0.0)
 
+    def test_torus_x_winding_is_outward_for_positive_and_negative_centers(self):
+        for center_y in (-0.70, 0.70):
+            part = kit.Part("Torus_Winding")
+            center = (0.16, center_y, 0.36)
+            major_radius, minor_radius = 0.335, 0.038
+            part.torus_x(center, major_radius, minor_radius, "NC_JP_metal", 20, 6)
+            self.assertEqual(len(part.faces), 20 * 6)
+
+            for face in part.faces:
+                a, b, c = (part.verts[index] for index in face[:3])
+                ab = tuple(b[i] - a[i] for i in range(3))
+                ac = tuple(c[i] - a[i] for i in range(3))
+                normal = (
+                    ab[1] * ac[2] - ab[2] * ac[1],
+                    ab[2] * ac[0] - ab[0] * ac[2],
+                    ab[0] * ac[1] - ab[1] * ac[0],
+                )
+                centroid = tuple(sum(part.verts[index][axis] for index in face) / len(face)
+                                  for axis in range(3))
+                theta = math.atan2(centroid[2] - center[2], centroid[1] - center[1])
+                tube_center = (
+                    center[0],
+                    center[1] + major_radius * math.cos(theta),
+                    center[2] + major_radius * math.sin(theta),
+                )
+                outward = tuple(centroid[axis] - tube_center[axis] for axis in range(3))
+                self.assertGreater(sum(normal[i] * outward[i] for i in range(3)), 0.0)
+
     def test_frustum_rejects_invalid_axis_and_degenerate_dimensions(self):
         part = kit.Part("Invalid_Frustum")
         with self.assertRaisesRegex(ValueError, "axis"):
