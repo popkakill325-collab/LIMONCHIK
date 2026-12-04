@@ -1716,8 +1716,17 @@ def render_japanese_street_preview(scene, collection, output_path):
 
 
 def parse_args(argv):
-    args = {"out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(), "NeonCityKit"),
-            "only": None, "export": True, "collider": True, "seed": 0, "theme": "japan"}
+    args = {
+        "out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(),
+                            "NeonCityKit"),
+        "only": None,
+        "export": True,
+        "collider": True,
+        "seed": 0,
+        "theme": "japan",
+        "layout": "street",
+        "render_preview": False,
+    }
     if "--" in argv:
         a = argv[argv.index("--") + 1:]
         i = 0
@@ -1730,11 +1739,22 @@ def parse_args(argv):
                 args["seed"] = int(a[i + 1]); i += 1
             elif a[i] == "--theme":
                 args["theme"] = a[i + 1]; i += 1
+            elif a[i] == "--layout":
+                args["layout"] = a[i + 1]; i += 1
             elif a[i] == "--no-export":
                 args["export"] = False
             elif a[i] == "--no-collider":
                 args["collider"] = False
+            elif a[i] == "--render-preview":
+                args["render_preview"] = True
             i += 1
+    if args["layout"] not in ("street", "catalog"):
+        raise ValueError("Unknown layout: %s (choose street or catalog)" % args["layout"])
+    if args["render_preview"] and (args["theme"] not in ("japan", "jp", "neoncity") or
+                                   args["layout"] != "street"):
+        raise ValueError("Rendered preview requires the Japanese street layout")
+    if args["only"] and args["layout"] == "street":
+        raise ValueError("--only is a catalog filter; use --layout catalog with --only")
     return args
 
 
@@ -1742,28 +1762,53 @@ def main():
     args = parse_args(sys.argv)
     items = catalog(args["seed"], args["theme"])
     if args["only"]:
-        items = [a for a in items if args["only"].lower() in a.name.lower()]
-    # Keep the user's scene intact. Only replace this generator-owned collection.
-    coll = reset_generated_collection(bpy.context.scene)
-    x_b, x_c = 0.0, 0.0
+        items = [asset for asset in items if args["only"].lower() in asset.name.lower()]
+    if not items:
+        raise ValueError("No assets match the selected catalog/filter")
+
+    is_japanese = args["theme"].strip().lower() in ("japan", "jp", "neoncity")
+    street_layout = is_japanese and args["layout"] == "street"
+    collection = reset_generated_collection(bpy.context.scene)
+    roots_by_name = {}
+    catalog_x = 0.0
+    car_x = 0.0
     report = []
-    for a in items:
-        b = a.bounds()
-        width = b[3] - b[0]
-        is_car = a.name.startswith("Car_")
-        off = (x_c, -30.0, 0.0) if is_car else (x_b, 0.0, 0.0)
-        if is_car:
-            x_c += width + 2.0
+
+    for asset in items:
+        bounds = asset.bounds()
+        width = bounds[3] - bounds[0]
+        is_car = asset.name.startswith("Car_")
+        if street_layout:
+            offset = (0.0, 0.0, 0.0)
+        elif is_car:
+            offset = (car_x, -30.0, 0.0)
+            car_x += width + 2.0
         else:
-            x_b += width + 3.0
-        root, objs = build_asset(a, coll, off, args["collider"])
-        n_parts, n_faces = a.stats()
-        report.append("%-28s сегментов %3d, граней %5d" % (a.name, n_parts, n_faces))
+            offset = (catalog_x, 0.0, 0.0)
+            catalog_x += width + 3.0
+
+        root, objects = build_asset(asset, collection, offset, args["collider"])
+        roots_by_name[asset.name] = root
+        part_count, face_count = asset.stats()
+        report.append("%-28s сегментов %3d, граней %5d" % (asset.name, part_count, face_count))
+
+        # Export canonical, unrotated, meter-based asset nodes before applying showcase transforms.
         if args["export"]:
-            export_asset(a, root, objs, args["out"], include_collider=args["collider"])
+            export_asset(asset, root, objects, args["out"], include_collider=args["collider"])
+
+    if street_layout:
+        build_japanese_street_showcase(items, collection, roots_by_name)
+
+    if args["render_preview"]:
+        preview_path = os.path.join(args["out"], "neoncity_jp_reference_street.png")
+        render_japanese_street_preview(bpy.context.scene, collection, preview_path)
+        print("Превью улицы:", os.path.abspath(preview_path))
+
     print("\n".join(report))
     if args["export"]:
         print("Экспортировано в:", os.path.abspath(args["out"]))
+
+
 
 
 if __name__ == "__main__" and bpy is not None:
