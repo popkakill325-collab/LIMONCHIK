@@ -8,10 +8,41 @@ import os
 import sys
 
 import bpy
+import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, os.getcwd())
 import neon_city_kit as kit
+
+
+def audit_mesh(mesh, label):
+    mesh.update()
+    mesh.calc_normals_split()
+    mesh.calc_loop_triangles()
+
+    candidates = []
+    for triangle in mesh.loop_triangles:
+        loop_indices = triangle.loops
+        vertex_indices = [mesh.loops[index].vertex_index for index in loop_indices]
+        points = [mesh.vertices[index].co for index in vertex_indices]
+        geometric = (points[1] - points[0]).cross(points[2] - points[0])
+        averaged = sum(
+            (mesh.loops[index].normal for index in loop_indices),
+            Vector((0.0, 0.0, 0.0)),
+        )
+        if geometric.length > 1e-10 and averaged.length > 1e-6:
+            alignment = geometric.dot(averaged) / (geometric.length * averaged.length)
+            if alignment < -0.25:
+                candidates.append((triangle.polygon_index, alignment))
+
+    print(
+        "[Blender source-loop audit] {}: {} candidates / {} triangles".format(
+            label, len(candidates), len(mesh.loop_triangles)
+        )
+    )
+    for polygon_index, alignment in candidates[:8]:
+        print("  polygon[{}] alignment={:.3f}".format(polygon_index, alignment))
+    return len(candidates)
 
 
 def audit_part(part):
@@ -24,32 +55,25 @@ def audit_part(part):
         for loop_index, uv in zip(polygon.loop_indices, face_uvs):
             uv_layer.data[loop_index].uv = uv
 
-    mesh.update()
-    mesh.calc_normals_split()
-    mesh.calc_loop_triangles()
+    source_candidates = audit_mesh(mesh, part.name + " before BMesh")
 
-    candidates = []
-    for triangle in mesh.loop_triangles:
-        loop_indices = triangle.loops
-        vertex_indices = [mesh.loops[index].vertex_index for index in loop_indices]
-        points = [mesh.vertices[index].co for index in vertex_indices]
-        geometric = (points[1] - points[0]).cross(points[2] - points[0])
-        averaged = sum((mesh.loops[index].normal for index in loop_indices), Vector((0.0, 0.0, 0.0)))
-        if geometric.length > 1e-10 and averaged.length > 1e-6:
-            alignment = geometric.dot(averaged) / (geometric.length * averaged.length)
-            if alignment < -0.25:
-                candidates.append((triangle.polygon_index, alignment))
-
-    print(
-        "[Blender source-loop audit] {}: {} candidates / {} triangles".format(
-            part.name, len(candidates), len(mesh.loop_triangles)
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bmesh.ops.triangulate(
+            bm,
+            faces=list(bm.faces),
+            quad_method="BEAUTY",
+            ngon_method="BEAUTY",
         )
-    )
-    for polygon_index, alignment in candidates[:8]:
-        print("  polygon[{}] alignment={:.3f}".format(polygon_index, alignment))
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.update()
 
+    triangulated_candidates = audit_mesh(mesh, part.name + " after BMesh")
     bpy.data.meshes.remove(mesh)
-    return len(candidates)
+    return source_candidates, triangulated_candidates
 
 
 def main():
@@ -77,11 +101,18 @@ def main():
             "NC_JP_shop_cream" if offset < 2.0 else "NC_JP_shop_green",
         )
 
-    total = 0
+    source_total = 0
+    triangulated_total = 0
     for part in (wheels, drivetrain, awning):
-        total += audit_part(part)
-    print("[Blender source-loop audit] total candidates: {}".format(total))
-    if total:
+        source_count, triangulated_count = audit_part(part)
+        source_total += source_count
+        triangulated_total += triangulated_count
+    print(
+        "[Blender source-loop audit] totals before/after BMesh: {}/{}".format(
+            source_total, triangulated_total
+        )
+    )
+    if source_total:
         raise RuntimeError("Source Blender loop normals oppose triangle winding")
 
 
