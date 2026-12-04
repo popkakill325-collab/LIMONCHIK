@@ -69,7 +69,7 @@ Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,09
 
 References:
 - [Khronos glTF 2.0 — coordinate system, geometry and facing](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
-- [Blender 4.5 — glTF 2.0 exporter, mesh triangulation and normals](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html)
+- [Blender glTF 2.0 exporter manual (current)](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html)
 - [Blender exporter implementation — mesh gathering](https://github.com/blender/blender/tree/blender-v4.5-release/scripts/addons_core/io_scene_gltf2)
 
 ### Independent glTF specification validation
@@ -101,7 +101,7 @@ CI uses the official Blender 4.5.17 Linux x64 archive rather than the Ubuntu dis
 
 ### Official references
 
-- [Blender 4.5 glTF 2.0 exporter manual](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html)
+- [Blender glTF 2.0 exporter manual (current)](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html)
 - [Unity glTFast 6.19 Editor import](https://docs.unity3d.com/Packages/com.unity.cloud.gltfast@6.19/manual/ImportEditor.html)
 - [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
 - [meshoptimizer gltfpack options](https://github.com/zeux/meshoptimizer/blob/master/gltf/README.md)
