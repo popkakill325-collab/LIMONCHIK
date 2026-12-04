@@ -55,14 +55,14 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
 
       - name: Generate the Japanese production catalog
         run: |
           output="$RUNNER_TEMP/neoncity-glb"
           mkdir -p "$output"
-          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
+          EGL_PLATFORM=surfaceless PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
 
       - name: Validate GLB binaries and sidecar contracts
         run: python tests/validate_glb_export.py "$RUNNER_TEMP/neoncity-glb"
