@@ -130,6 +130,14 @@ MATERIALS = {
     "NC_JP_signal_red": ((0.72, 0.035, 0.025), 0.25, 0, 0.8),
     "NC_JP_signal_amber": ((0.95, 0.45, 0.035), 0.25, 0, 0.8),
     "NC_JP_signal_green": ((0.12, 0.58, 0.22), 0.25, 0, 0.8),
+    "NC_JP_noren_indigo": ((0.075, 0.13, 0.22), 0.94, 0, 0),
+    "NC_JP_noren_burgundy": ((0.34, 0.075, 0.09), 0.94, 0, 0),
+    "NC_JP_lantern_red": ((0.60, 0.10, 0.075), 0.62, 0, 0.12),
+    "NC_JP_lantern_warm": ((0.95, 0.62, 0.30), 0.45, 0, 0.85),
+    "NC_JP_brass": ((0.60, 0.40, 0.16), 0.48, 0.62, 0),
+    "NC_JP_brand_ink": ((0.07, 0.10, 0.12), 0.9, 0, 0),
+    "NC_JP_shop_backlit": ((0.95, 0.75, 0.43), 0.38, 0, 0.22),
+    "NC_JP_shop_display": ((0.31, 0.36, 0.34), 0.78, 0, 0),
 }
 
 # ======================================================================================================
@@ -929,7 +937,83 @@ def jp_add_downpipe(asset, name, x, y, z0, z1):
         pipe.box(x - 0.07, y - 0.035, z, x + 0.07, y + 0.035, z + 0.045, "NC_JP_metal")
 
 
-def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_floors=2):
+def jp_add_noren(asset, name, x0, x1, front_y, top_z, height, fabric, accent):
+    """Layered split shop curtain with weighted hems, seams and a real hanging rail."""
+    rail = asset.part(name + "_Rail")
+    rail.frustum("x", (front_y - 0.045, top_z + 0.04), x0 - 0.10, x1 + 0.10,
+                 0.035, 0.035, 8, "NC_JP_wood_dark")
+    rail.box(x0 - 0.12, front_y - 0.08, top_z + 0.01,
+             x1 + 0.12, front_y - 0.01, top_z + 0.09, "NC_JP_wood_dark")
+    cloth = asset.part(name + "_Panels")
+    panel_count = 4
+    gap = 0.055
+    panel_width = (x1 - x0 - gap * (panel_count - 1)) / panel_count
+    for index in range(panel_count):
+        left = x0 + index * (panel_width + gap)
+        right = left + panel_width
+        drop = height + (0.10 if index % 2 else 0.0)
+        cloth.box(left, front_y - 0.075, top_z - drop,
+                  right, front_y - 0.015, top_z, fabric)
+        # A restrained vertical woven stripe and weighted lower hem make the cloth readable.
+        stripe_x = left + panel_width * 0.5
+        cloth.box(stripe_x - 0.035, front_y - 0.086, top_z - drop + 0.10,
+                  stripe_x + 0.035, front_y - 0.078, top_z - 0.10, accent)
+        cloth.box(left, front_y - 0.09, top_z - drop,
+                  right, front_y - 0.01, top_z - drop + 0.045, "NC_JP_wood_dark")
+
+
+def jp_add_lantern(asset, name, x, front_y, z, body_material="NC_JP_lantern_red"):
+    """Traditional compact shop lantern with frame, warm translucent core and hanging bracket."""
+    part = asset.part(name)
+    part.rod((x, front_y + 0.02, z + 0.66), (x, front_y - 0.28, z + 0.66),
+             0.025, "NC_JP_metal", 8)
+    part.box(x - 0.19, front_y - 0.34, z + 0.57,
+             x + 0.19, front_y - 0.08, z + 0.65, "NC_JP_wood_dark")
+    part.ellipsoid((x, front_y - 0.21, z + 0.34),
+                   (0.145, 0.125, 0.27), body_material, 12, 6)
+    part.ellipsoid((x, front_y - 0.34, z + 0.34),
+                   (0.075, 0.035, 0.20), "NC_JP_lantern_warm", 10, 5)
+    part.box(x - 0.19, front_y - 0.35, z + 0.04,
+             x + 0.19, front_y - 0.07, z + 0.12, "NC_JP_wood_dark")
+    part.frustum("z", (x, front_y - 0.21), z + 0.58, z + 0.70,
+                 0.15, 0.08, 8, "NC_JP_wood_dark")
+
+
+def jp_add_shop_display(asset, name, x0, x1, front_window_y=0.48):
+    """Shallow interior display visible through the shop glazing, not a flat dark window."""
+    rack = asset.part(name + "_Shelving")
+    rack.box(x0, front_window_y, 0.52, x1, front_window_y + 0.10, 2.25,
+             "NC_JP_shop_display")
+    for z in (0.82, 1.35, 1.90):
+        rack.box(x0 - 0.04, front_window_y - 0.08, z,
+                 x1 + 0.04, front_window_y + 0.22, z + 0.06,
+                 "NC_JP_wood_light")
+    for index in range(10):
+        x = x0 + 0.12 + index * (x1 - x0 - 0.24) / 10.0
+        material = ("NC_JP_product_orange", "NC_JP_product_green", "NC_JP_product_yellow")[index % 3]
+        rack.box(x, front_window_y - 0.015, 0.88,
+                 x + 0.16, front_window_y + 0.12, 1.28, material)
+        rack.box(x + 0.03, front_window_y - 0.015, 1.43,
+                 x + 0.19, front_window_y + 0.12, 1.82, material)
+    counter = asset.part(name + "_Counter")
+    counter.box(x1 - 0.76, front_window_y - 0.03, 0.52,
+                x1 + 0.20, front_window_y + 0.56, 1.28, "NC_JP_wood")
+    counter.box(x1 - 0.70, front_window_y - 0.08, 1.28,
+                x1 + 0.14, front_window_y + 0.62, 1.36, "NC_JP_shop_green")
+
+
+def jp_add_vertical_shop_sign(asset, name, x, front_y, z0, accent):
+    """Projecting double-sided vertical blade sign with a restrained graphic crest."""
+    sign = asset.part(name)
+    sign.box(x - 0.10, front_y - 0.64, z0,
+             x + 0.10, front_y - 0.08, z0 + 1.42, "NC_JP_wood_dark")
+    sign.box(x - 0.065, front_y - 0.69, z0 + 0.07,
+             x + 0.065, front_y - 0.66, z0 + 1.35, accent)
+    sign.ellipsoid((x, front_y - 0.72, z0 + 0.72),
+                   (0.055, 0.025, 0.20), "NC_JP_sign_cream", 10, 5)
+
+
+def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_floors=2, shop_style="green"):
     """Узкий shop-house: коммерческий первый этаж и отдельные жилые этажи с балконом."""
     rnd = random.Random(seed)
     A = Asset(name)
@@ -949,12 +1033,44 @@ def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_f
                   even(depth, 2, 0.8, 1.25, 0.9, margin=1.1),
                   frame_mat="NC_JP_wood_dark", glass_mat="NC_JP_glass",
                   trim_mat="NC_JP_concrete", door_mat="NC_JP_wood")
+    styles = {
+        "green": {
+            "awning": "NC_JP_shop_green",
+            "sign": "NC_JP_shop_red",
+            "noren": "NC_JP_noren_indigo",
+            "emblem": "NC_JP_shop_green",
+        },
+        "red": {
+            "awning": "NC_JP_shop_red",
+            "sign": "NC_JP_shop_green",
+            "noren": "NC_JP_noren_burgundy",
+            "emblem": "NC_JP_shop_red",
+        },
+    }
+    style = styles.get(shop_style)
+    if style is None:
+        raise ValueError("Unknown Japanese shop style: " + shop_style)
+
     awning = A.part("Shop_Awning")
-    awning.box(-0.08, -1.05, 3.05, width + 0.08, -0.06, 3.24, "NC_JP_shop_green")
+    awning.box(-0.08, -1.05, 3.05, width + 0.08, -0.06, 3.24, style["awning"])
     awning.box(-0.08, -1.05, 3.24, width + 0.08, -0.06, 3.32, "NC_JP_shop_cream")
+    for x in (0.18, 1.38, 2.58, 3.78):
+        awning.box(x, -1.08, 2.90, x + 0.52, -1.02, 3.06,
+                   "NC_JP_shop_cream" if x < 2.0 else style["awning"])
     sign = A.part("Shop_Signage")
-    sign.box(0.18, -0.26, 3.42, width - 0.18, -0.06, 3.98, "NC_JP_shop_red")
+    sign.box(0.18, -0.26, 3.42, width - 0.18, -0.06, 3.98, style["sign"])
     sign.box(0.28, -0.29, 3.50, width - 0.28, -0.20, 3.90, "NC_JP_sign_cream")
+    sign.ellipsoid((width * 0.5, -0.36, 3.70), (0.21, 0.055, 0.21),
+                   style["emblem"], 12, 6)
+    sign.ellipsoid((width * 0.5, -0.415, 3.70), (0.075, 0.025, 0.075),
+                   "NC_JP_sign_cream", 10, 5)
+    jp_add_noren(A, "Shop_Noren", 1.45, width - 0.28, -1.04, 3.02, 0.92,
+                 style["noren"], "NC_JP_sign_cream")
+    jp_add_vertical_shop_sign(A, "Projecting_Shop_Sign", width - 0.10, -0.18,
+                              1.78, style["emblem"])
+    jp_add_lantern(A, "Shop_Lantern_Left", 1.18, -0.18, 2.06)
+    jp_add_lantern(A, "Shop_Lantern_Right", width - 0.78, -0.18, 2.06)
+    jp_add_shop_display(A, "Street_Display", 1.55, 4.55, 0.46)
 
     floor_height = 2.82
     for floor_no in range(upper_floors):
@@ -981,7 +1097,7 @@ def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_f
     jp_add_ac_unit(A, "Roof_AC_01", 2.65, 1.2, total_h + 0.42, 0.86, 0.42)
     jp_add_downpipe(A, "Front_Downpipe_L", 0.12, -0.13, 0.3, total_h)
     jp_add_downpipe(A, "Front_Downpipe_R", width - 0.12, -0.13, 0.3, total_h)
-    A.collider = (-0.08, -0.10, 0, width + 0.08, depth + 0.08, total_h + 1.75)
+    A.collider = (-0.18, -1.78, 0, width + 0.18, depth + 0.08, total_h + 1.75)
     return A
 
 
@@ -1415,7 +1531,7 @@ def japan_catalog(seed=0):
     """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
     return [
         jp_shop_house(seed=seed),
-        jp_shop_house(name="JP_ShopHouse_02", seed=seed + 1, width=5.0, depth=10.0, upper_floors=1),
+        jp_shop_house(name="JP_ShopHouse_02", seed=seed + 1, width=5.0, depth=10.0, upper_floors=1, shop_style="red"),
         jp_machiya(),
         jp_pencil_office(),
         jp_convenience_store(),
