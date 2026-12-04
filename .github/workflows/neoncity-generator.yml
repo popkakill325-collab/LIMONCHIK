@@ -1,0 +1,64 @@
+name: NeonCity Generator Validation
+
+on:
+  push:
+    branches:
+      - feature/neoncity-jp-modular-foundation
+    paths:
+      - 'neon_city_kit.py'
+      - 'tests/**'
+      - '.github/workflows/neoncity-generator.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'neon_city_kit.py'
+      - 'tests/**'
+      - '.github/workflows/neoncity-generator.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-geometry:
+    name: Python geometry and asset contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Compile generator and tests
+        run: python -m py_compile neon_city_kit.py tests/test_neon_city_kit.py
+
+      - name: Validate generated geometry and metadata
+        run: python -m unittest discover -s tests -v
+
+  blender-export:
+    name: Blender GLB export and Unity asset metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+          blender --version
+
+      - name: Generate the Japanese production catalog
+        run: |
+          output="$RUNNER_TEMP/neoncity-glb"
+          mkdir -p "$output"
+          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan
+
+      - name: Validate GLB binaries and sidecar contracts
+        run: python tests/validate_glb_export.py "$RUNNER_TEMP/neoncity-glb"
