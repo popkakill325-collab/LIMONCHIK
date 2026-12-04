@@ -1079,6 +1079,18 @@ def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_f
     awning = A.part("Shop_Awning")
     awning.box(-0.08, -1.05, 3.05, width + 0.08, -0.06, 3.24, style["awning"])
     awning.box(-0.08, -1.05, 3.24, width + 0.08, -0.06, 3.32, "NC_JP_shop_cream")
+    # These stacked material volumes share one internal cap pair; remove both faces
+    # so the canopy remains a continuous solid instead of carrying duplicate geometry.
+    face_groups = {}
+    for face_index, face in enumerate(awning.faces):
+        face_groups.setdefault(tuple(sorted(face)), []).append(face_index)
+    shared_caps = [indices for indices in face_groups.values() if len(indices) > 1]
+    if len(shared_caps) != 1 or len(shared_caps[0]) != 2:
+        raise ValueError("Shop awning must contain exactly one shared internal cap pair")
+    for face_index in sorted(shared_caps[0], reverse=True):
+        del awning.faces[face_index]
+        del awning.fmat[face_index]
+        del awning.uvs[face_index]
     for x in (0.18, 1.38, 2.58, 3.78):
         awning.box(x, -1.08, 2.90, x + 0.52, -1.02, 3.06,
                    "NC_JP_shop_cream" if x < 2.0 else style["awning"])
