@@ -61,9 +61,10 @@ Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,09
 
 ### Geometry, winding and triangulation validation
 
-- Treat glTF triangle winding as an exported-space contract: front-facing triangles use counter-clockwise vertex order, and a node transform with a negative determinant reverses the effective facing. Validate after applying the complete node transform, not against raw local-space indices alone.
-- Blender's glTF exporter triangulates quads and n-gons. A polygon-level normal or a smooth/interpolated vertex normal is therefore not a valid oracle for every exported triangle. Compare geometric triangle normals with the appropriate transformed/interpolated surface normal and classify smooth surfaces separately from flat-shaded surfaces.
+- glTF triangle winding is defined by the exported triangle index order. Compare each triangle's geometric normal with its vertex NORMAL data in the same coordinate space. Primitive-local positions and normals can be compared directly; if transformed to world space, transform normals with the inverse-transpose normal matrix and account for the sign of the global transform determinant when evaluating facing.
+- Blender's glTF exporter triangulates quads and n-gons. A polygon-level normal is not an oracle for each exported triangle. Smooth/interpolated vertex normals can also make a few borderline triangles ambiguous, so use a conservative angular threshold and report candidates rather than failing the build automatically.
 - Do not automatically rewrite polygon winding or enable double-sided materials to hide a mismatch. First inspect the source face orientation, exported triangle indices, node transform determinant, and exported NORMAL accessor. A mismatch in only one of these layers requires a different fix.
+- The custom GLB validator reports strongly opposing triangle/averaged-vertex-normal pairs as diagnostic candidates only. These are review signals, not confirmed defects, until the corresponding mesh is inspected in context.
 - Cone/frustum generation supports an apex at either endpoint. Zero-radius ends are points, not caps; emit triangular side faces and omit the degenerate cap. Both endpoint orderings must produce the same outward-facing geometry.
 
 References:
