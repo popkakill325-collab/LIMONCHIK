@@ -121,6 +121,15 @@ MATERIALS = {
     "NC_JP_leaf_light": ((0.34, 0.48, 0.25), 0.95, 0, 0),
     "NC_JP_tactile_yellow": ((0.95, 0.69, 0.18), 0.9, 0, 0),
     "NC_JP_ground": ((0.28, 0.34, 0.29), 1.0, 0, 0),
+    "NC_JP_bike_frame": ((0.13, 0.20, 0.22), 0.48, 0.55, 0),
+    "NC_JP_bike_rubber": ((0.035, 0.045, 0.048), 0.95, 0, 0),
+    "NC_JP_bike_seat": ((0.10, 0.09, 0.08), 0.85, 0, 0),
+    "NC_JP_light_housing": ((0.12, 0.16, 0.17), 0.58, 0.2, 0),
+    "NC_JP_light_emissive": ((1.0, 0.78, 0.38), 0.2, 0, 1.7),
+    "NC_JP_wire": ((0.075, 0.09, 0.095), 0.8, 0.15, 0),
+    "NC_JP_signal_red": ((0.72, 0.035, 0.025), 0.25, 0, 0.8),
+    "NC_JP_signal_amber": ((0.95, 0.45, 0.035), 0.25, 0, 0.8),
+    "NC_JP_signal_green": ((0.12, 0.58, 0.22), 0.25, 0, 0.8),
 }
 
 # ======================================================================================================
@@ -201,6 +210,67 @@ class Part:
             for i in range(segments):
                 j = (i + 1) % segments
                 self.face([lower[i], lower[j], upper[j], upper[i]], material)
+
+    def rod(self, start, end, radius, material, segments=8):
+        """Low-poly cylindrical strut between arbitrary 3D points."""
+        if radius <= 0 or segments < 6:
+            raise ValueError("Invalid rod radius or segment count")
+        dx, dy, dz = (end[i] - start[i] for i in range(3))
+        length = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if length <= 1e-8:
+            raise ValueError("Rod endpoints must be distinct")
+        direction = (dx / length, dy / length, dz / length)
+        reference = (0.0, 0.0, 1.0) if abs(direction[2]) < 0.9 else (0.0, 1.0, 0.0)
+        side = (
+            direction[1] * reference[2] - direction[2] * reference[1],
+            direction[2] * reference[0] - direction[0] * reference[2],
+            direction[0] * reference[1] - direction[1] * reference[0],
+        )
+        side_len = math.sqrt(sum(v * v for v in side))
+        side = tuple(v / side_len * radius for v in side)
+        up = (
+            direction[1] * side[2] - direction[2] * side[1],
+            direction[2] * side[0] - direction[0] * side[2],
+            direction[0] * side[1] - direction[1] * side[0],
+        )
+        lower, upper = [], []
+        for i in range(segments):
+            angle = 2.0 * math.pi * i / segments
+            radial = tuple(side[k] * math.cos(angle) + up[k] * math.sin(angle) for k in range(3))
+            lower.append(tuple(start[k] + radial[k] for k in range(3)))
+            upper.append(tuple(end[k] + radial[k] for k in range(3)))
+        for i in range(segments):
+            j = (i + 1) % segments
+            self.face([lower[i], lower[j], upper[j], upper[i]], material)
+        self.face(list(reversed(lower)), material)
+        self.face(upper, material)
+
+    def torus_x(self, center, major_radius, minor_radius, material,
+                major_segments=16, minor_segments=6):
+        """Faceted torus whose axle is local X; useful for bicycle and machinery wheels."""
+        if major_radius <= minor_radius or minor_radius <= 0:
+            raise ValueError("Torus requires major_radius > minor_radius > 0")
+        if major_segments < 8 or minor_segments < 4:
+            raise ValueError("Torus tessellation is too low")
+        cx, cy, cz = center
+        rings = []
+        for i in range(major_segments):
+            theta = 2.0 * math.pi * i / major_segments
+            row = []
+            for j in range(minor_segments):
+                phi = 2.0 * math.pi * j / minor_segments
+                radial = major_radius + minor_radius * math.cos(phi)
+                row.append((
+                    cx + minor_radius * math.sin(phi),
+                    cy + radial * math.cos(theta),
+                    cz + radial * math.sin(theta),
+                ))
+            rings.append(row)
+        for i in range(major_segments):
+            ni = (i + 1) % major_segments
+            for j in range(minor_segments):
+                nj = (j + 1) % minor_segments
+                self.face([rings[i][j], rings[ni][j], rings[ni][nj], rings[i][nj]], material)
 
     # ---- примитивы -----------------------------------------------------------------------------
     def box(self, x0, y0, z0, x1, y1, z1, m, skip=""):
@@ -1204,6 +1274,127 @@ def jp_street_tree(name="JP_ZelkovaTree_01"):
     return A
 
 
+def jp_city_bicycle(name="JP_CityBicycle_01"):
+    """Japanese mamachari city bicycle with basket, chain guard, rack and detailed wheel sets."""
+    A = Asset(name)
+    A.asset_type = "prop.bicycle"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (1.0, 2.0)
+    x = 0.16
+    front_y, rear_y, wheel_z = -0.70, 0.70, 0.36
+    wheels = A.part("Wheels")
+    for y in (front_y, rear_y):
+        wheels.torus_x((x, y, wheel_z), 0.335, 0.038, "NC_JP_bike_rubber", 20, 6)
+        wheels.frustum("x", (y, wheel_z), 0.02, 0.30, 0.055, 0.055, 10, "NC_JP_metal")
+        for spoke in range(8):
+            angle = 2.0 * math.pi * spoke / 8.0
+            end = (x, y + 0.30 * math.cos(angle), wheel_z + 0.30 * math.sin(angle))
+            wheels.rod((x, y, wheel_z), end, 0.008, "NC_JP_metal", 6)
+
+    frame = A.part("Frame")
+    rear_hub = (x, rear_y, wheel_z)
+    front_hub = (x, front_y, wheel_z)
+    crank = (x, 0.02, 0.39)
+    seat_joint = (x, 0.42, 0.86)
+    head_top = (x, -0.48, 0.86)
+    head_bottom = (x, -0.42, 0.50)
+    for start, end in (
+        (rear_hub, crank), (crank, seat_joint), (seat_joint, head_top),
+        (head_top, crank), (head_top, head_bottom), (head_bottom, front_hub),
+        (rear_hub, seat_joint)
+    ):
+        frame.rod(start, end, 0.028, "NC_JP_bike_frame", 8)
+    frame.frustum("x", (0.02, 0.39), 0.02, 0.30, 0.075, 0.075, 10, "NC_JP_metal")
+    frame.rod((x, 0.42, 0.86), (x, 0.50, 1.03), 0.035, "NC_JP_metal", 8)
+    frame.rod((x - 0.23, 0.50, 1.03), (x + 0.23, 0.50, 1.03), 0.03, "NC_JP_metal", 8)
+    frame.rod((x - 0.19, 0.43, 0.92), (x + 0.19, 0.43, 0.92), 0.045, "NC_JP_bike_seat", 8)
+    frame.rod((x - 0.18, 0.02, 0.58), (x + 0.18, 0.02, 0.58), 0.025, "NC_JP_metal", 8)
+    drivetrain = A.part("Drivetrain")
+    drivetrain.frustum("x", (0.02, 0.39), 0.0, 0.32, 0.17, 0.17, 16, "NC_JP_metal")
+    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
+    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.12), 0.022, "NC_JP_metal", 8)
+    basket = A.part("Front_Basket")
+    basket.box(-0.19, -0.92, 0.92, 0.51, -0.45, 1.30, "NC_JP_metal")
+    basket.box(-0.17, -0.90, 1.25, 0.49, -0.47, 1.29, "NC_JP_wood_light")
+    for bx in (-0.12, 0.0, 0.12, 0.24, 0.36, 0.46):
+        basket.box(bx, -0.93, 0.94, bx + 0.018, -0.91, 1.24, "NC_JP_metal")
+    rack = A.part("Rear_Rack")
+    rack.box(-0.16, 0.56, 0.86, 0.48, 1.02, 0.92, "NC_JP_metal")
+    rack.box(-0.12, 0.62, 0.92, 0.44, 0.96, 0.96, "NC_JP_metal")
+    fenders = A.part("Mudguards")
+    for y in (front_y, rear_y):
+        fenders.box(x - 0.31, y - 0.34, 0.67, x + 0.31, y + 0.34, 0.71, "NC_JP_metal")
+    light = A.part("Front_Light")
+    light.box(x - 0.10, -0.53, 0.73, x + 0.10, -0.45, 0.88, "NC_JP_light_emissive")
+    A.collider = (-0.40, -1.08, 0.0, 0.74, 1.10, 1.35)
+    return A
+
+
+def jp_street_lamp(name="JP_StreetLamp_01"):
+    """Narrow Japanese pedestrian/street lamp with curved arm, shielded fixture and emissive diffuser."""
+    A = Asset(name)
+    A.asset_type = "prop.street_lamp"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (1.0, 1.0)
+    pole = A.part("Pole")
+    pole.frustum("z", (0.28, 0.28), 0.0, 5.6, 0.12, 0.07, 10, "NC_JP_light_housing")
+    pole.rod((0.28, 0.28, 5.3), (0.28, -0.35, 5.85), 0.055, "NC_JP_light_housing", 8)
+    fixture = A.part("Fixture")
+    fixture.box(-0.05, -0.58, 5.70, 0.61, -0.20, 5.88, "NC_JP_light_housing")
+    fixture.box(0.03, -0.50, 5.62, 0.53, -0.27, 5.70, "NC_JP_light_emissive")
+    fixture.box(-0.10, -0.62, 5.86, 0.66, -0.16, 5.94, "NC_JP_concrete_dark")
+    A.collider = (0.12, 0.12, 0.0, 0.44, 0.44, 5.95)
+    return A
+
+
+def jp_traffic_signal(name="JP_TrafficSignal_01"):
+    """Compact vertical traffic signal with three separately emissive lenses."""
+    A = Asset(name)
+    A.asset_type = "prop.traffic_signal"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (1.0, 1.0)
+    pole = A.part("Pole")
+    pole.frustum("z", (0.32, 0.32), 0.0, 4.6, 0.085, 0.06, 10, "NC_JP_metal")
+    pole.rod((0.32, 0.32, 4.3), (1.35, 0.32, 4.3), 0.045, "NC_JP_metal", 8)
+    box = A.part("Signal_Housing")
+    box.box(0.88, 0.10, 2.88, 1.48, 0.55, 4.18, "NC_JP_light_housing")
+    lenses = A.part("Signal_Lenses")
+    for z, material in ((3.12, "NC_JP_signal_red"),
+                        (3.53, "NC_JP_signal_amber"),
+                        (3.94, "NC_JP_signal_green")):
+        lenses.ellipsoid((1.18, 0.065, z), (0.19, 0.055, 0.17), material, 10, 4)
+    A.collider = (0.20, 0.20, 0.0, 1.50, 0.60, 4.65)
+    return A
+
+
+def jp_overhead_wires(name="JP_OverheadWires_01"):
+    """Sagged, segmented city power/telecom lines between pole heads."""
+    A = Asset(name)
+    A.asset_type = "prop.overhead_wires"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (10.0, 22.0)
+    lines = A.part("CableRuns")
+    def span(start, end, sag, radius=0.016):
+        delta = [end[i] - start[i] for i in range(3)]
+        previous = start
+        segments = 12
+        for index in range(1, segments + 1):
+            t = index / segments
+            point = (
+                start[0] + delta[0] * t,
+                start[1] + delta[1] * t,
+                start[2] + delta[2] * t - sag * 4.0 * t * (1.0 - t),
+            )
+            lines.rod(previous, point, radius, "NC_JP_wire", 6)
+            previous = point
+    for x in (0.72, 9.18):
+        span((x, 0.0, 8.08), (x, 20.5, 8.08), 0.62)
+    span((0.72, 0.0, 8.05), (9.18, 0.0, 8.05), 0.38)
+    span((0.72, 20.5, 8.05), (9.18, 20.5, 8.05), 0.38)
+    A.collider = (0.0, 0.0, 7.3, 10.0, 21.0, 8.2)
+    return A
+
+
 def japan_catalog(seed=0):
     """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
     return [
@@ -1218,6 +1409,10 @@ def japan_catalog(seed=0):
         jp_street_tree(),
         jp_bus_stop(),
         jp_bench(),
+        jp_bicycle(),
+        jp_street_lamp(),
+        jp_traffic_signal(),
+        jp_overhead_wires(),
         jp_street_segment()
     ]
 
