@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: unity-compile-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve active Unity validation; a newer push may replace the single pending run.
+  cancel-in-progress: false
 
 jobs:
   compile:
@@ -121,6 +122,7 @@ jobs:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           cliVersion: v0.1.73
           testMode: PlayMode
+          coverageEnabled: false
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
@@ -141,6 +143,7 @@ jobs:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           cliVersion: v0.1.73
           testMode: EditMode
+          coverageEnabled: false
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
@@ -360,6 +363,7 @@ jobs:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           cliVersion: v0.1.73
           testMode: PlayMode
+          coverageEnabled: false
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
