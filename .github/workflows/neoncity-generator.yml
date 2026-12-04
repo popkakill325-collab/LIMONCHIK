@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/neoncity-jp-modular-foundation
+      - work/neoncity-jp-unified
     paths:
       - 'neon_city_kit.py'
       - 'tests/**'
