@@ -317,12 +317,12 @@ class Part:
         """Cylinder/cone along a local axis; c is the center in the two perpendicular axes."""
         if axis not in ("x", "y", "z"):
             raise ValueError("Frustum axis must be 'x', 'y' or 'z'")
-        if n < 3:
-            raise ValueError("Frustum requires at least three radial segments")
-        if not all(math.isfinite(value) for value in (a0, a1, r0, r1)):
-            raise ValueError("Frustum dimensions must be finite")
-        if abs(a1 - a0) <= 1e-8 or r0 <= 1e-6 or r1 < 0:
-            raise ValueError("Frustum requires distinct endpoints and non-negative radii with a positive base")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 3:
+            raise ValueError("Frustum requires at least three integer radial segments")
+        if len(c) != 2 or not all(math.isfinite(value) for value in (*c, a0, a1, r0, r1)):
+            raise ValueError("Frustum dimensions and center must be finite")
+        if abs(a1 - a0) <= 1e-8 or r0 < 0 or r1 < 0 or max(r0, r1) <= 1e-6:
+            raise ValueError("Frustum requires distinct endpoints and at least one positive radius")
         if a1 < a0:
             a0, a1 = a1, a0
             r0, r1 = r1, r0
@@ -343,15 +343,20 @@ class Part:
         reverse_winding = axis == "y"
         for i in range(n):
             j = (i + 1) % n
-            face = ([bottom[i], bottom[j], top[j], top[i]]
-                    if r1 > 1e-6 else [bottom[i], bottom[j], top[i]])
+            if r0 <= 1e-6:
+                face = [bottom[i], top[j], top[i]]
+            elif r1 <= 1e-6:
+                face = [bottom[i], bottom[j], top[i]]
+            else:
+                face = [bottom[i], bottom[j], top[j], top[i]]
             self.face(list(reversed(face)) if reverse_winding else face, m)
 
         if caps:
             if r1 > 1e-6:
                 self.face(list(reversed(top)) if reverse_winding else top, m)
-            bottom_cap = list(reversed(bottom))
-            self.face(list(reversed(bottom_cap)) if reverse_winding else bottom_cap, m)
+            if r0 > 1e-6:
+                bottom_cap = list(reversed(bottom))
+                self.face(list(reversed(bottom_cap)) if reverse_winding else bottom_cap, m)
 
     def gable(self, x0, y0, x1, y1, z0, h, m, ridge="x", m_end=None):
         """Двускатная крыша; ridge — направление конька ('x' или 'y')."""
