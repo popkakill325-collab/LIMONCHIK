@@ -1055,6 +1055,89 @@ def jp_utility_pole(name="JP_UtilityPole_01"):
     return A
 
 
+def jp_bus_stop(name="JP_BusStop_01"):
+    """Компактная остановка: открытый навес, лавка и читаемая информационная панель."""
+    A = Asset(name)
+    A.asset_type = "prop.bus_stop"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (3.0, 2.0)
+    frame = A.part("Frame")
+    for x in (-1.42, 1.42):
+        frame.box(x - 0.045, -0.10, 0.12, x + 0.045, 1.62, 2.56, "NC_JP_metal")
+    frame.box(-1.48, 1.52, 2.45, 1.48, 1.62, 2.58, "NC_JP_metal")
+    roof = A.part("Roof")
+    roof.box(-1.62, -0.32, 2.55, 1.62, 1.78, 2.72, "NC_JP_concrete_dark")
+    roof.box(-1.52, -0.20, 2.72, 1.52, 1.66, 2.78, "NC_JP_shop_green")
+    glass = A.part("WindScreen")
+    glass.box(-1.32, 1.48, 0.48, 1.32, 1.54, 2.34, "NC_JP_glass")
+    bench = A.part("Bench")
+    for i in range(5):
+        y = 0.50 + i * 0.16
+        bench.box(-1.05, y, 0.48, 1.05, y + 0.105, 0.56, "NC_JP_wood_light")
+    for x in (-0.92, 0.92):
+        bench.box(x - 0.055, 0.50, 0.12, x + 0.055, 1.18, 0.50, "NC_JP_metal")
+    info = A.part("Route_Information")
+    info.box(-1.18, -0.20, 1.28, -0.28, -0.06, 2.36, "NC_JP_shop_green")
+    info.box(-1.10, -0.245, 1.44, -0.36, -0.205, 2.20, "NC_JP_sign_cream")
+    info.box(-1.05, -0.275, 1.84, -0.42, -0.24, 1.90, "NC_JP_sign_red")
+    A.collider = (-1.62, -0.32, 0.0, 1.62, 1.78, 2.78)
+    return A
+
+
+def jp_bench(name="JP_Bench_01"):
+    """Уличная лавка со slatted seat/back и металлическими боковыми рамами."""
+    A = Asset(name)
+    A.asset_type = "prop.bench"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (2.0, 1.0)
+    wood = A.part("Wood_Slats")
+    for i in range(6):
+        x = -0.92 + i * 0.36
+        wood.box(x, -0.26, 0.46, x + 0.30, 0.26, 0.52, "NC_JP_wood_light")
+        wood.box(x, 0.19, 0.52, x + 0.30, 0.26, 1.08, "NC_JP_wood")
+    frame = A.part("Metal_Frame")
+    for x in (-0.82, 0.82):
+        frame.box(x - 0.055, -0.30, 0.08, x + 0.055, 0.30, 0.46, "NC_JP_metal")
+        frame.box(x - 0.055, 0.18, 0.42, x + 0.055, 0.29, 1.12, "NC_JP_metal")
+        frame.box(x - 0.16, -0.32, 0.07, x + 0.16, 0.32, 0.13, "NC_JP_metal")
+    A.collider = (-1.0, -0.34, 0.0, 1.0, 0.34, 1.15)
+    return A
+
+
+def jp_street_segment(name="JP_StreetSegment_10x20"):
+    """Повторяемый модуль тихой городской улицы: асфальт, два тротуара, бордюры и переход."""
+    A = Asset(name)
+    A.asset_type = "environment.street_segment"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (10.0, 20.0)
+    A.front_axis = "+Y"
+    road = A.part("Asphalt")
+    road.box(2.0, 0.0, 0.10, 8.0, 20.0, 0.22, "NC_JP_concrete_dark")
+    sidewalks = A.part("Sidewalks")
+    sidewalks.box(0.0, 0.0, 0.10, 1.92, 20.0, 0.34, "NC_JP_concrete")
+    sidewalks.box(8.08, 0.0, 0.10, 10.0, 20.0, 0.34, "NC_JP_concrete")
+    curbs = A.part("Curbs")
+    curbs.box(1.82, 0.0, 0.12, 2.04, 20.0, 0.34, "NC_JP_sign_cream")
+    curbs.box(7.96, 0.0, 0.12, 8.18, 20.0, 0.34, "NC_JP_sign_cream")
+    markings = A.part("Road_Markings")
+    for y in (2.70, 3.30, 3.90, 4.50):
+        markings.box(2.28, y, 0.222, 7.72, y + 0.22, 0.235, "NC_JP_sign_cream")
+    for y in (7.0, 9.5, 12.0, 14.5, 17.0, 19.0):
+        markings.box(4.965, y, 0.222, 5.035, y + 1.1, 0.232, "NC_JP_sign_cream")
+    tactile = A.part("Tactile_Paving")
+    for side in (0.50, 8.55):
+        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_shop_yellow" if "NC_JP_shop_yellow" in MATERIALS else "NC_JP_sign_cream")
+        for y in (2.68, 3.08, 3.48, 3.88, 4.28, 4.68):
+            for x in (side + 0.12, side + 0.42, side + 0.72):
+                tactile.frustum("z", (x, y), 0.365, 0.395, 0.045, 0.045, 8, "NC_JP_sign_cream")
+    drains = A.part("Storm_Drains")
+    for y in (1.0, 6.0, 11.0, 16.0):
+        drains.box(1.48, y, 0.342, 1.78, y + 0.72, 0.35, "NC_JP_metal")
+        drains.box(8.22, y, 0.342, 8.52, y + 0.72, 0.35, "NC_JP_metal")
+    A.collider = (0.0, 0.0, 0.0, 10.0, 20.0, 0.36)
+    return A
+
+
 def japan_catalog(seed=0):
     """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
     return [
@@ -1066,8 +1149,9 @@ def japan_catalog(seed=0):
         jp_vending_machine(),
         jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
         jp_utility_pole(),
-        prop_busstop(),
-        prop_bench()
+        jp_bus_stop(),
+        jp_bench(),
+        jp_street_segment()
     ]
 
 
