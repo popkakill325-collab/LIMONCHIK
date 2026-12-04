@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/neoncity-jp-modular-foundation
+      - work/neoncity-jp-unified
     # Unity CI is expensive: skip documentation, archive and repository-only changes.
     # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
     paths:
