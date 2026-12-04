@@ -92,10 +92,12 @@ MATERIALS = {
     "NC_light_tail": ((0.90, 0.05, 0.05), 0.2, 0, 1.5),
     "NC_light_amber": ((1.00, 0.60, 0.05), 0.2, 0, 1.0),
     # Original Japanese district palette: restrained bases, deliberate shop accents.
-    "NC_JP_plaster_cream": ((0.79, 0.73, 0.62), 0.92, 0, 0),
-    "NC_JP_plaster_sand": ((0.67, 0.56, 0.43), 0.92, 0, 0),
-    "NC_JP_concrete": ((0.56, 0.56, 0.52), 0.96, 0, 0),
-    "NC_JP_concrete_dark": ((0.24, 0.28, 0.29), 0.9, 0, 0),
+    "NC_JP_plaster_cream": ((0.58, 0.49, 0.37), 0.94, 0, 0),
+    "NC_JP_plaster_sand": ((0.43, 0.32, 0.23), 0.94, 0, 0),
+    "NC_JP_concrete": ((0.34, 0.36, 0.34), 0.98, 0, 0),
+    "NC_JP_concrete_dark": ((0.15, 0.18, 0.19), 0.92, 0, 0),
+    "NC_JP_concrete_warm": ((0.43, 0.36, 0.28), 0.97, 0, 0),
+    "NC_JP_concrete_cool": ((0.27, 0.33, 0.36), 0.97, 0, 0),
     "NC_JP_wood": ((0.31, 0.19, 0.11), 0.88, 0, 0),
     "NC_JP_wood_dark": ((0.16, 0.10, 0.07), 0.88, 0, 0),
     "NC_JP_wood_light": ((0.52, 0.35, 0.21), 0.88, 0, 0),
@@ -1167,20 +1169,44 @@ def jp_pencil_office(name="JP_PencilOffice_01", seed=0):
         z0 = 3.71 + k * floor_h
         wins = even(W, 3, 0.94, 1.68, 0.80, margin=0.45)
         sides = even(D, 4, 0.78, 1.35, 0.85, margin=0.85)
-        jp_floor_ring(A, k + 2, W, D, z0, floor_h, "NC_JP_concrete",
+        wall_mat = ("NC_JP_concrete_warm", "NC_JP_concrete", "NC_JP_concrete_cool")[k]
+        jp_floor_ring(A, k + 2, W, D, z0, floor_h, wall_mat,
                       wins, wins, sides, sides, frame_mat="NC_JP_metal",
                       glass_mat="NC_JP_glass", trim_mat="NC_JP_concrete_dark")
-        jp_add_balcony(A, "Balcony_%02d" % (k + 1), 0.52, W - 0.52, 0.0, z0 + 0.03, 0.62)
+
+        # Balconies alternate sides instead of repeating one continuous horizontal stripe.
+        balcony_x0, balcony_x1 = ((0.52, 3.20) if k % 2 == 0 else (2.40, W - 0.52))
+        jp_add_balcony(A, "Balcony_%02d" % (k + 1), balcony_x0, balcony_x1,
+                       0.0, z0 + 0.03, 0.72)
+
+        facade = A.part("Floor_%02d_Facade_Details" % (k + 2))
+        # Recessed-looking vertical fins divide window bays and create a changing shadow rhythm.
+        for x in (0.32, 1.48, 2.12, 3.34, 3.92, 5.12):
+            facade.box(x, -0.18, z0 + 0.22, x + 0.055, -0.035,
+                       z0 + floor_h - 0.20, "NC_JP_concrete_dark")
+        # A projecting sill/brow ties each floor together without forming a featureless slab.
+        facade.box(0.10, -0.22, z0 + floor_h - 0.16,
+                   W - 0.10, 0.02, z0 + floor_h - 0.04, "NC_JP_concrete_dark")
+        # A warm metal privacy screen appears only on alternating floors.
+        if k != 1:
+            for x in (balcony_x0 + 0.12, balcony_x0 + 0.28, balcony_x0 + 0.44):
+                facade.box(x, -0.76, z0 + 0.20, x + 0.045, -0.69,
+                           z0 + 1.62, "NC_JP_wood_dark")
+        if k == 0:
+            jp_add_ac_unit(A, "Facade_AC_Lower", W - 1.12, -0.62, z0 + 0.42, 0.76, 0.34)
+        elif k == 2:
+            jp_add_ac_unit(A, "Facade_AC_Upper", 0.62, -0.62, z0 + 0.42, 0.76, 0.34)
+
     top = 3.71 + 3 * floor_h
     facade = A.part("Vertical_Facade_Fins")
     for x in (0.22, 0.48, W - 0.48, W - 0.22):
-        facade.box(x, -0.11, 3.55, x + 0.075, 0.0, top + 0.1, "NC_JP_concrete_dark")
+        facade.box(x, -0.16, 3.55, x + 0.095, 0.02, top + 0.1, "NC_JP_concrete_dark")
     parapet = A.part("Roof_Parapet")
     parapet.box(-0.12, -0.12, top, W + 0.12, D + 0.12, top + 0.42, "NC_JP_concrete_dark")
     jp_add_ac_unit(A, "Roof_AC_01", 0.7, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_ac_unit(A, "Roof_AC_02", 2.0, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_downpipe(A, "Front_Downpipe", W - 0.12, -0.13, 0.25, top)
-    A.collider = (-0.08, -0.10, 0, W + 0.08, D + 0.08, top + 0.95)
+    A.collider = (-0.08, -0.82, 0, W + 0.08, D + 0.08, top + 0.95)
     return A
 
 
@@ -1227,8 +1253,37 @@ def jp_convenience_store(name="JP_ConvenienceStore_01"):
     sign = A.part("Store_Signage")
     sign.box(-0.15, -0.42, 3.12, W + 0.15, -0.08, 3.62, "NC_JP_shop_green")
     sign.box(0.25, -0.46, 3.18, W - 0.25, -0.43, 3.55, "NC_JP_sign_cream")
+    # Original geometric identity: three color bars and a round crest, no borrowed retail logo or pseudo-text.
+    sign.box(1.05, -0.50, 3.25, 1.22, -0.47, 3.48, "NC_JP_shop_red")
+    sign.box(1.29, -0.50, 3.25, 1.46, -0.47, 3.48, "NC_JP_shop_green")
+    sign.box(1.53, -0.50, 3.25, 1.70, -0.47, 3.48, "NC_JP_sign_red")
+    sign.ellipsoid((8.30, -0.50, 3.36), (0.18, 0.045, 0.16),
+                   "NC_JP_shop_backlit", 12, 6)
+    sign.ellipsoid((8.30, -0.55, 3.36), (0.07, 0.025, 0.07),
+                   "NC_JP_shop_red", 10, 5)
     canopy = A.part("Entry_Canopy")
     canopy.box(-0.25, -1.0, 2.92, W + 0.25, -0.12, 3.04, "NC_JP_shop_green")
+    for x in (0.0, 1.35, 2.70, 4.05, 5.40, 6.75, 8.10, 9.45):
+        canopy.box(x, -1.04, 2.78, x + 0.62, -0.98, 2.94,
+                   "NC_JP_shop_cream" if int(x * 10) % 2 == 0 else "NC_JP_shop_red")
+    # Street-facing produce and seasonal display sits behind the glazing, not on the sidewalk.
+    front_display = A.part("Front_Window_Display")
+    for x in (1.35, 2.05, 7.25, 8.05):
+        front_display.box(x, 0.58, 0.35, x + 0.50, 1.22, 0.92, "NC_JP_wood")
+        front_display.box(x - 0.04, 0.54, 0.92, x + 0.54, 1.26, 1.00, "NC_JP_wood_light")
+        for item in range(3):
+            material = ("NC_JP_product_orange", "NC_JP_product_green", "NC_JP_product_yellow")[item]
+            front_display.box(x + 0.07 + item * 0.13, 0.70, 1.00,
+                              x + 0.17 + item * 0.13, 1.02, 1.28, material)
+    entrance = A.part("Entrance_Details")
+    entrance.box(4.72, -0.25, 0.32, 4.86, 0.0, 2.78, "NC_JP_metal")
+    entrance.box(5.43, -0.25, 0.32, 5.57, 0.0, 2.78, "NC_JP_metal")
+    entrance.box(4.82, -0.31, 2.72, 5.48, 0.04, 2.84, "NC_JP_concrete_dark")
+    bollards = A.part("Entry_Bollards")
+    for x in (4.38, 6.08):
+        bollards.frustum("z", (x, -0.45), 0.0, 0.78, 0.075, 0.055, 10, "NC_JP_metal")
+        bollards.frustum("z", (x, -0.45), 0.72, 0.82, 0.065, 0.065, 10, "NC_JP_sign_cream")
+    jp_add_ac_unit(A, "Service_AC_01", W + 0.04, 4.6, 2.05, 0.82, 0.52)
     roof = A.part("Roof")
     roof.box(-0.12, -0.10, 3.82, W + 0.12, D + 0.12, 4.08, "NC_JP_concrete_dark")
     for x in (0.8, W - 0.8):
@@ -2054,7 +2109,20 @@ def render_japanese_street_preview(scene, collection, output_path):
             background.inputs["Strength"].default_value = 0.65
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     bpy.ops.render.render(write_still=True)
-    return output_path
+
+    # Second view isolates the west-side shop-house frontage. This prevents a long,
+    # centered road perspective from hiding whether the actual facade has enough craft.
+    camera.location = (8.6, -1.5, 5.2)
+    shop_target = Vector((0.55, 2.45, 5.15))
+    camera.rotation_euler = (shop_target - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 48.0
+    detail_path = os.path.join(
+        os.path.dirname(os.path.abspath(output_path)),
+        "neoncity_jp_shopfront_detail.png"
+    )
+    scene.render.filepath = detail_path
+    bpy.ops.render.render(write_still=True)
+    return output_path, detail_path
 
 
 def parse_args(argv):
@@ -2143,8 +2211,10 @@ def main():
 
     if args["render_preview"]:
         preview_path = os.path.join(args["out"], "neoncity_jp_reference_street.png")
-        render_japanese_street_preview(bpy.context.scene, collection, preview_path)
-        print("Превью улицы:", os.path.abspath(preview_path))
+        street_preview, shopfront_preview = render_japanese_street_preview(
+            bpy.context.scene, collection, preview_path)
+        print("Превью улицы:", os.path.abspath(street_preview))
+        print("Крупный план фасада:", os.path.abspath(shopfront_preview))
 
     print("\n".join(report))
     if args["export"]:

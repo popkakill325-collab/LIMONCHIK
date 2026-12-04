@@ -148,6 +148,23 @@ namespace NeonCity
         }
     }
 
+    /// <summary>
+    /// Coordinate conversion shared by asset importers and tests.
+    /// Blender local space is Z-up; glTF/Unity asset space is Y-up.
+    /// </summary>
+    public static class NeonCityAssetCoordinates
+    {
+        public static Vector3 BlenderPositionToUnity(Vector3 value)
+        {
+            return new Vector3(value.x, value.z, -value.y);
+        }
+
+        public static Vector3 BlenderSizeToUnity(Vector3 value)
+        {
+            return new Vector3(value.x, value.z, value.y);
+        }
+    }
+
     [Serializable]
     public sealed class NeonCityAssetPivot
     {
