@@ -386,6 +386,7 @@ class Asset:
         self.pivot_type = "base_center"
         self.lot_size = None
         self.front_axis = "-Y"
+        self.module_spec = None
 
     def part(self, name, origin=(0.0, 0.0, 0.0)):
         p = Part(name, origin)
@@ -1103,6 +1104,186 @@ def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_f
     return A
 
 
+
+def _copy_part_into_asset(source_part, target_asset, name=None, z_offset=0.0):
+    """Copy one mesh part without sharing mutable vertex/face buffers."""
+    copied = target_asset.part(name or source_part.name, source_part.origin)
+    copied.verts = [(v[0], v[1], v[2] + z_offset) for v in source_part.verts]
+    copied._vmap = {
+        (round(v[0], 5), round(v[1], 5), round(v[2], 5)): index
+        for index, v in enumerate(copied.verts)
+    }
+    copied.faces = [list(face) for face in source_part.faces]
+    copied.fmat = list(source_part.fmat)
+    copied.mats = list(source_part.mats)
+    copied.uvs = [[tuple(uv) for uv in face_uvs] for face_uvs in source_part.uvs]
+    return copied
+
+
+def _append_module_geometry(module, target, prefix, z_offset):
+    for part in module.parts:
+        if part.faces:
+            _copy_part_into_asset(part, target, prefix + part.name, z_offset)
+
+
+def _shop_house_module_spec(role, variant, height, compatible_roles):
+    return {
+        "family": "jp_shop_house_5x10",
+        "role": role,
+        "variant": variant,
+        "footprintMeters": [5.0, 10.0],
+        "gridMeters": 1.0,
+        "moduleHeightMeters": float(height),
+        "frontAxis": "-Y",
+        "pivotType": "lot_front_left_ground",
+        "snapPoints": [
+            {
+                "name": "stack_bottom",
+                "positionMeters": [0.0, 0.0, 0.0],
+                "normal": [0.0, 0.0, -1.0],
+                "accepts": ["ground_floor.shop", "upper_floor.residential"]
+            },
+            {
+                "name": "stack_top",
+                "positionMeters": [0.0, 0.0, float(height)],
+                "normal": [0.0, 0.0, 1.0],
+                "accepts": list(compatible_roles)
+            }
+        ],
+        "compatibleWith": list(compatible_roles)
+    }
+
+
+def _extract_shop_house_module(name, source, selector, z_offset, role, variant,
+                               height, compatible_roles):
+    module = Asset(name)
+    module.asset_type = "building.module." + role
+    module.pivot_type = "lot_front_left_ground"
+    module.lot_size = (5.0, 10.0)
+    module.front_axis = "-Y"
+    for part in source.parts:
+        if selector(part.name) and part.faces:
+            _copy_part_into_asset(part, module, z_offset=z_offset)
+    if not module.parts:
+        raise ValueError("Shop-house module has no geometry: " + name)
+    module.collider = (-0.08, -0.08, 0.0, 5.08, 10.08, height)
+    module.module_spec = _shop_house_module_spec(role, variant, height, compatible_roles)
+    module.module_spec["materialSet"] = sorted({
+        material for part in module.parts for material in part.mats
+    })
+    return module
+
+
+def _make_gable_shop_roof_module():
+    module = Asset("JP_ShopHouse_Module_Roof_Gable")
+    module.asset_type = "building.module.roof"
+    module.pivot_type = "lot_front_left_ground"
+    module.lot_size = (5.0, 10.0)
+    module.front_axis = "-Y"
+
+    roof = module.part("Roof_Gable_Profile")
+    roof.gable(-0.34, -0.48, 5.34, 10.48, 0.0, 1.38,
+               "NC_JP_tile", ridge="x", m_end="NC_JP_tile_warm")
+    roof.box(-0.42, -0.62, 0.0, 5.42, 10.62, 0.16, "NC_JP_wood_dark")
+    roof.frustum("x", (5.0, 1.38), -0.52, 5.52, 0.12, 0.12, 10,
+                 "NC_JP_tile_warm")
+    roof.box(0.42, 1.10, 0.16, 0.92, 1.58, 0.82, "NC_JP_concrete_dark")
+    roof.box(0.50, 1.18, 0.82, 0.84, 1.50, 0.91, "NC_JP_metal")
+
+    module.collider = (-0.42, -0.62, 0.0, 5.42, 10.62, 1.48)
+    module.module_spec = _shop_house_module_spec(
+        "roof", "gable_urban", 1.48, []
+    )
+    module.module_spec["materialSet"] = sorted({
+        material for part in module.parts for material in part.mats
+    })
+    return module
+
+
+def _compose_shop_house_from_modules(name, ground, upper_modules, roof):
+    building = Asset(name)
+    building.asset_type = "building.shop_house"
+    building.pivot_type = "front_left_lot_corner"
+    building.lot_size = (5.0, 10.0)
+    building.front_axis = "-Y"
+
+    _append_module_geometry(ground, building, "Ground__", 0.0)
+    stack_z = ground.module_spec["moduleHeightMeters"]
+    for index, upper in enumerate(upper_modules):
+        _append_module_geometry(upper, building, "Upper_%02d__" % (index + 1), stack_z)
+        stack_z += upper.module_spec["moduleHeightMeters"]
+
+    _append_module_geometry(roof, building, "Roof__", stack_z)
+    total_height = stack_z + roof.module_spec["moduleHeightMeters"]
+
+    # Vertical drainage is a building-level service element, not baked into a reusable floor.
+    jp_add_downpipe(building, "Front_Downpipe_L", 0.12, -0.13, 0.30, stack_z)
+    jp_add_downpipe(building, "Front_Downpipe_R", 4.88, -0.13, 0.30, stack_z)
+
+    building.collider = (-0.08, -0.16, 0.0, 5.08, 10.08, total_height)
+    return building
+
+
+def jp_shop_house_module_library(seed=0):
+    """Return independently exportable modules and two compositions built only from those modules."""
+    green_source = jp_shop_house(
+        name="JP_ShopHouse_ModuleSource_Green", seed=seed,
+        width=5.0, depth=10.0, upper_floors=2, shop_style="green"
+    )
+    red_source = jp_shop_house(
+        name="JP_ShopHouse_ModuleSource_Red", seed=seed + 1,
+        width=5.0, depth=10.0, upper_floors=1, shop_style="red"
+    )
+
+    ground_green = _extract_shop_house_module(
+        "JP_ShopHouse_Module_Ground_Green", green_source,
+        lambda n: n == "Foundation" or n.startswith("Floor_1_")
+        or n.startswith("Shop_") or n.startswith("Projecting_Shop_Sign")
+        or n.startswith("Street_Display_"),
+        0.0, "ground_floor.shop", "green_storefront", 4.06,
+        ["upper_floor.residential"]
+    )
+    ground_red = _extract_shop_house_module(
+        "JP_ShopHouse_Module_Ground_Red", red_source,
+        lambda n: n == "Foundation" or n.startswith("Floor_1_")
+        or n.startswith("Shop_") or n.startswith("Projecting_Shop_Sign")
+        or n.startswith("Street_Display_"),
+        0.0, "ground_floor.shop", "red_storefront", 4.06,
+        ["upper_floor.residential"]
+    )
+    upper_balcony = _extract_shop_house_module(
+        "JP_ShopHouse_Module_Upper_Balcony", green_source,
+        lambda n: n.startswith("Floor_2_") or n.startswith("Upper_Balcony_"),
+        -4.06, "upper_floor.residential", "front_balcony", 2.82,
+        ["upper_floor.residential", "roof.flat_urban", "roof.gable_urban"]
+    )
+    upper_plain = _extract_shop_house_module(
+        "JP_ShopHouse_Module_Upper_Plain", green_source,
+        lambda n: n.startswith("Floor_3_"),
+        -6.88, "upper_floor.residential", "recessed_window_bays", 2.82,
+        ["upper_floor.residential", "roof.flat_urban", "roof.gable_urban"]
+    )
+    flat_roof = _extract_shop_house_module(
+        "JP_ShopHouse_Module_Roof_Flat", green_source,
+        lambda n: n == "Roof_Parapet" or n == "Roof_Equipment"
+        or n.startswith("Roof_AC_"),
+        -9.70, "roof", "flat_urban_equipment", 1.65, []
+    )
+    gable_roof = _make_gable_shop_roof_module()
+
+    modules = [ground_green, ground_red, upper_balcony, upper_plain, flat_roof, gable_roof]
+    buildings = [
+        _compose_shop_house_from_modules(
+            "JP_ShopHouse_01", ground_green,
+            [upper_balcony, upper_plain], flat_roof
+        ),
+        _compose_shop_house_from_modules(
+            "JP_ShopHouse_02", ground_red,
+            [upper_balcony], gable_roof
+        )
+    ]
+    return {"modules": modules, "buildings": buildings}
+
 def jp_machiya(name="JP_Machiya_01", seed=0):
     """Двухэтажный деревянный городской дом с глубокой черепичной крышей и решётчатыми окнами."""
     A = Asset(name)
@@ -1583,25 +1764,28 @@ def jp_overhead_wires(name="JP_OverheadWires_01"):
 
 
 def japan_catalog(seed=0):
-    """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
-    return [
-        jp_shop_house(seed=seed),
-        jp_shop_house(name="JP_ShopHouse_02", seed=seed + 1, width=5.0, depth=10.0, upper_floors=1, shop_style="red"),
-        jp_machiya(),
-        jp_pencil_office(),
-        jp_convenience_store(),
-        jp_vending_machine(),
-        jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
-        jp_utility_pole(),
-        jp_street_tree(),
-        jp_bus_stop(),
-        jp_bench(),
-        jp_city_bicycle(),
-        jp_street_lamp(),
-        jp_traffic_signal(),
-        jp_overhead_wires(),
-        jp_street_segment()
-    ]
+    """Оригинальные типологии плюс автономная модульная библиотека shop-house."""
+    modular = jp_shop_house_module_library(seed=seed)
+    return (
+        modular["buildings"]
+        + modular["modules"]
+        + [
+            jp_machiya(),
+            jp_pencil_office(),
+            jp_convenience_store(),
+            jp_vending_machine(),
+            jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
+            jp_utility_pole(),
+            jp_street_tree(),
+            jp_bus_stop(),
+            jp_bench(),
+            jp_city_bicycle(),
+            jp_street_lamp(),
+            jp_traffic_signal(),
+            jp_overhead_wires(),
+            jp_street_segment()
+        ]
+    )
 
 
 # ======================================================================================================
@@ -1925,6 +2109,8 @@ def asset_manifest(asset, include_collider=True):
     }
     if asset.lot_size is not None:
         result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
+    if asset.module_spec is not None:
+        result["module"] = asset.module_spec
     if include_collider and asset.collider is not None:
         if asset.collider_type == "box":
             c = asset.collider
@@ -2188,7 +2374,11 @@ def main():
         bounds = asset.bounds()
         width = bounds[3] - bounds[0]
         is_car = asset.name.startswith("Car_")
-        if street_layout:
+        if street_layout and asset.asset_type.startswith("building.module."):
+            # Export modules as standalone GLBs, but keep their preview instances outside the street camera.
+            offset = (catalog_x, -1000.0, 0.0)
+            catalog_x += width + 2.0
+        elif street_layout:
             offset = (0.0, 0.0, 0.0)
         elif is_car:
             offset = (car_x, -30.0, 0.0)
