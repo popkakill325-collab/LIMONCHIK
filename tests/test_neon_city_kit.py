@@ -64,6 +64,16 @@ class JapaneseCatalogTests(unittest.TestCase):
         }
         self.assertTrue(expected.issubset(names))
 
+    def test_bicycle_drivetrain_has_no_duplicate_faces(self):
+        bicycle = kit.jp_city_bicycle()
+        drivetrain = next(part for part in bicycle.parts if part.name == "Drivetrain")
+        canonical_faces = [tuple(sorted(face)) for face in drivetrain.faces]
+        self.assertEqual(
+            len(canonical_faces),
+            len(set(canonical_faces)),
+            "drivetrain contains coincident faces that Blender would discard",
+        )
+
     def test_shopfronts_have_japanese_architectural_details_and_distinct_styles(self):
         green = kit.jp_shop_house("Test_Green_Shop", shop_style="green")
         red = kit.jp_shop_house("Test_Red_Shop", shop_style="red", upper_floors=1)
