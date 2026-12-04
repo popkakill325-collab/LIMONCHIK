@@ -12,7 +12,6 @@ namespace NeonCity.Tests
     public sealed class NeonCityGeneratedAssetImportTests
     {
         const string SourceFolder = "Assets/NeonCity/Source/JapanStreet";
-        const int BatchCount = 3;
 
         [Test]
         public void GeneratedGlbLibraryImportsBatchA()
@@ -47,9 +46,7 @@ namespace NeonCity.Tests
             if (allGlbPaths.Length == 0)
                 Assert.Ignore("Japanese GLB artifact contains no .glb files.");
 
-            string[] glbPaths = allGlbPaths
-                .Where((path, index) => index % BatchCount == batchIndex)
-                .ToArray();
+            string[] glbPaths = allGlbPaths;
             Assert.That(glbPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
             WriteProgress("BATCH " + batchIndex + " START; assets=" + glbPaths.Length);
 
