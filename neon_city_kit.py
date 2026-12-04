@@ -1092,9 +1092,9 @@ def jp_bench(name="JP_Bench_01"):
     A.lot_size = (2.0, 1.0)
     wood = A.part("Wood_Slats")
     for i in range(6):
-        x = -0.92 + i * 0.36
-        wood.box(x, -0.26, 0.46, x + 0.30, 0.26, 0.52, "NC_JP_wood_light")
-        wood.box(x, 0.19, 0.52, x + 0.30, 0.26, 1.08, "NC_JP_wood")
+        x = -0.82 + i * 0.32
+        wood.box(x, -0.26, 0.46, x + 0.22, 0.26, 0.52, "NC_JP_wood_light")
+        wood.box(x, 0.19, 0.52, x + 0.22, 0.26, 1.08, "NC_JP_wood")
     frame = A.part("Metal_Frame")
     for x in (-0.82, 0.82):
         frame.box(x - 0.055, -0.30, 0.08, x + 0.055, 0.30, 0.46, "NC_JP_metal")
@@ -1126,7 +1126,7 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
         markings.box(4.965, y, 0.222, 5.035, y + 1.1, 0.232, "NC_JP_sign_cream")
     tactile = A.part("Tactile_Paving")
     for side in (0.50, 8.55):
-        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_shop_yellow" if "NC_JP_shop_yellow" in MATERIALS else "NC_JP_sign_cream")
+        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_sign_cream")
         for y in (2.68, 3.08, 3.48, 3.88, 4.28, 4.68):
             for x in (side + 0.12, side + 0.42, side + 0.72):
                 tactile.frustum("z", (x, y), 0.365, 0.395, 0.045, 0.045, 8, "NC_JP_sign_cream")
