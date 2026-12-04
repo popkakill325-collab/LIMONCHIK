@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_ShopHouse_Module_Roof_Gable",
+  "assetType": "building.module.roof",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "lot_front_left_ground",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.49,
+      -0.83,
+      0.0
+    ],
+    "max": [
+      5.49,
+      10.83,
+      2.43
+    ],
+    "size": [
+      5.98,
+      11.66,
+      2.43
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Roof_Gable_Profile",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Gable_Profile"
+    },
+    {
+      "sourceName": "Roof_Ridge",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Ridge"
+    },
+    {
+      "sourceName": "Roof_Tile_Courses",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Tile_Courses"
+    },
+    {
+      "sourceName": "Roof_Eaves",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Eaves"
+    },
+    {
+      "sourceName": "Roof_Bargeboards",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Bargeboards"
+    },
+    {
+      "sourceName": "Roof_Rafters",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Rafters"
+    },
+    {
+      "sourceName": "Roof_Gable_Vent",
+      "nodeName": "JP_ShopHouse_Module_Roof_Gable__Roof_Gable_Vent"
+    }
+  ],
+  "lotSizeMeters": [
+    5.0,
+    10.0
+  ],
+  "module": {
+    "family": "jp_shop_house_5x10",
+    "role": "roof",
+    "variant": "deep_tiled_gable",
+    "footprintMeters": [
+      5.0,
+      10.0
+    ],
+    "gridMeters": 1.0,
+    "moduleHeightMeters": 2.45,
+    "frontAxis": "-Y",
+    "pivotType": "lot_front_left_ground",
+    "snapPoints": [
+      {
+        "name": "stack_bottom",
+        "positionMeters": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "accepts": [
+          "upper_floor.residential"
+        ]
+      },
+      {
+        "name": "stack_top",
+        "positionMeters": [
+          0.0,
+          0.0,
+          2.45
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "accepts": []
+      }
+    ],
+    "compatibleWith": [],
+    "materialSet": [
+      "NC_JP_paper",
+      "NC_JP_plaster_warm",
+      "NC_JP_tile_blue",
+      "NC_JP_tile_ridge",
+      "NC_JP_tile_warm",
+      "NC_JP_wood_dark",
+      "NC_JP_wood_mid"
+    ]
+  },
+  "collider": {
+    "type": "box",
+    "center": [
+      2.5,
+      5.0,
+      1.225
+    ],
+    "size": [
+      5.199999999999999,
+      10.2,
+      2.45
+    ]
+  }
+}

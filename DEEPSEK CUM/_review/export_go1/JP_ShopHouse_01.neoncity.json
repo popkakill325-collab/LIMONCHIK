@@ -1,0 +1,620 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_ShopHouse_01",
+  "assetType": "building.shop_house",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "front_left_lot_corner",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.13,
+      -1.0,
+      0.0
+    ],
+    "max": [
+      5.85,
+      10.13,
+      15.95
+    ],
+    "size": [
+      5.9799999999999995,
+      11.13,
+      15.95
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Ground__Ground_Foundation",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Foundation"
+    },
+    {
+      "sourceName": "Ground__Ground_Front_Wall",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Front_Wall"
+    },
+    {
+      "sourceName": "Ground__Ground_Front_Glass",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Front_Glass"
+    },
+    {
+      "sourceName": "Ground__Ground_Front_Frames",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Front_Frames"
+    },
+    {
+      "sourceName": "Ground__Ground_Mullions",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Mullions"
+    },
+    {
+      "sourceName": "Ground__Ground_Door_Handle",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Door_Handle"
+    },
+    {
+      "sourceName": "Ground__Ground_Interior",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Interior"
+    },
+    {
+      "sourceName": "Ground__Ground_Interior_Lights",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Interior_Lights"
+    },
+    {
+      "sourceName": "Ground__Ground_Shelving",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Shelving"
+    },
+    {
+      "sourceName": "Ground__Ground_Products",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Products"
+    },
+    {
+      "sourceName": "Ground__Ground_Mid_Shelving",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Mid_Shelving"
+    },
+    {
+      "sourceName": "Ground__Ground_Signage",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Signage"
+    },
+    {
+      "sourceName": "Ground__Ground_Sign_Downlights",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Sign_Downlights"
+    },
+    {
+      "sourceName": "Ground__Ground_Awning",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Awning"
+    },
+    {
+      "sourceName": "Ground__Projecting_Shop_Sign",
+      "nodeName": "JP_ShopHouse_01__Ground__Projecting_Shop_Sign"
+    },
+    {
+      "sourceName": "Ground__Ground_Left_Wall",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Left_Wall"
+    },
+    {
+      "sourceName": "Ground__Ground_Left_Glass",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Left_Glass"
+    },
+    {
+      "sourceName": "Ground__Ground_Left_Frames",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Left_Frames"
+    },
+    {
+      "sourceName": "Ground__Ground_Left_Trim",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Left_Trim"
+    },
+    {
+      "sourceName": "Ground__Ground_Right_Wall",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Right_Wall"
+    },
+    {
+      "sourceName": "Ground__Ground_Right_Glass",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Right_Glass"
+    },
+    {
+      "sourceName": "Ground__Ground_Right_Frames",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Right_Frames"
+    },
+    {
+      "sourceName": "Ground__Ground_Right_Trim",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Right_Trim"
+    },
+    {
+      "sourceName": "Ground__Ground_Right_Door",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Right_Door"
+    },
+    {
+      "sourceName": "Ground__Ground_Back_Wall",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Back_Wall"
+    },
+    {
+      "sourceName": "Ground__Ground_Back_Glass",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Back_Glass"
+    },
+    {
+      "sourceName": "Ground__Ground_Back_Frames",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Back_Frames"
+    },
+    {
+      "sourceName": "Ground__Ground_Back_Trim",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Back_Trim"
+    },
+    {
+      "sourceName": "Ground__Ground_Back_Door",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Back_Door"
+    },
+    {
+      "sourceName": "Ground__Ground_Service",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Service"
+    },
+    {
+      "sourceName": "Ground__Ground_Conduit",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Conduit"
+    },
+    {
+      "sourceName": "Ground__Ground_Downpipe_Left",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Downpipe_Left"
+    },
+    {
+      "sourceName": "Ground__Ground_Downpipe_Right",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Downpipe_Right"
+    },
+    {
+      "sourceName": "Ground__Ground_Planter_Left_Pot",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Planter_Left_Pot"
+    },
+    {
+      "sourceName": "Ground__Ground_Planter_Left_Foliage",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Planter_Left_Foliage"
+    },
+    {
+      "sourceName": "Ground__Ground_Planter_Right_Pot",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Planter_Right_Pot"
+    },
+    {
+      "sourceName": "Ground__Ground_Planter_Right_Foliage",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Planter_Right_Foliage"
+    },
+    {
+      "sourceName": "Ground__Ground_Entrance_Step",
+      "nodeName": "JP_ShopHouse_01__Ground__Ground_Entrance_Step"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Slab",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Slab"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Front_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Front_Wall"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Front_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Front_Glass"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Front_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Front_Frames"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Front_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Front_Trim"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Panel_Seams",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Panel_Seams"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Corner_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Corner_Trim"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Deck",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Deck"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Rail_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Rail_Glass"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Rail_Posts",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Rail_Posts"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Screen",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Screen"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Laundry_Pole",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Laundry_Pole"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Laundry_Cloth",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Laundry_Cloth"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_AC_Body",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_AC_Body"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_AC_Grille",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_AC_Grille"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Planter_Pot",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Planter_Pot"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Balcony_Planter_Foliage",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Balcony_Planter_Foliage"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Left_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Left_Wall"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Left_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Left_Glass"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Left_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Left_Frames"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Left_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Left_Trim"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Right_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Right_Wall"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Right_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Right_Glass"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Right_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Right_Frames"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Right_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Right_Trim"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Back_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Back_Wall"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Back_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Back_Glass"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Back_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Back_Frames"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Back_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Back_Trim"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Side_AC_Platform",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Side_AC_Platform"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Side_AC_Body",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Side_AC_Body"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Side_AC_Grille",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Side_AC_Grille"
+    },
+    {
+      "sourceName": "Upper_01__Upper_Vents",
+      "nodeName": "JP_ShopHouse_01__Upper_01__Upper_Vents"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Slab",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Slab"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Front_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Front_Wall"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Front_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Front_Glass"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Front_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Front_Frames"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Front_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Front_Trim"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Panel_Seams",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Panel_Seams"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Corner_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Corner_Trim"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Left_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Left_Wall"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Left_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Left_Glass"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Left_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Left_Frames"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Left_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Left_Trim"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Right_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Right_Wall"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Right_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Right_Glass"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Right_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Right_Frames"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Right_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Right_Trim"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Back_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Back_Wall"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Back_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Back_Glass"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Back_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Back_Frames"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Back_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Back_Trim"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Juliet_Rail",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Juliet_Rail"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Side_AC_Platform",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Side_AC_Platform"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Side_AC_Body",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Side_AC_Body"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Side_AC_Grille",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Side_AC_Grille"
+    },
+    {
+      "sourceName": "Upper_02__Upper_Vents",
+      "nodeName": "JP_ShopHouse_01__Upper_02__Upper_Vents"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Slab",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Slab"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Front_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Front_Wall"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Front_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Front_Glass"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Front_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Front_Frames"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Front_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Front_Trim"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Panel_Seams",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Panel_Seams"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Corner_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Corner_Trim"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Deck",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Deck"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Rail_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Rail_Glass"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Rail_Posts",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Rail_Posts"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Screen",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Screen"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Laundry_Pole",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Laundry_Pole"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Laundry_Cloth",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Laundry_Cloth"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_AC_Body",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_AC_Body"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_AC_Grille",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_AC_Grille"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Planter_Pot",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Planter_Pot"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Balcony_Planter_Foliage",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Balcony_Planter_Foliage"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Left_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Left_Wall"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Left_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Left_Glass"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Left_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Left_Frames"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Left_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Left_Trim"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Right_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Right_Wall"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Right_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Right_Glass"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Right_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Right_Frames"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Right_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Right_Trim"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Back_Wall",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Back_Wall"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Back_Glass",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Back_Glass"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Back_Frames",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Back_Frames"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Back_Trim",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Back_Trim"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Side_AC_Platform",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Side_AC_Platform"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Side_AC_Body",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Side_AC_Body"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Side_AC_Grille",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Side_AC_Grille"
+    },
+    {
+      "sourceName": "Upper_03__Upper_Vents",
+      "nodeName": "JP_ShopHouse_01__Upper_03__Upper_Vents"
+    },
+    {
+      "sourceName": "Roof__Roof_Slab",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Slab"
+    },
+    {
+      "sourceName": "Roof__Roof_Parapet",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Parapet"
+    },
+    {
+      "sourceName": "Roof__Roof_Coping",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Coping"
+    },
+    {
+      "sourceName": "Roof__Roof_Stair_Bulkhead",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Stair_Bulkhead"
+    },
+    {
+      "sourceName": "Roof__Roof_Water_Tank",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Water_Tank"
+    },
+    {
+      "sourceName": "Roof__Roof_AC_01_Body",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_AC_01_Body"
+    },
+    {
+      "sourceName": "Roof__Roof_AC_01_Grille",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_AC_01_Grille"
+    },
+    {
+      "sourceName": "Roof__Roof_AC_02_Body",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_AC_02_Body"
+    },
+    {
+      "sourceName": "Roof__Roof_AC_02_Grille",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_AC_02_Grille"
+    },
+    {
+      "sourceName": "Roof__Roof_Vents",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Vents"
+    },
+    {
+      "sourceName": "Roof__Roof_Antenna",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Antenna"
+    },
+    {
+      "sourceName": "Roof__Roof_Solar",
+      "nodeName": "JP_ShopHouse_01__Roof__Roof_Solar"
+    },
+    {
+      "sourceName": "Front_Downpipe_L",
+      "nodeName": "JP_ShopHouse_01__Front_Downpipe_L"
+    },
+    {
+      "sourceName": "Front_Downpipe_R",
+      "nodeName": "JP_ShopHouse_01__Front_Downpipe_R"
+    }
+  ],
+  "lotSizeMeters": [
+    5.0,
+    10.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      2.5,
+      4.97,
+      7.550000000000001
+    ],
+    "size": [
+      5.199999999999999,
+      10.26,
+      15.100000000000001
+    ]
+  }
+}

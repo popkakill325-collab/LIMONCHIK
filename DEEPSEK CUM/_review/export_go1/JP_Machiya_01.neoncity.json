@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_Machiya_01",
+  "assetType": "building.machiya",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "front_left_lot_corner",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.72,
+      -0.72,
+      0.0
+    ],
+    "max": [
+      7.77,
+      9.55,
+      8.61
+    ],
+    "size": [
+      8.49,
+      10.270000000000001,
+      8.61
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Stone_Foundation",
+      "nodeName": "JP_Machiya_01__Stone_Foundation"
+    },
+    {
+      "sourceName": "Floor_1_Wall",
+      "nodeName": "JP_Machiya_01__Floor_1_Wall"
+    },
+    {
+      "sourceName": "Floor_1_Glass",
+      "nodeName": "JP_Machiya_01__Floor_1_Glass"
+    },
+    {
+      "sourceName": "Floor_1_Frames",
+      "nodeName": "JP_Machiya_01__Floor_1_Frames"
+    },
+    {
+      "sourceName": "Floor_1_Trim",
+      "nodeName": "JP_Machiya_01__Floor_1_Trim"
+    },
+    {
+      "sourceName": "Floor_1_Door",
+      "nodeName": "JP_Machiya_01__Floor_1_Door"
+    },
+    {
+      "sourceName": "Floor_2_Wall",
+      "nodeName": "JP_Machiya_01__Floor_2_Wall"
+    },
+    {
+      "sourceName": "Floor_2_Glass",
+      "nodeName": "JP_Machiya_01__Floor_2_Glass"
+    },
+    {
+      "sourceName": "Floor_2_Frames",
+      "nodeName": "JP_Machiya_01__Floor_2_Frames"
+    },
+    {
+      "sourceName": "Floor_2_Trim",
+      "nodeName": "JP_Machiya_01__Floor_2_Trim"
+    },
+    {
+      "sourceName": "Facade_Lattice",
+      "nodeName": "JP_Machiya_01__Facade_Lattice"
+    },
+    {
+      "sourceName": "Deep_Eaves",
+      "nodeName": "JP_Machiya_01__Deep_Eaves"
+    },
+    {
+      "sourceName": "Tiled_Gable_Roof",
+      "nodeName": "JP_Machiya_01__Tiled_Gable_Roof"
+    },
+    {
+      "sourceName": "Ridge_Cap",
+      "nodeName": "JP_Machiya_01__Ridge_Cap"
+    },
+    {
+      "sourceName": "Engawa",
+      "nodeName": "JP_Machiya_01__Engawa"
+    },
+    {
+      "sourceName": "Rain_Pipe_Left",
+      "nodeName": "JP_Machiya_01__Rain_Pipe_Left"
+    },
+    {
+      "sourceName": "Rain_Pipe_Right",
+      "nodeName": "JP_Machiya_01__Rain_Pipe_Right"
+    },
+    {
+      "sourceName": "Side_AC_01_Body",
+      "nodeName": "JP_Machiya_01__Side_AC_01_Body"
+    },
+    {
+      "sourceName": "Side_AC_01_Grille",
+      "nodeName": "JP_Machiya_01__Side_AC_01_Grille"
+    }
+  ],
+  "lotSizeMeters": [
+    7.0,
+    10.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      3.5,
+      4.45,
+      4.325
+    ],
+    "size": [
+      7.24,
+      9.26,
+      8.65
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_BusStop_01",
+  "assetType": "prop.bus_stop",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "ground_contact",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -1.62,
+      -0.32,
+      0.12
+    ],
+    "max": [
+      1.62,
+      1.78,
+      2.78
+    ],
+    "size": [
+      3.24,
+      2.1,
+      2.6599999999999997
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Frame",
+      "nodeName": "JP_BusStop_01__Frame"
+    },
+    {
+      "sourceName": "Roof",
+      "nodeName": "JP_BusStop_01__Roof"
+    },
+    {
+      "sourceName": "WindScreen",
+      "nodeName": "JP_BusStop_01__WindScreen"
+    },
+    {
+      "sourceName": "Bench",
+      "nodeName": "JP_BusStop_01__Bench"
+    },
+    {
+      "sourceName": "Route_Information",
+      "nodeName": "JP_BusStop_01__Route_Information"
+    }
+  ],
+  "lotSizeMeters": [
+    3.0,
+    2.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      0.0,
+      0.73,
+      1.39
+    ],
+    "size": [
+      3.24,
+      2.1,
+      2.78
+    ]
+  }
+}

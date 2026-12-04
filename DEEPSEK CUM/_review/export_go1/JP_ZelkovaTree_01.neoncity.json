@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_ZelkovaTree_01",
+  "assetType": "prop.street_tree",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "ground_contact",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -1.58,
+      -1.22,
+      0.08
+    ],
+    "max": [
+      1.56,
+      1.22,
+      6.44
+    ],
+    "size": [
+      3.14,
+      2.44,
+      6.36
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Planter",
+      "nodeName": "JP_ZelkovaTree_01__Planter"
+    },
+    {
+      "sourceName": "Trunk",
+      "nodeName": "JP_ZelkovaTree_01__Trunk"
+    },
+    {
+      "sourceName": "Canopy",
+      "nodeName": "JP_ZelkovaTree_01__Canopy"
+    }
+  ],
+  "lotSizeMeters": [
+    3.0,
+    3.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      0.0,
+      0.0,
+      3.24
+    ],
+    "size": [
+      3.1,
+      2.9,
+      6.48
+    ]
+  }
+}

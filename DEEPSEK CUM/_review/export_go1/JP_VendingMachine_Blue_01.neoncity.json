@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_VendingMachine_Blue_01",
+  "assetType": "prop.vending_machine",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "ground_contact",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      0.0,
+      -0.065,
+      0.0
+    ],
+    "max": [
+      0.78,
+      0.46,
+      1.88
+    ],
+    "size": [
+      0.78,
+      0.525,
+      1.88
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Body",
+      "nodeName": "JP_VendingMachine_Blue_01__Body"
+    },
+    {
+      "sourceName": "Display_Products",
+      "nodeName": "JP_VendingMachine_Blue_01__Display_Products"
+    },
+    {
+      "sourceName": "Controls",
+      "nodeName": "JP_VendingMachine_Blue_01__Controls"
+    }
+  ],
+  "lotSizeMeters": [
+    1.0,
+    1.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      0.39,
+      0.23,
+      0.94
+    ],
+    "size": [
+      0.78,
+      0.46,
+      1.88
+    ]
+  }
+}

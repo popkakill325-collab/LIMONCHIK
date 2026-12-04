@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_OverheadWires_01",
+  "assetType": "prop.overhead_wires",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "front_left_lot_corner",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      0.704,
+      -0.016,
+      7.44614
+    ],
+    "max": [
+      9.196,
+      20.516,
+      8.09377
+    ],
+    "size": [
+      8.491999999999999,
+      20.531999999999996,
+      0.6476299999999995
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "CableRuns",
+      "nodeName": "JP_OverheadWires_01__CableRuns"
+    }
+  ],
+  "lotSizeMeters": [
+    10.0,
+    22.0
+  ],
+  "collider": {
+    "type": "box",
+    "center": [
+      5.0,
+      10.5,
+      7.75
+    ],
+    "size": [
+      10.0,
+      21.0,
+      0.8999999999999995
+    ]
+  }
+}

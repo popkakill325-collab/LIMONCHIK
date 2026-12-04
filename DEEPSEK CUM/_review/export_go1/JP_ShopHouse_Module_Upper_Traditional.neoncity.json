@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "assetName": "JP_ShopHouse_Module_Upper_Traditional",
+  "assetType": "building.module.upper_floor.residential",
+  "units": "meters",
+  "unityUnitsPerMeter": 1.0,
+  "frontAxis": "-Y",
+  "pivot": {
+    "type": "lot_front_left_ground",
+    "localPosition": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.12,
+      -0.855,
+      0.0
+    ],
+    "max": [
+      5.12,
+      10.12,
+      2.8
+    ],
+    "size": [
+      5.24,
+      10.975,
+      2.8
+    ]
+  },
+  "parts": [
+    {
+      "sourceName": "Upper_Slab",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Slab"
+    },
+    {
+      "sourceName": "Upper_Front_Wall",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Front_Wall"
+    },
+    {
+      "sourceName": "Upper_Front_Glass",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Front_Glass"
+    },
+    {
+      "sourceName": "Upper_Front_Frames",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Front_Frames"
+    },
+    {
+      "sourceName": "Upper_Front_Trim",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Front_Trim"
+    },
+    {
+      "sourceName": "Upper_Shoji_69",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Shoji_69"
+    },
+    {
+      "sourceName": "Upper_Shoji_301",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Shoji_301"
+    },
+    {
+      "sourceName": "Upper_Timber_Frame",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Timber_Frame"
+    },
+    {
+      "sourceName": "Upper_Balcony_Deck",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Balcony_Deck"
+    },
+    {
+      "sourceName": "Upper_Balcony_Rail_Frame",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Balcony_Rail_Frame"
+    },
+    {
+      "sourceName": "Upper_Balcony_Rail_Slats",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Balcony_Rail_Slats"
+    },
+    {
+      "sourceName": "Upper_Laundry_Pole",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Laundry_Pole"
+    },
+    {
+      "sourceName": "Upper_Laundry_Cloth",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Laundry_Cloth"
+    },
+    {
+      "sourceName": "Upper_Balcony_Planter_Pot",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Balcony_Planter_Pot"
+    },
+    {
+      "sourceName": "Upper_Balcony_Planter_Foliage",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Balcony_Planter_Foliage"
+    },
+    {
+      "sourceName": "Upper_Left_Wall",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Left_Wall"
+    },
+    {
+      "sourceName": "Upper_Left_Glass",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Left_Glass"
+    },
+    {
+      "sourceName": "Upper_Left_Frames",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Left_Frames"
+    },
+    {
+      "sourceName": "Upper_Left_Trim",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Left_Trim"
+    },
+    {
+      "sourceName": "Upper_Right_Wall",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Right_Wall"
+    },
+    {
+      "sourceName": "Upper_Right_Glass",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Right_Glass"
+    },
+    {
+      "sourceName": "Upper_Right_Frames",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Right_Frames"
+    },
+    {
+      "sourceName": "Upper_Right_Trim",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Right_Trim"
+    },
+    {
+      "sourceName": "Upper_Back_Wall",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Back_Wall"
+    },
+    {
+      "sourceName": "Upper_Back_Glass",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Back_Glass"
+    },
+    {
+      "sourceName": "Upper_Back_Frames",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Back_Frames"
+    },
+    {
+      "sourceName": "Upper_Back_Trim",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Back_Trim"
+    },
+    {
+      "sourceName": "Upper_Side_Timber",
+      "nodeName": "JP_ShopHouse_Module_Upper_Traditional__Upper_Side_Timber"
+    }
+  ],
+  "lotSizeMeters": [
+    5.0,
+    10.0
+  ],
+  "module": {
+    "family": "jp_shop_house_5x10",
+    "role": "upper_floor.residential",
+    "variant": "timber_engawa",
+    "footprintMeters": [
+      5.0,
+      10.0
+    ],
+    "gridMeters": 1.0,
+    "moduleHeightMeters": 2.8,
+    "frontAxis": "-Y",
+    "pivotType": "lot_front_left_ground",
+    "snapPoints": [
+      {
+        "name": "stack_bottom",
+        "positionMeters": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "accepts": [
+          "ground_floor.shop"
+        ]
+      },
+      {
+        "name": "stack_top",
+        "positionMeters": [
+          0.0,
+          0.0,
+          2.8
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "accepts": [
+          "roof.gable_urban"
+        ]
+      }
+    ],
+    "compatibleWith": [
+      "roof.gable_urban"
+    ],
+    "materialSet": [
+      "NC_JP_aluminum",
+      "NC_JP_glass_warm",
+      "NC_JP_laundry_blue",
+      "NC_JP_laundry_white",
+      "NC_JP_leaf_light",
+      "NC_JP_plant_leaf",
+      "NC_JP_planter",
+      "NC_JP_planter_soil",
+      "NC_JP_plaster_warm",
+      "NC_JP_wood",
+      "NC_JP_wood_dark",
+      "NC_JP_wood_mid"
+    ]
+  },
+  "collider": {
+    "type": "box",
+    "center": [
+      2.5,
+      5.0,
+      1.4
+    ],
+    "size": [
+      5.199999999999999,
+      10.2,
+      2.8
+    ]
+  }
+}
