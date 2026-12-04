@@ -207,10 +207,12 @@ def main():
     for y in (front_y, rear_y):
         wheels.torus_x((x, y, wheel_z), 0.335, 0.038, "NC_JP_bike_rubber", 20, 6)
         wheels.frustum("x", (y, wheel_z), 0.02, 0.30, 0.055, 0.055, 10, "NC_JP_metal")
-        for spoke in range(8):
-            angle = 2.0 * math.pi * spoke / 8.0
-            end = (x, y + 0.30 * math.cos(angle), wheel_z + 0.30 * math.sin(angle))
-            wheels.rod((x, y, wheel_z), end, 0.008, "NC_JP_metal", 6)
+        for spoke in range(4):
+            angle_a = 2.0 * math.pi * spoke / 8.0
+            angle_b = angle_a + math.pi
+            start = (x, y + 0.30 * math.cos(angle_a), wheel_z + 0.30 * math.sin(angle_a))
+            end = (x, y + 0.30 * math.cos(angle_b), wheel_z + 0.30 * math.sin(angle_b))
+            wheels.rod(start, end, 0.008, "NC_JP_metal", 6)
 
     drivetrain = kit.Part("JP_CityBicycle_01__Drivetrain")
     drivetrain.frustum("x", (0.02, 0.39), 0.0, 0.32, 0.17, 0.17, 16, "NC_JP_metal")
