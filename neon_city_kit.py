@@ -92,10 +92,12 @@ MATERIALS = {
     "NC_light_tail": ((0.90, 0.05, 0.05), 0.2, 0, 1.5),
     "NC_light_amber": ((1.00, 0.60, 0.05), 0.2, 0, 1.0),
     # Original Japanese district palette: restrained bases, deliberate shop accents.
-    "NC_JP_plaster_cream": ((0.79, 0.73, 0.62), 0.92, 0, 0),
-    "NC_JP_plaster_sand": ((0.67, 0.56, 0.43), 0.92, 0, 0),
-    "NC_JP_concrete": ((0.56, 0.56, 0.52), 0.96, 0, 0),
-    "NC_JP_concrete_dark": ((0.24, 0.28, 0.29), 0.9, 0, 0),
+    "NC_JP_plaster_cream": ((0.58, 0.49, 0.37), 0.94, 0, 0),
+    "NC_JP_plaster_sand": ((0.43, 0.32, 0.23), 0.94, 0, 0),
+    "NC_JP_concrete": ((0.34, 0.36, 0.34), 0.98, 0, 0),
+    "NC_JP_concrete_dark": ((0.15, 0.18, 0.19), 0.92, 0, 0),
+    "NC_JP_concrete_warm": ((0.43, 0.36, 0.28), 0.97, 0, 0),
+    "NC_JP_concrete_cool": ((0.27, 0.33, 0.36), 0.97, 0, 0),
     "NC_JP_wood": ((0.31, 0.19, 0.11), 0.88, 0, 0),
     "NC_JP_wood_dark": ((0.16, 0.10, 0.07), 0.88, 0, 0),
     "NC_JP_wood_light": ((0.52, 0.35, 0.21), 0.88, 0, 0),
@@ -1167,20 +1169,44 @@ def jp_pencil_office(name="JP_PencilOffice_01", seed=0):
         z0 = 3.71 + k * floor_h
         wins = even(W, 3, 0.94, 1.68, 0.80, margin=0.45)
         sides = even(D, 4, 0.78, 1.35, 0.85, margin=0.85)
-        jp_floor_ring(A, k + 2, W, D, z0, floor_h, "NC_JP_concrete",
+        wall_mat = ("NC_JP_concrete_warm", "NC_JP_concrete", "NC_JP_concrete_cool")[k]
+        jp_floor_ring(A, k + 2, W, D, z0, floor_h, wall_mat,
                       wins, wins, sides, sides, frame_mat="NC_JP_metal",
                       glass_mat="NC_JP_glass", trim_mat="NC_JP_concrete_dark")
-        jp_add_balcony(A, "Balcony_%02d" % (k + 1), 0.52, W - 0.52, 0.0, z0 + 0.03, 0.62)
+
+        # Balconies alternate sides instead of repeating one continuous horizontal stripe.
+        balcony_x0, balcony_x1 = ((0.52, 3.20) if k % 2 == 0 else (2.40, W - 0.52))
+        jp_add_balcony(A, "Balcony_%02d" % (k + 1), balcony_x0, balcony_x1,
+                       0.0, z0 + 0.03, 0.72)
+
+        facade = A.part("Floor_%02d_Facade_Details" % (k + 2))
+        # Recessed-looking vertical fins divide window bays and create a changing shadow rhythm.
+        for x in (0.32, 1.48, 2.12, 3.34, 3.92, 5.12):
+            facade.box(x, -0.18, z0 + 0.22, x + 0.055, -0.035,
+                       z0 + floor_h - 0.20, "NC_JP_concrete_dark")
+        # A projecting sill/brow ties each floor together without forming a featureless slab.
+        facade.box(0.10, -0.22, z0 + floor_h - 0.16,
+                   W - 0.10, 0.02, z0 + floor_h - 0.04, "NC_JP_concrete_dark")
+        # A warm metal privacy screen appears only on alternating floors.
+        if k != 1:
+            for x in (balcony_x0 + 0.12, balcony_x0 + 0.28, balcony_x0 + 0.44):
+                facade.box(x, -0.76, z0 + 0.20, x + 0.045, -0.69,
+                           z0 + 1.62, "NC_JP_wood_dark")
+        if k == 0:
+            jp_add_ac_unit(A, "Facade_AC_Lower", W - 1.12, -0.62, z0 + 0.42, 0.76, 0.34)
+        elif k == 2:
+            jp_add_ac_unit(A, "Facade_AC_Upper", 0.62, -0.62, z0 + 0.42, 0.76, 0.34)
+
     top = 3.71 + 3 * floor_h
     facade = A.part("Vertical_Facade_Fins")
     for x in (0.22, 0.48, W - 0.48, W - 0.22):
-        facade.box(x, -0.11, 3.55, x + 0.075, 0.0, top + 0.1, "NC_JP_concrete_dark")
+        facade.box(x, -0.16, 3.55, x + 0.095, 0.02, top + 0.1, "NC_JP_concrete_dark")
     parapet = A.part("Roof_Parapet")
     parapet.box(-0.12, -0.12, top, W + 0.12, D + 0.12, top + 0.42, "NC_JP_concrete_dark")
     jp_add_ac_unit(A, "Roof_AC_01", 0.7, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_ac_unit(A, "Roof_AC_02", 2.0, 1.0, top + 0.42, 0.9, 0.5)
     jp_add_downpipe(A, "Front_Downpipe", W - 0.12, -0.13, 0.25, top)
-    A.collider = (-0.08, -0.10, 0, W + 0.08, D + 0.08, top + 0.95)
+    A.collider = (-0.08, -0.82, 0, W + 0.08, D + 0.08, top + 0.95)
     return A
 
 
