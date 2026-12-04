@@ -19,6 +19,21 @@ namespace NeonCity.Tests
             "\"collider\":{\"type\":\"box\",\"center\":[2.5,5,4.5],\"size\":[5,10,9]}}";
 
         [Test]
+        public void BlenderPositionAndSizeConvertToUnityYUpWithoutScale()
+        {
+            Vector3 position = NeonCityAssetCoordinates.BlenderPositionToUnity(
+                new Vector3(2.5f, 5f, 4.5f));
+            Vector3 size = NeonCityAssetCoordinates.BlenderSizeToUnity(
+                new Vector3(5f, 10f, 9f));
+            Vector3 front = NeonCityAssetCoordinates.BlenderPositionToUnity(
+                new Vector3(0f, -1f, 0f));
+
+            Assert.That(position, Is.EqualTo(new Vector3(2.5f, 4.5f, -5f)));
+            Assert.That(size, Is.EqualTo(new Vector3(5f, 9f, 10f)));
+            Assert.That(front, Is.EqualTo(Vector3.forward));
+        }
+
+        [Test]
         public void ValidMeterBasedBoxManifestParses()
         {
             bool parsed = NeonCityAssetManifest.TryParse(
