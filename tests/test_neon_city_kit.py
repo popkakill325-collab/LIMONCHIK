@@ -114,7 +114,8 @@ class JapaneseCatalogTests(unittest.TestCase):
                 elif asset.collider_type == "mesh":
                     self.assertEqual(collider["type"], "mesh")
                     self.assertTrue(collider["parts"])
-                    self.assertTrue(set(collider["parts"]).issubset(set(manifest["parts"])))
+                    part_nodes = {part["nodeName"] for part in manifest["parts"]}
+                    self.assertTrue(set(collider["parts"]).issubset(part_nodes))
                 else:
                     self.fail("unsupported collider type: " + asset.collider_type)
 
@@ -124,7 +125,11 @@ class JapaneseCatalogTests(unittest.TestCase):
         self.assertEqual(manifest["collider"]["type"], "mesh")
         self.assertEqual(
             manifest["collider"]["parts"],
-            ["Asphalt", "Sidewalks", "Curbs"],
+            [
+                "JP_StreetSegment_10x20__Asphalt",
+                "JP_StreetSegment_10x20__Sidewalks",
+                "JP_StreetSegment_10x20__Curbs",
+            ],
         )
 
     def test_generator_never_clears_the_user_scene(self):
