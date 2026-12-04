@@ -76,6 +76,17 @@ namespace NeonCity.Tests
                 Assert.That(descriptor.AssetName, Is.EqualTo(manifest.assetName));
                 Assert.That(descriptor.SchemaVersion, Is.EqualTo(1));
                 Assert.That(descriptor.SourceUnits, Is.EqualTo("meters"));
+                if (manifest.module != null)
+                {
+                    Assert.That(descriptor.Module, Is.Not.Null,
+                        "Module metadata was not preserved: " + manifest.assetName);
+                    Assert.That(descriptor.Module.family, Is.EqualTo(manifest.module.family));
+                    Assert.That(descriptor.Module.role, Is.EqualTo(manifest.module.role));
+                    Assert.That(descriptor.Module.variant, Is.EqualTo(manifest.module.variant));
+                    Assert.That(descriptor.Module.snapPoints, Has.Length.EqualTo(manifest.module.snapPoints.Length));
+                    Assert.That(descriptor.Module.compatibleWith, Is.EqualTo(manifest.module.compatibleWith));
+                    Assert.That(descriptor.Module.materialSet, Is.EqualTo(manifest.module.materialSet));
+                }
 
                 Vector3 expectedUnityBoundsSize = new Vector3(
                     manifest.bounds.size[0], manifest.bounds.size[2], manifest.bounds.size[1]);
