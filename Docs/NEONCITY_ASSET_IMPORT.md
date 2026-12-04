@@ -2,6 +2,8 @@
 
 ## Формат поставки
 
+Unity-проект закрепляет `com.unity.cloud.gltfast` версии `6.19.0`. glTFast использует Editor ScriptedImporter для `.glb`/ `.gltf` и импортирует GLB как нативные Unity prefab assets; see [glTFast Editor Import documentation](https://github.com/Unity-Technologies/com.unity.cloud.gltfast/blob/main/Packages/com.unity.cloud.gltfast/Documentation~/ImportEditor.md).
+
 Каждый ассет состоит из двух соседних файлов:
 
 - `AssetName.glb` — визуальная геометрия, уже в метрах.
@@ -11,7 +13,7 @@
 
 ## Импорт
 
-1. Скачайте workflow artifact `neoncity-jp-reference-street` из последнего успешного прогона `NeonCity Generator Validation`.
+1. Скачайте workflow artifact `neoncity-jp-asset-library` из последнего успешного прогона `NeonCity Generator Validation` (второй artifact `neoncity-jp-reference-street` содержит только текущий review render).
 2. Распакуйте GLB и соответствующие JSON sidecar в Unity-проект, например в `Assets/NeonCity/Source/JapanStreet/`.
 3. Дождитесь окончания glTFast import. Исходные GLB и JSON не изменяйте.
 4. В окне Project выделите нужные `.glb` файлы (sidecar должны лежать рядом).
