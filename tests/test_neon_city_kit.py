@@ -150,8 +150,8 @@ class JapaneseCatalogTests(unittest.TestCase):
         zs = [vertex[2] for vertex in part.verts]
         self.assertAlmostEqual(min(xs), 1.3, places=5)
         self.assertAlmostEqual(max(xs), 1.7, places=5)
-        self.assertAlmostEqual(min(ys), -2.2, places=5)
-        self.assertAlmostEqual(max(ys), 2.2, places=5)
+        self.assertAlmostEqual(min(ys), -2.0, places=5)
+        self.assertAlmostEqual(max(ys), 2.0, places=5)
         self.assertAlmostEqual(min(zs), 2.3, places=5)
         self.assertAlmostEqual(max(zs), 2.7, places=5)
 
