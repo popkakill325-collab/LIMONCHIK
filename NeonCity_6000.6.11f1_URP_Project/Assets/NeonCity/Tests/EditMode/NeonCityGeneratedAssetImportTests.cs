@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NeonCity;
@@ -52,9 +53,9 @@ namespace NeonCity.Tests
                     "glTFast did not expose a GameObject for " + glbPath);
 
                 Transform[] importedNodes = importedGlb.GetComponentsInChildren<Transform>(true);
-                var importedNodeNames = importedNodes
-                    .Select(transform => transform.name)
-                    .ToHashSet(System.StringComparer.Ordinal);
+                var importedNodeNames = new HashSet<string>(
+                    importedNodes.Select(transform => transform.name),
+                    System.StringComparer.Ordinal);
 
                 foreach (NeonCityAssetPart part in manifest.parts)
                 {
@@ -76,6 +77,13 @@ namespace NeonCity.Tests
                 Assert.That(descriptor.SchemaVersion, Is.EqualTo(1));
                 Assert.That(descriptor.SourceUnits, Is.EqualTo("meters"));
 
+                Vector3 expectedUnityBoundsSize = new Vector3(
+                    manifest.bounds.size[0], manifest.bounds.size[2], manifest.bounds.size[1]);
+                Assert.That(
+                    Vector3.Distance(descriptor.ImportedBounds.size, expectedUnityBoundsSize),
+                    Is.LessThan(0.02f),
+                    "Imported mesh bounds must preserve meter scale and axis conversion: " + manifest.assetName);
+
                 if (manifest.collider.type == "box")
                 {
                     BoxCollider box = prefab.GetComponent<BoxCollider>();
@@ -83,6 +91,16 @@ namespace NeonCity.Tests
                     Assert.That(box.size.x, Is.GreaterThan(0f));
                     Assert.That(box.size.y, Is.GreaterThan(0f));
                     Assert.That(box.size.z, Is.GreaterThan(0f));
+                    Vector3 expectedCenter = new Vector3(
+                        manifest.collider.center[0],
+                        manifest.collider.center[2],
+                        -manifest.collider.center[1]);
+                    Vector3 expectedSize = new Vector3(
+                        manifest.collider.size[0],
+                        manifest.collider.size[2],
+                        manifest.collider.size[1]);
+                    Assert.That(Vector3.Distance(box.center, expectedCenter), Is.LessThan(0.001f));
+                    Assert.That(Vector3.Distance(box.size, expectedSize), Is.LessThan(0.001f));
                 }
                 else if (manifest.collider.type == "mesh")
                 {
