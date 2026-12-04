@@ -164,11 +164,11 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
         with:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           cliVersion: v0.1.73
           testMode: EditMode
-          coverageEnabled: false
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
