@@ -74,3 +74,13 @@ jobs:
           path: ${{ runner.temp }}/neoncity-glb/neoncity_jp_reference_street.png
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload generated GLB library and sidecar contracts
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-asset-library
+          path: |
+            ${{ runner.temp }}/neoncity-glb/*.glb
+            ${{ runner.temp }}/neoncity-glb/*.neoncity.json
+          if-no-files-found: error
+          retention-days: 14
