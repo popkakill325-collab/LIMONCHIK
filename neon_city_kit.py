@@ -1126,7 +1126,7 @@ def _append_module_geometry(module, target, prefix, z_offset):
             _copy_part_into_asset(part, target, prefix + part.name, z_offset)
 
 
-def _shop_house_module_spec(role, variant, height, compatible_roles):
+def _shop_house_module_spec(role, variant, height, compatible_roles, bottom_compatible_roles):
     return {
         "family": "jp_shop_house_5x10",
         "role": role,
@@ -1141,7 +1141,7 @@ def _shop_house_module_spec(role, variant, height, compatible_roles):
                 "name": "stack_bottom",
                 "positionMeters": [0.0, 0.0, 0.0],
                 "normal": [0.0, 0.0, -1.0],
-                "accepts": ["ground_floor.shop", "upper_floor.residential"]
+                "accepts": list(bottom_compatible_roles)
             },
             {
                 "name": "stack_top",
@@ -1167,7 +1167,11 @@ def _extract_shop_house_module(name, source, selector, z_offset, role, variant,
     if not module.parts:
         raise ValueError("Shop-house module has no geometry: " + name)
     module.collider = (-0.08, -0.08, 0.0, 5.08, 10.08, height)
-    module.module_spec = _shop_house_module_spec(role, variant, height, compatible_roles)
+    bottom_roles = (["lot.foundation"] if role == "ground_floor.shop"
+                    else ["ground_floor.shop", "upper_floor.residential"])
+    module.module_spec = _shop_house_module_spec(
+        role, variant, height, compatible_roles, bottom_roles
+    )
     module.module_spec["materialSet"] = sorted({
         material for part in module.parts for material in part.mats
     })
@@ -1192,7 +1196,7 @@ def _make_gable_shop_roof_module():
 
     module.collider = (-0.42, -0.62, 0.0, 5.42, 10.62, 1.48)
     module.module_spec = _shop_house_module_spec(
-        "roof", "gable_urban", 1.48, []
+        "roof", "gable_urban", 1.48, [], ["upper_floor.residential"]
     )
     module.module_spec["materialSet"] = sorted({
         material for part in module.parts for material in part.mats
