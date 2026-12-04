@@ -1420,8 +1420,7 @@ def get_material(name):
     return m
 
 
-def build_object(part, parent, collection):
-    me = bpy.data.meshes.new(part.name)
+def build_object(part, parent, collection, object_prefix=""):\n    node_name = object_prefix + part.name\n    me = bpy.data.meshes.new(node_name)
     me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
     me.update()
     for m in part.mats:
@@ -1431,7 +1430,7 @@ def build_object(part, parent, collection):
         poly.material_index = mi
         for li, uv in zip(poly.loop_indices, uvs):
             uv_layer.data[li].uv = uv
-    ob = bpy.data.objects.new(part.name, me)
+    ob = bpy.data.objects.new(node_name, me)
     ob.location = part.origin
     ob.parent = parent
     collection.objects.link(ob)
@@ -1447,7 +1446,7 @@ def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
     objs = [root]
     for p in asset.parts:
         if p.faces:
-            objs.append(build_object(p, root, collection))
+            objs.append(build_object(p, root, collection, object_prefix=asset.name + "__"))
     # Do not create a wireframe mesh named Collider here. GLTF exporters can
     # export it as visible geometry; Unity collider data belongs in metadata.
     return root, objs
@@ -1474,7 +1473,7 @@ def asset_manifest(asset, include_collider=True):
             "max": bounds_max,
             "size": [bounds_max[i] - bounds_min[i] for i in range(3)]
         },
-        "parts": [part.name for part in asset.parts if part.faces]
+        "parts": [\n            {"sourceName": part.name, "nodeName": asset.name + "__" + part.name}\n            for part in asset.parts if part.faces\n        ]
     }
     if asset.lot_size is not None:
         result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
@@ -1489,7 +1488,7 @@ def asset_manifest(asset, include_collider=True):
         elif asset.collider_type == "mesh":
             result["collider"] = {
                 "type": "mesh",
-                "parts": list(asset.collider_parts)
+                "parts": [asset.name + "__" + name for name in asset.collider_parts]
             }
         else:
             raise ValueError("Unsupported collider type: " + asset.collider_type)
