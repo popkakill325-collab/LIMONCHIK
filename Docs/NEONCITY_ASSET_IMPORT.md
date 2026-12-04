@@ -71,6 +71,16 @@ References:
 - [Blender 4.5 — glTF 2.0 exporter, mesh triangulation and normals](https://docs.blender.org/manual/en/4.5/addons/import_export/scene_gltf2.html)
 - [Blender exporter implementation — mesh gathering](https://github.com/blender/blender/blob/bd29083c3cbe989d9de4f9d54233bff6294df230/scripts/addons_core/io_scene_gltf2/blender/exp/obj_data.py)
 
+### Independent glTF specification validation
+
+CI runs the custom NeonCity asset-contract validator and the official Khronos glTF Validator independently. The Khronos check validates each exported GLB against the glTF 2.0 specification; specification errors fail CI, while warnings/information/hints are printed for review. Keep this check separate from project-specific rules such as stable node names, sidecar pairing, required UVs and collider contracts.
+
+The Node wrapper uses the official `gltf-validator` npm package pinned to an exact version in the workflow. It is a CI-only tool and is not a Unity runtime dependency.
+
+Reference:
+- [KhronosGroup glTF-Validator — Node.js API](https://github.com/KhronosGroup/glTF-Validator/tree/main/node)
+- [KhronosGroup glTF-Validator — validation report schema](https://github.com/KhronosGroup/glTF-Validator/blob/main/docs/validation.schema.json)
+
 ### Tooling decisions
 
 - **Blender glTF 2.0 exporter:** keep using the built-in exporter. Materials must remain within the supported Principled BSDF/PBR path; quads and n-gons are triangulated during export, so validate the exported triangles rather than assuming Blender polygon topology survives unchanged.
