@@ -67,11 +67,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Blender
+      - name: Install pinned Blender 4.5.17
+        env:
+          BLENDER_VERSION: 4.5.17
+          BLENDER_SHA256: b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0b8d
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          url="https://download.blender.org/release/Blender4.5/${archive}"
+          curl --fail --location --retry 3 "${url}" --output "${RUNNER_TEMP}/${archive}"
+          echo "${BLENDER_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check -
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64" >> "${GITHUB_PATH}"
           blender --version
+          blender --background --factory-startup --python-expr "import bpy, bmesh, numpy; print('Blender Python modules OK:', bpy.app.version_string)"
 
       - name: Audit source loop normals in isolated Blender process
         run: blender --background --factory-startup --python-exit-code 1 --python tests/audit_blender_loop_normals.py
@@ -80,7 +90,7 @@ jobs:
         run: |
           output="$RUNNER_TEMP/neoncity-glb"
           mkdir -p "$output"
-          EGL_PLATFORM=surfaceless PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
+          EGL_PLATFORM=surfaceless blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
 
       - name: Set up Node.js for the Khronos glTF Validator
         uses: actions/setup-node@v4
