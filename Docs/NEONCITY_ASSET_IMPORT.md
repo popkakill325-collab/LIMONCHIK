@@ -78,6 +78,8 @@ CI runs the custom NeonCity asset-contract validator and the official Khronos gl
 
 The Node wrapper uses the official `gltf-validator` npm package pinned to an exact version in the workflow. It is a CI-only tool and is not a Unity runtime dependency.
 
+The current solid-color material library has no image textures, so Khronos reports informational `UNUSED_OBJECT` findings for `TEXCOORD_0`. These are not specification errors. UVs are intentionally retained as texture-ready mesh data; remove them only if the material/asset pipeline formally adopts a no-UV contract and the resulting memory/build impact is measured.
+
 Reference:
 - [KhronosGroup glTF-Validator — Node.js API](https://github.com/KhronosGroup/glTF-Validator/tree/main/node)
 - [KhronosGroup glTF-Validator — validation report schema](https://github.com/KhronosGroup/glTF-Validator/blob/main/docs/validation.schema.json)
