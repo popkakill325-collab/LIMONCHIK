@@ -79,6 +79,19 @@ jobs:
           mkdir -p "$output"
           EGL_PLATFORM=surfaceless PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
 
+      - name: Set up Node.js for the Khronos glTF Validator
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pinned Khronos glTF Validator
+        run: npm install --prefix "$RUNNER_TEMP/gltf-validator" --no-save --ignore-scripts gltf-validator@2.0.0-dev.3.10
+
+      - name: Validate GLB files against the glTF 2.0 specification
+        env:
+          NODE_PATH: ${{ runner.temp }}/gltf-validator/node_modules
+        run: node tests/validate_gltf_spec.cjs "$RUNNER_TEMP/neoncity-glb"
+
       - name: Validate GLB binaries and sidecar contracts
         run: python tests/validate_glb_export.py "$RUNNER_TEMP/neoncity-glb"
 
