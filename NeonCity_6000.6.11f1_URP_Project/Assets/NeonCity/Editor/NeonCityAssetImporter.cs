@@ -171,8 +171,16 @@ namespace NeonCity.Editor
         {
             if (string.Equals(manifest.collider.type, "box", StringComparison.Ordinal))
             {
-                Vector3 center = BlenderToUnity(manifest.collider.center);
-                Vector3 size = BlenderSizeToUnity(manifest.collider.size);
+                Vector3 sourceCenter = new Vector3(
+                    manifest.collider.center[0],
+                    manifest.collider.center[1],
+                    manifest.collider.center[2]);
+                Vector3 sourceSize = new Vector3(
+                    manifest.collider.size[0],
+                    manifest.collider.size[1],
+                    manifest.collider.size[2]);
+                Vector3 center = NeonCityAssetCoordinates.BlenderPositionToUnity(sourceCenter);
+                Vector3 size = NeonCityAssetCoordinates.BlenderSizeToUnity(sourceSize);
                 BoxCollider collider = prefabRoot.gameObject.AddComponent<BoxCollider>();
                 collider.center = center;
                 collider.size = size;
@@ -200,17 +208,6 @@ namespace NeonCity.Editor
             }
 
             throw new InvalidDataException("Unsupported collider type: " + manifest.collider.type);
-        }
-
-        /// <summary>Blender Z-up local coordinates to glTF/Unity Y-up coordinates.</summary>
-        static Vector3 BlenderToUnity(float[] value)
-        {
-            return new Vector3(value[0], value[2], -value[1]);
-        }
-
-        static Vector3 BlenderSizeToUnity(float[] value)
-        {
-            return new Vector3(value[0], value[2], value[1]);
         }
 
         static Bounds CalculateLocalBounds(Transform prefabRoot, Transform visualRoot)
