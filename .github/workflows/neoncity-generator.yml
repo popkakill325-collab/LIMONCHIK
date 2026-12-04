@@ -17,6 +17,10 @@ on:
       - '.github/workflows/neoncity-generator.yml'
   workflow_dispatch:
 
+concurrency:
+  group: neoncity-generator-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -58,7 +62,15 @@ jobs:
         run: |
           output="$RUNNER_TEMP/neoncity-glb"
           mkdir -p "$output"
-          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan
+          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview
 
       - name: Validate GLB binaries and sidecar contracts
         run: python tests/validate_glb_export.py "$RUNNER_TEMP/neoncity-glb"
+
+      - name: Upload reference street render
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-reference-street
+          path: $RUNNER_TEMP/neoncity-glb/neoncity_jp_reference_street.png
+          if-no-files-found: error
+          retention-days: 7
