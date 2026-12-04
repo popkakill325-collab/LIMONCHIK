@@ -45,6 +45,7 @@ class JapaneseCatalogTests(unittest.TestCase):
             "JP_ConvenienceStore_01",
             "JP_VendingMachine_01",
             "JP_UtilityPole_01",
+            "JP_ZelkovaTree_01",
             "JP_BusStop_01",
             "JP_Bench_01",
             "JP_StreetSegment_10x20",
@@ -140,6 +141,19 @@ class JapaneseCatalogTests(unittest.TestCase):
         self.assertIn("reset_generated_collection(bpy.context.scene)", main_source)
         self.assertIn("NeonCityKit_Generated", reset_source)
         self.assertNotIn("for o in list(bpy.data.objects)", main_source)
+
+    def test_y_axis_frustum_uses_x_y_z_coordinate_order(self):
+        part = kit.Part("Axis_Test")
+        part.frustum("y", (1.5, 2.5), -2.0, 2.0, 0.2, 0.2, 12, "NC_JP_metal")
+        xs = [vertex[0] for vertex in part.verts]
+        ys = [vertex[1] for vertex in part.verts]
+        zs = [vertex[2] for vertex in part.verts]
+        self.assertAlmostEqual(min(xs), 1.3, places=5)
+        self.assertAlmostEqual(max(xs), 1.7, places=5)
+        self.assertAlmostEqual(min(ys), -2.2, places=5)
+        self.assertAlmostEqual(max(ys), 2.2, places=5)
+        self.assertAlmostEqual(min(zs), 2.3, places=5)
+        self.assertAlmostEqual(max(zs), 2.7, places=5)
 
     def test_wheel_nodes_match_unity_traffic_lookup_contract(self):
         for vehicle in (kit.car("sedan"), kit.pickup(), kit.bus()):

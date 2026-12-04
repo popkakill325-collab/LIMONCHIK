@@ -116,6 +116,11 @@ MATERIALS = {
     "NC_JP_product_orange": ((0.86, 0.37, 0.10), 0.58, 0, 0),
     "NC_JP_product_green": ((0.20, 0.42, 0.27), 0.58, 0, 0),
     "NC_JP_product_yellow": ((0.88, 0.68, 0.16), 0.58, 0, 0),
+    "NC_JP_leaf_dark": ((0.10, 0.22, 0.15), 0.95, 0, 0),
+    "NC_JP_leaf": ((0.20, 0.37, 0.22), 0.95, 0, 0),
+    "NC_JP_leaf_light": ((0.34, 0.48, 0.25), 0.95, 0, 0),
+    "NC_JP_tactile_yellow": ((0.95, 0.69, 0.18), 0.9, 0, 0),
+    "NC_JP_ground": ((0.28, 0.34, 0.29), 1.0, 0, 0),
 }
 
 # ======================================================================================================
@@ -168,6 +173,35 @@ class Part:
         self.fmat.append(self._mi(m))
         self.uvs.append(uv)
 
+    def ellipsoid(self, center, radii, material, segments=12, latitude_rings=6):
+        """Faceted UV ellipsoid; used for foliage clusters, not as a placeholder primitive."""
+        cx, cy, cz = center
+        rx, ry, rz = radii
+        if min(rx, ry, rz) <= 0 or segments < 6 or latitude_rings < 3:
+            raise ValueError("Invalid ellipsoid dimensions or tessellation")
+        rings = []
+        for ring_index in range(1, latitude_rings):
+            latitude = -math.pi * 0.5 + math.pi * ring_index / latitude_rings
+            radial = math.cos(latitude)
+            z = cz + rz * math.sin(latitude)
+            ring = [
+                (cx + rx * radial * math.cos(2.0 * math.pi * i / segments),
+                 cy + ry * radial * math.sin(2.0 * math.pi * i / segments),
+                 z)
+                for i in range(segments)
+            ]
+            rings.append(ring)
+        bottom = (cx, cy, cz - rz)
+        top = (cx, cy, cz + rz)
+        for i in range(segments):
+            j = (i + 1) % segments
+            self.face([bottom, rings[0][j], rings[0][i]], material)
+            self.face([top, rings[-1][i], rings[-1][j]], material)
+        for lower, upper in zip(rings, rings[1:]):
+            for i in range(segments):
+                j = (i + 1) % segments
+                self.face([lower[i], lower[j], upper[j], upper[i]], material)
+
     # ---- примитивы -----------------------------------------------------------------------------
     def box(self, x0, y0, z0, x1, y1, z1, m, skip=""):
         """Параллелепипед. skip: буквы граней, которые не строить: f(-Y) k(+Y) w(-X) e(+X) t(+Z) b(-Z)."""
@@ -206,7 +240,7 @@ class Part:
                 return (u, v, w)
             if axis == "x":
                 return (w, u, v)
-            return (v, w, u)   # 'y'
+            return (u, w, v)   # 'y': c=(x,z), w=y
         cu, cv = c
         ang = [2 * math.pi * i / n for i in range(n)]
         b = [P(cu + r0 * math.cos(a), cv + r0 * math.sin(a), a0) for a in ang]
@@ -1128,7 +1162,7 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
         markings.box(4.965, y, 0.222, 5.035, y + 1.1, 0.232, "NC_JP_sign_cream")
     tactile = A.part("Tactile_Paving")
     for side in (0.50, 8.55):
-        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_sign_cream")
+        tactile.box(side, 2.50, 0.342, side + 0.90, 4.90, 0.365, "NC_JP_tactile_yellow")
         for y in (2.68, 3.08, 3.48, 3.88, 4.28, 4.68):
             for x in (side + 0.12, side + 0.42, side + 0.72):
                 tactile.frustum("z", (x, y), 0.365, 0.395, 0.045, 0.045, 8, "NC_JP_sign_cream")
@@ -1144,6 +1178,32 @@ def jp_street_segment(name="JP_StreetSegment_10x20"):
     return A
 
 
+def jp_street_tree(name="JP_ZelkovaTree_01"):
+    """Stylized Japanese street zelkova: tapered trunk, branching limbs and layered faceted canopy."""
+    A = Asset(name)
+    A.asset_type = "prop.street_tree"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (3.0, 3.0)
+
+    planter = A.part("Planter")
+    planter.frustum("z", (0.0, 0.0), 0.08, 0.48, 0.78, 0.86, 12, "NC_JP_concrete")
+    planter.frustum("z", (0.0, 0.0), 0.46, 0.54, 0.86, 0.86, 12, "NC_JP_concrete_dark")
+
+    trunk = A.part("Trunk")
+    trunk.frustum("z", (0.0, 0.0), 0.48, 4.45, 0.24, 0.13, 10, "NC_JP_wood")
+    trunk.frustum("x", (0.0, 3.25), -1.02, 0.48, 0.105, 0.065, 8, "NC_JP_wood")
+    trunk.frustum("x", (0.0, 3.05), -0.38, 1.24, 0.10, 0.055, 8, "NC_JP_wood")
+    trunk.frustum("y", (0.0, 3.45), -0.82, 0.74, 0.095, 0.05, 8, "NC_JP_wood")
+
+    foliage = A.part("Canopy")
+    foliage.ellipsoid((0.0, 0.0, 4.55), (1.38, 1.22, 0.92), "NC_JP_leaf_dark", 12, 6)
+    foliage.ellipsoid((-0.72, 0.08, 4.88), (0.86, 0.90, 0.78), "NC_JP_leaf", 12, 6)
+    foliage.ellipsoid((0.72, -0.04, 4.96), (0.84, 0.91, 0.80), "NC_JP_leaf", 12, 6)
+    foliage.ellipsoid((0.02, 0.02, 5.52), (0.92, 0.88, 0.92), "NC_JP_leaf_light", 12, 6)
+    A.collider = (-1.55, -1.45, 0.0, 1.55, 1.45, 6.48)
+    return A
+
+
 def japan_catalog(seed=0):
     """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
     return [
@@ -1155,6 +1215,7 @@ def japan_catalog(seed=0):
         jp_vending_machine(),
         jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
         jp_utility_pole(),
+        jp_street_tree(),
         jp_bus_stop(),
         jp_bench(),
         jp_street_segment()
@@ -1536,9 +1597,136 @@ def reset_generated_collection(scene, name="NeonCityKit_Generated"):
     return collection
 
 
+def japanese_showcase_transforms():
+    """Canonical scene placements. Buildings face the street, not the camera."""
+    return {
+        "JP_StreetSegment_10x20": ((0.0, 0.0, 0.0), 0.0),
+        "JP_ShopHouse_01": ((0.0, 0.0, 0.0), 90.0),
+        "JP_PencilOffice_01": ((0.0, 5.0, 0.0), 90.0),
+        "JP_Machiya_01": ((0.0, 10.6, 0.0), 90.0),
+        "JP_ShopHouse_02": ((0.0, 17.6, 0.0), 90.0),
+        "JP_ConvenienceStore_01": ((10.0, 11.0, 0.0), -90.0),
+        "JP_VendingMachine_01": ((9.0, 8.0, 0.0), -90.0),
+        "JP_VendingMachine_Blue_01": ((9.0, 28.0, 0.0), -90.0),
+        "JP_UtilityPole_01": ((1.0, 8.5, 0.0), 0.0),
+        "JP_ZelkovaTree_01": ((8.9, 35.0, 0.0), 0.0),
+        "JP_BusStop_01": ((8.5, 21.5, 0.0), 0.0),
+        "JP_Bench_01": ((8.9, 24.0, 0.0), -90.0),
+    }
+
+
+def add_showcase_instance(asset, collection, location, yaw_degrees=0.0):
+    root, objects = build_asset(asset, collection, (0.0, 0.0, 0.0), collider=True)
+    root.location = location
+    root.rotation_euler[2] = math.radians(yaw_degrees)
+    return root, objects
+
+
+def build_japanese_street_showcase(items, collection, roots_by_name):
+    """Assemble a coherent two-segment Japanese street around individually exported assets."""
+    placements = japanese_showcase_transforms()
+    for name, (location, yaw) in placements.items():
+        root = roots_by_name.get(name)
+        if root is None:
+            continue
+        root.location = location
+        root.rotation_euler[2] = math.radians(yaw)
+
+    # Repeated street module and building variants are separate scene instances, not duplicate exports.
+    add_showcase_instance(jp_street_segment("JP_StreetSegment_Display_02"),
+                          collection, (0.0, 20.0, 0.0))
+    add_showcase_instance(jp_shop_house("JP_ShopHouse_Display_West", seed=11, upper_floors=2),
+                          collection, (0.0, 22.6, 0.0), 90.0)
+    add_showcase_instance(jp_pencil_office("JP_PencilOffice_Display_East"),
+                          collection, (10.0, 27.6, 0.0), -90.0)
+    add_showcase_instance(jp_machiya("JP_Machiya_Display_East"),
+                          collection, (10.0, 32.0, 0.0), -90.0)
+    add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_02"),
+                          collection, (1.0, 29.0, 0.0))
+    add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_02"),
+                          collection, (8.9, 16.0, 0.0))
+    add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_03"),
+                          collection, (8.9, 37.0, 0.0))
+    add_showcase_instance(jp_vending_machine("JP_VendingMachine_Display_Red", "NC_JP_vending_red"),
+                          collection, (9.0, 30.0, 0.0), -90.0)
+
+    ground_asset = Asset("JP_ReferenceStreet_Ground")
+    ground = ground_asset.part("Ground")
+    ground.box(-14.0, -4.0, -0.24, 23.0, 44.0, -0.02, "NC_JP_ground")
+    add_showcase_instance(ground_asset, collection, (0.0, 0.0, 0.0))
+
+
+def render_japanese_street_preview(scene, collection, output_path):
+    """Render a review frame from a stable, elevated street-level three-quarter camera."""
+    from mathutils import Vector
+
+    camera_data = bpy.data.cameras.new("JP_Reference_Camera")
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 56.0
+    camera = bpy.data.objects.new("JP_Reference_Camera", camera_data)
+    collection.objects.link(camera)
+    camera.location = (31.0, -34.0, 32.0)
+    target = Vector((4.0, 20.0, 4.0))
+    camera.rotation_euler = (target - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 45.0
+    camera_data.clip_start = 0.1
+    camera_data.clip_end = 250.0
+    scene.camera = camera
+
+    sun_data = bpy.data.lights.new("JP_Reference_Sun", type="SUN")
+    sun_data.energy = 2.2
+    sun_data.angle = math.radians(18.0)
+    sun = bpy.data.objects.new("JP_Reference_Sun", sun_data)
+    collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(28.0), math.radians(-18.0), math.radians(24.0))
+
+    area_data = bpy.data.lights.new("JP_Reference_Fill", type="AREA")
+    area_data.energy = 4200.0
+    area_data.shape = "DISK"
+    area_data.size = 18.0
+    area = bpy.data.objects.new("JP_Reference_Fill", area_data)
+    collection.objects.link(area)
+    area.location = (-10.0, 5.0, 27.0)
+    area.rotation_euler = (Vector((2.0, 20.0, 0.0)) - Vector(area.location)).to_track_quat("-Z", "Y").to_euler()
+
+    if bpy.app.version >= (4, 2, 0):
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 64
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 1000
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.render.filepath = output_path
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+    if scene.world is not None and scene.world.use_nodes:
+        background = scene.world.node_tree.nodes.get("Background")
+        if background is not None:
+            background.inputs["Color"].default_value = (0.48, 0.62, 0.78, 1.0)
+            background.inputs["Strength"].default_value = 0.65
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    bpy.ops.render.render(write_still=True)
+    return output_path
+
+
 def parse_args(argv):
-    args = {"out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(), "NeonCityKit"),
-            "only": None, "export": True, "collider": True, "seed": 0, "theme": "japan"}
+    args = {
+        "out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(),
+                            "NeonCityKit"),
+        "only": None,
+        "export": True,
+        "collider": True,
+        "seed": 0,
+        "theme": "japan",
+        "layout": "street",
+        "render_preview": False,
+    }
     if "--" in argv:
         a = argv[argv.index("--") + 1:]
         i = 0
@@ -1551,11 +1739,22 @@ def parse_args(argv):
                 args["seed"] = int(a[i + 1]); i += 1
             elif a[i] == "--theme":
                 args["theme"] = a[i + 1]; i += 1
+            elif a[i] == "--layout":
+                args["layout"] = a[i + 1]; i += 1
             elif a[i] == "--no-export":
                 args["export"] = False
             elif a[i] == "--no-collider":
                 args["collider"] = False
+            elif a[i] == "--render-preview":
+                args["render_preview"] = True
             i += 1
+    if args["layout"] not in ("street", "catalog"):
+        raise ValueError("Unknown layout: %s (choose street or catalog)" % args["layout"])
+    if args["render_preview"] and (args["theme"] not in ("japan", "jp", "neoncity") or
+                                   args["layout"] != "street"):
+        raise ValueError("Rendered preview requires the Japanese street layout")
+    if args["only"] and args["layout"] == "street":
+        raise ValueError("--only is a catalog filter; use --layout catalog with --only")
     return args
 
 
@@ -1563,28 +1762,53 @@ def main():
     args = parse_args(sys.argv)
     items = catalog(args["seed"], args["theme"])
     if args["only"]:
-        items = [a for a in items if args["only"].lower() in a.name.lower()]
-    # Keep the user's scene intact. Only replace this generator-owned collection.
-    coll = reset_generated_collection(bpy.context.scene)
-    x_b, x_c = 0.0, 0.0
+        items = [asset for asset in items if args["only"].lower() in asset.name.lower()]
+    if not items:
+        raise ValueError("No assets match the selected catalog/filter")
+
+    is_japanese = args["theme"].strip().lower() in ("japan", "jp", "neoncity")
+    street_layout = is_japanese and args["layout"] == "street"
+    collection = reset_generated_collection(bpy.context.scene)
+    roots_by_name = {}
+    catalog_x = 0.0
+    car_x = 0.0
     report = []
-    for a in items:
-        b = a.bounds()
-        width = b[3] - b[0]
-        is_car = a.name.startswith("Car_")
-        off = (x_c, -30.0, 0.0) if is_car else (x_b, 0.0, 0.0)
-        if is_car:
-            x_c += width + 2.0
+
+    for asset in items:
+        bounds = asset.bounds()
+        width = bounds[3] - bounds[0]
+        is_car = asset.name.startswith("Car_")
+        if street_layout:
+            offset = (0.0, 0.0, 0.0)
+        elif is_car:
+            offset = (car_x, -30.0, 0.0)
+            car_x += width + 2.0
         else:
-            x_b += width + 3.0
-        root, objs = build_asset(a, coll, off, args["collider"])
-        n_parts, n_faces = a.stats()
-        report.append("%-28s сегментов %3d, граней %5d" % (a.name, n_parts, n_faces))
+            offset = (catalog_x, 0.0, 0.0)
+            catalog_x += width + 3.0
+
+        root, objects = build_asset(asset, collection, offset, args["collider"])
+        roots_by_name[asset.name] = root
+        part_count, face_count = asset.stats()
+        report.append("%-28s сегментов %3d, граней %5d" % (asset.name, part_count, face_count))
+
+        # Export canonical, unrotated, meter-based asset nodes before applying showcase transforms.
         if args["export"]:
-            export_asset(a, root, objs, args["out"], include_collider=args["collider"])
+            export_asset(asset, root, objects, args["out"], include_collider=args["collider"])
+
+    if street_layout:
+        build_japanese_street_showcase(items, collection, roots_by_name)
+
+    if args["render_preview"]:
+        preview_path = os.path.join(args["out"], "neoncity_jp_reference_street.png")
+        render_japanese_street_preview(bpy.context.scene, collection, preview_path)
+        print("Превью улицы:", os.path.abspath(preview_path))
+
     print("\n".join(report))
     if args["export"]:
         print("Экспортировано в:", os.path.abspath(args["out"]))
+
+
 
 
 if __name__ == "__main__" and bpy is not None:
