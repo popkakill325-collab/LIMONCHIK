@@ -179,7 +179,7 @@ jobs:
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 5g
           dockerCpuLimit: 1
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchA -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1 -logFile /github/workspace/NeonCity_6000.6.11f1_URP_Project/Logs/UnityImportTestBatchA.log
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchA -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-a
 
       - name: Import generated GLBs — batch B
@@ -199,7 +199,7 @@ jobs:
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 5g
           dockerCpuLimit: 1
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchB -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1 -logFile /github/workspace/NeonCity_6000.6.11f1_URP_Project/Logs/UnityImportTestBatchB.log
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchB -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-b
 
       - name: Import generated GLBs — batch C
@@ -219,7 +219,7 @@ jobs:
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 5g
           dockerCpuLimit: 1
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchC -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1 -logFile /github/workspace/NeonCity_6000.6.11f1_URP_Project/Logs/UnityImportTestBatchC.log
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchC -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-c
 
       - name: Upload Unity import test results
