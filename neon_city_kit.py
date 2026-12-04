@@ -1253,8 +1253,37 @@ def jp_convenience_store(name="JP_ConvenienceStore_01"):
     sign = A.part("Store_Signage")
     sign.box(-0.15, -0.42, 3.12, W + 0.15, -0.08, 3.62, "NC_JP_shop_green")
     sign.box(0.25, -0.46, 3.18, W - 0.25, -0.43, 3.55, "NC_JP_sign_cream")
+    # Original geometric identity: three color bars and a round crest, no borrowed retail logo or pseudo-text.
+    sign.box(1.05, -0.50, 3.25, 1.22, -0.47, 3.48, "NC_JP_shop_red")
+    sign.box(1.29, -0.50, 3.25, 1.46, -0.47, 3.48, "NC_JP_shop_green")
+    sign.box(1.53, -0.50, 3.25, 1.70, -0.47, 3.48, "NC_JP_sign_red")
+    sign.ellipsoid((8.30, -0.50, 3.36), (0.18, 0.045, 0.16),
+                   "NC_JP_shop_backlit", 12, 6)
+    sign.ellipsoid((8.30, -0.55, 3.36), (0.07, 0.025, 0.07),
+                   "NC_JP_shop_red", 10, 5)
     canopy = A.part("Entry_Canopy")
     canopy.box(-0.25, -1.0, 2.92, W + 0.25, -0.12, 3.04, "NC_JP_shop_green")
+    for x in (0.0, 1.35, 2.70, 4.05, 5.40, 6.75, 8.10, 9.45):
+        canopy.box(x, -1.04, 2.78, x + 0.62, -0.98, 2.94,
+                   "NC_JP_shop_cream" if int(x * 10) % 2 == 0 else "NC_JP_shop_red")
+    # Street-facing produce and seasonal display sits behind the glazing, not on the sidewalk.
+    front_display = A.part("Front_Window_Display")
+    for x in (1.35, 2.05, 7.25, 8.05):
+        front_display.box(x, 0.58, 0.35, x + 0.50, 1.22, 0.92, "NC_JP_wood")
+        front_display.box(x - 0.04, 0.54, 0.92, x + 0.54, 1.26, 1.00, "NC_JP_wood_light")
+        for item in range(3):
+            material = ("NC_JP_product_orange", "NC_JP_product_green", "NC_JP_product_yellow")[item]
+            front_display.box(x + 0.07 + item * 0.13, 0.70, 1.00,
+                              x + 0.17 + item * 0.13, 1.02, 1.28, material)
+    entrance = A.part("Entrance_Details")
+    entrance.box(4.72, -0.25, 0.32, 4.86, 0.0, 2.78, "NC_JP_metal")
+    entrance.box(5.43, -0.25, 0.32, 5.57, 0.0, 2.78, "NC_JP_metal")
+    entrance.box(4.82, -0.31, 2.72, 5.48, 0.04, 2.84, "NC_JP_concrete_dark")
+    bollards = A.part("Entry_Bollards")
+    for x in (4.38, 6.08):
+        bollards.frustum("z", (x, -0.45), 0.0, 0.78, 0.075, 0.055, 10, "NC_JP_metal")
+        bollards.frustum("z", (x, -0.45), 0.72, 0.82, 0.065, 0.065, 10, "NC_JP_sign_cream")
+    jp_add_ac_unit(A, "Service_AC_01", W + 0.04, 4.6, 2.05, 0.82, 0.52)
     roof = A.part("Roof")
     roof.box(-0.12, -0.10, 3.82, W + 0.12, D + 0.12, 4.08, "NC_JP_concrete_dark")
     for x in (0.8, W - 0.8):
