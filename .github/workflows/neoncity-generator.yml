@@ -173,7 +173,6 @@ jobs:
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 5g
           dockerCpuLimit: 1
-          dockerShmSize: 1025m
           customParameters: -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1 -logFile -
           artifactsPath: artifacts-neoncity-unity-import
 
