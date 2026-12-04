@@ -57,11 +57,22 @@ async function main() {
       numInfos + " infos, " + numHints + " hints"
     );
 
+    const informationalCodes = new Map();
     for (const issue of messages) {
-      console.log(
-        "  [" + issue.severity + "] " + issue.code +
-        (issue.pointer ? " " + issue.pointer : "") + ": " + issue.message
-      );
+      if (issue.severity <= 1) {
+        console.log(
+          "  [" + issue.severity + "] " + issue.code +
+          (issue.pointer ? " " + issue.pointer : "") + ": " + issue.message
+        );
+      } else {
+        informationalCodes.set(
+          issue.code,
+          (informationalCodes.get(issue.code) || 0) + 1
+        );
+      }
+    }
+    for (const [code, count] of informationalCodes) {
+      console.log("  [info/hint summary] " + code + ": " + count);
     }
   }
 
