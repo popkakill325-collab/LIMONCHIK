@@ -97,6 +97,7 @@ MATERIALS = {
     "NC_JP_concrete": ((0.56, 0.56, 0.52), 0.96, 0, 0),
     "NC_JP_concrete_dark": ((0.24, 0.28, 0.29), 0.9, 0, 0),
     "NC_JP_wood": ((0.31, 0.19, 0.11), 0.88, 0, 0),
+    "NC_JP_wood_dark": ((0.16, 0.10, 0.07), 0.88, 0, 0),
     "NC_JP_wood_light": ((0.52, 0.35, 0.21), 0.88, 0, 0),
     "NC_JP_tile": ((0.15, 0.20, 0.27), 0.92, 0, 0),
     "NC_JP_tile_warm": ((0.33, 0.21, 0.16), 0.92, 0, 0),
@@ -909,7 +910,7 @@ def jp_machiya(name="JP_Machiya_01", seed=0):
     roof = A.part("Tiled_Gable_Roof")
     roof.gable(-0.62, -0.72, W + 0.62, D + 0.55, 6.05, 2.45, "NC_JP_tile", ridge="x", m_end="NC_JP_tile_warm")
     ridge = A.part("Ridge_Cap")
-    ridge.frustum("x", (6.0 + 0.72, 8.50), -0.72, W + 0.62, 0.11, 0.11, 8, "NC_JP_tile_warm")
+    ridge.frustum("x", ((D - 0.17) / 2.0, 8.50), -0.72, W + 0.62, 0.11, 0.11, 8, "NC_JP_tile_warm")
     for x in (0.3, W - 0.3):
         roof.frustum("z", (x, -0.12), 6.05, 6.85, 0.055, 0.055, 8, "NC_JP_wood_dark")
     engawa = A.part("Engawa")
@@ -1411,7 +1412,7 @@ def export_asset(asset, root, objs, out_dir, include_collider=True):
     manifest_path = os.path.join(out_dir, root.name + ".neoncity.json")
     with open(manifest_path, "w", encoding="utf-8") as manifest_file:
         json.dump(asset_manifest(asset, include_collider), manifest_file, ensure_ascii=False, indent=2)
-        manifest_file.write("\\n")
+        manifest_file.write("\n")
     return glb_path, manifest_path
 
 
