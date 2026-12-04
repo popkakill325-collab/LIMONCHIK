@@ -16,12 +16,13 @@ namespace NeonCity.Tests
         [Test]
         public void GeneratedGlbLibraryImportsIntoMeterBasedPrefabs()
         {
-            string absoluteSourceFolder = Path.GetFullPath(SourceFolder);
+            string absoluteSourceFolder = Path.Combine(
+                Application.dataPath, "NeonCity", "Source", "JapanStreet");
             if (!Directory.Exists(absoluteSourceFolder))
                 Assert.Ignore("No generated Japanese GLB artifact was injected into this Unity test run.");
 
             string[] glbPaths = Directory.GetFiles(absoluteSourceFolder, "*.glb")
-                .Select(path => path.Replace('\\', '/'))
+                .Select(path => SourceFolder + "/" + Path.GetFileName(path))
                 .OrderBy(path => path, System.StringComparer.Ordinal)
                 .ToArray();
 
@@ -33,7 +34,9 @@ namespace NeonCity.Tests
 
             foreach (string glbPath in glbPaths)
             {
-                string sidecarPath = Path.ChangeExtension(glbPath, ".neoncity.json");
+                string absoluteGlbPath = Path.Combine(
+                    absoluteSourceFolder, Path.GetFileName(glbPath));
+                string sidecarPath = Path.ChangeExtension(absoluteGlbPath, ".neoncity.json");
                 Assert.That(File.Exists(sidecarPath), Is.True,
                     "Missing sidecar for " + glbPath);
 
