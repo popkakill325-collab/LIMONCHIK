@@ -216,7 +216,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchA -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-a
@@ -240,7 +240,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchB -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-b
@@ -264,7 +264,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchC -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-c
@@ -288,7 +288,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchD -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-d
@@ -312,7 +312,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchE -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-e
@@ -336,7 +336,7 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 5g
+          dockerMemoryLimit: 4g
           dockerCpuLimit: 1
           customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchF -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-f
