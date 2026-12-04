@@ -3,7 +3,7 @@ name: NeonCity Generator Validation
 on:
   push:
     branches:
-      - feature/neoncity-jp-modular-foundation
+      - main
       - work/neoncity-jp-unified
     paths:
       - 'neon_city_kit.py'
@@ -36,6 +36,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   python-geometry:
