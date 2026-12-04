@@ -212,8 +212,54 @@ class JapaneseCatalogTests(unittest.TestCase):
             part.frustum("invalid", (0.0, 0.0), 0.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
         with self.assertRaisesRegex(ValueError, "distinct endpoints"):
             part.frustum("z", (0.0, 0.0), 1.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
-        with self.assertRaisesRegex(ValueError, "at least three"):
-            part.frustum("z", (0.0, 0.0), 0.0, 1.0, 0.2, 0.2, 2, "NC_JP_metal")
+        with self.assertRaisesRegex(ValueError, "integer radial segments"):
+            part.frustum("z", (0.0, 0.0), 0.0, 1.0, 0.2, 0.2, 3.5, "NC_JP_metal")
+        with self.assertRaisesRegex(ValueError, "at least one positive radius"):
+            part.frustum("z", (0.0, 0.0), 0.0, 1.0, 0.0, 0.0, 8, "NC_JP_metal")
+        with self.assertRaisesRegex(ValueError, "center must be finite"):
+            part.frustum("z", (float("nan"), 0.0), 0.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
+
+    def test_frustum_supports_apex_at_either_endpoint_without_degenerate_caps(self):
+        cases = (
+            ((0.0, 2.0), (0.0, 0.4)),
+            ((2.0, 0.0), (0.4, 0.0)),
+            ((0.0, 2.0), (0.4, 0.0)),
+            ((2.0, 0.0), (0.0, 0.4)),
+        )
+        for axis in ("x", "y", "z"):
+            for endpoints, radii in cases:
+                part = kit.Part("Cone_Apex")
+                part.frustum(axis, (1.0, 1.5), endpoints[0], endpoints[1],
+                             radii[0], radii[1], 12, "NC_JP_metal")
+                self.assertEqual(len(part.faces), 13)  # 12 side triangles + one non-degenerate cap
+                self.assertTrue(all(len(face) == 3 for face in part.faces[:12]))
+                self.assertEqual(len(part.faces[12]), 12)
+                self.assertTrue(all(
+                    triangle_area_twice(*(part.verts[index] for index in face[:3])) > 1e-9
+                    for face in part.faces
+                ))
+                for face in part.faces[:12]:
+                    a, b, c = (part.verts[index] for index in face)
+                    ab = tuple(b[i] - a[i] for i in range(3))
+                    ac = tuple(c[i] - a[i] for i in range(3))
+                    normal = (
+                        ab[1] * ac[2] - ab[2] * ac[1],
+                        ab[2] * ac[0] - ab[0] * ac[2],
+                        ab[0] * ac[1] - ab[1] * ac[0],
+                    )
+                    if axis == "x":
+                        radial = ((a[1] + b[1] + c[1]) / 3.0 - 1.0,
+                                  (a[2] + b[2] + c[2]) / 3.0 - 1.5)
+                        dot = normal[1] * radial[0] + normal[2] * radial[1]
+                    elif axis == "y":
+                        radial = ((a[0] + b[0] + c[0]) / 3.0 - 1.0,
+                                  (a[2] + b[2] + c[2]) / 3.0 - 1.5)
+                        dot = normal[0] * radial[0] + normal[2] * radial[1]
+                    else:
+                        radial = ((a[0] + b[0] + c[0]) / 3.0 - 1.0,
+                                  (a[1] + b[1] + c[1]) / 3.0 - 1.5)
+                        dot = normal[0] * radial[0] + normal[1] * radial[1]
+                    self.assertGreater(dot, 0.0)
 
     def test_wheel_nodes_match_unity_traffic_lookup_contract(self):
         for vehicle in (kit.car("sedan"), kit.pickup(), kit.bus()):
