@@ -1,5 +1,6 @@
 using NeonCity;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace NeonCity.Tests
 {
