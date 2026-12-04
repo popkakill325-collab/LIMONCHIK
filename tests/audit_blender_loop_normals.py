@@ -53,6 +53,22 @@ def audit_mesh(mesh, label):
     return len(candidates)
 
 
+def report_mesh_validation(mesh, label):
+    """Run Blender's own validity repair check on a disposable mesh copy."""
+    probe = mesh.copy()
+    before = (len(probe.vertices), len(probe.edges), len(probe.polygons))
+    try:
+        changed = probe.validate(verbose=True, clean_customdata=False)
+        after = (len(probe.vertices), len(probe.edges), len(probe.polygons))
+        print(
+            "[Blender mesh validation] {}: changed={} verts/edges/faces {} -> {}".format(
+                label, changed, before, after
+            )
+        )
+    finally:
+        bpy.data.meshes.remove(probe)
+
+
 def audit_part(part):
     mesh = bpy.data.meshes.new("NormalAudit_" + part.name)
     mesh.from_pydata([tuple(vertex) for vertex in part.verts], [], part.faces)
@@ -63,6 +79,7 @@ def audit_part(part):
         for loop_index, uv in zip(polygon.loop_indices, face_uvs):
             uv_layer.data[loop_index].uv = uv
 
+    report_mesh_validation(mesh, part.name + " before BMesh")
     source_candidates = audit_mesh(mesh, part.name + " before BMesh")
 
     bm = bmesh.new()
@@ -78,6 +95,7 @@ def audit_part(part):
     finally:
         bm.free()
     mesh.update()
+    report_mesh_validation(mesh, part.name + " after BMesh")
 
     triangulated_candidates = audit_mesh(mesh, part.name + " after BMesh")
     bpy.data.meshes.remove(mesh)
