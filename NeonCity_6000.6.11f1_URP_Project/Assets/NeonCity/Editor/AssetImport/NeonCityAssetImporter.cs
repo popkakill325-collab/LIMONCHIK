@@ -106,8 +106,8 @@ namespace NeonCity.Editor
                 EditorSceneManager.ClosePreviewScene(previewScene);
             }
 
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
+            // SaveAsPrefabAsset writes the prefab immediately. Avoid a full project refresh
+            // for every GLB; callers can batch their own final SaveAssets/Refresh.
         }
 
         static bool BuildPrefab(string glbPath, Scene previewScene)

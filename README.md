@@ -17,7 +17,7 @@
 - `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/` — генерация, подготовка и bake контента в редакторе.
 - `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/` — runtime-манифест и загрузка подготовленных Addressables-чанков.
 - `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/` — автоматические тесты.
-- `.github/workflows/unity-compile.yml` — быстрая проверка на push в `main` и `editor-baked-chunks`, а также полная проверка по ручному запуску или коммиту с маркером `[full-validation]`.
+- `.github/workflows/unity-compile.yml` — быстрая проверка на push в `main` и `work/neoncity-jp-unified`, а также полная проверка по ручному запуску или коммиту с маркером `[full-validation]`.
 
 ## Японский город — производственный план
 

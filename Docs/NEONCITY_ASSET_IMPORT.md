@@ -51,3 +51,23 @@ The project defines `GLTFAST_KEEP_MESH_DATA` for Standalone, iOS and Android in 
 ## Модульный контракт
 
 Для ассетов с полем `module` Unity сохраняет в `NeonCityAssetDescriptor` исходный контракт модульной сборки: `family`, `role`, `variant`, footprint/grid/height, `snapPoints`, нормали и списки `accepts`, `compatibleWith`, `materialSet`. Эти данные остаются в prefab как сериализуемые метаданные; координаты точек стыковки хранятся в исходной системе Blender Z-up и в метрах. Преобразование в Unity Y-up выполняется только при использовании координат для размещения, а не при чтении sidecar.
+
+
+## Export contract and measured baseline
+
+The generator uses Blender's glTF 2.0 exporter and Principled BSDF materials. Keep the output as binary GLB: geometry and material data stay in one asset, while the NeonCity sidecar remains adjacent under the same base filename. The Unity importer relies on stable named mesh nodes; do not merge or rename those nodes without updating the sidecar contract and import tests.
+
+Current production catalog baseline (CI artifact, 2026-12-04): 22 GLBs, 3,059,096 bytes total, approximately 44,050 triangles. Every primitive in the inspected catalog has UVs and normals; the catalog has no duplicate node names, unused material slots, or degenerate triangles. The current generator emits no external texture files. This is small enough that no mesh optimizer is justified yet; preserve the baseline and profile again when the catalog grows or a target device shows a measurable bottleneck.
+
+### Tooling decisions
+
+- **Blender glTF 2.0 exporter:** keep using the built-in exporter. Materials must remain within the supported Principled BSDF/PBR path; quads and n-gons are triangulated during export, so validate the exported triangles rather than assuming Blender polygon topology survives unchanged.
+- **Unity glTFast 6.19:** keep the existing Editor importer. The custom NeonCity importer runs after glTFast has produced the source GameObject and creates a metric prefab with its sidecar descriptor and collider contract.
+- **gltfpack / meshoptimizer:** evaluated but not added to CI or the project. Its default optimization can merge meshes and prune nodes. If it is tested later, start with `-kn -km -ke` to preserve named nodes, materials and extras, then rerun the complete Unity import integration test. Do not enable compression or quantization until glTFast compatibility and visual precision are verified.
+
+### Official references
+
+- [Blender 4.0 glTF 2.0 exporter manual](https://docs.blender.org/manual/en/4.0/addons/import_export/scene_gltf2.html)
+- [Unity glTFast 6.19 Editor import](https://docs.unity3d.com/Packages/com.unity.cloud.gltfast@6.19/manual/ImportEditor.html)
+- [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+- [meshoptimizer gltfpack options](https://github.com/zeux/meshoptimizer/blob/master/gltf/README.md)

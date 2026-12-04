@@ -47,7 +47,6 @@ namespace NeonCity.Tests
                     out NeonCityAssetManifest manifest,
                     out string parseError), Is.True, parseError);
 
-                AssetDatabase.ImportAsset(glbPath, ImportAssetOptions.ForceSynchronousImport);
                 GameObject importedGlb = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
                 Assert.That(importedGlb, Is.Not.Null,
                     "glTFast did not expose a GameObject for " + glbPath);
@@ -140,6 +139,8 @@ namespace NeonCity.Tests
 
                 importedCount++;
             }
+
+            AssetDatabase.SaveAssets();
 
             Assert.That(importedCount, Is.EqualTo(glbPaths.Length));
             Assert.That(importedCount, Is.GreaterThanOrEqualTo(16),

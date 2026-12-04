@@ -2,7 +2,7 @@
 
 > **Главный визуальный и технический референс:** [Japan Street Modular Pack: Low Poly Town — AlleyBits](https://assetstore.unity.com/packages/3d/environments/urban/japan-street-modular-pack-low-poly-town-425422).  
 > **Статус:** обязательный ориентир для всей дальнейшей работы над городом. GO-0 audit завершён; GO-1 ещё не принят.  
-> **Рабочая ветка:** `feature/neoncity-jp-modular-foundation`.  
+> **Рабочая ветка:** `work/neoncity-jp-unified`.  
 > **Назначение документа:** единая точка входа для разработчика/AI, чтобы продолжение работы не скатывалось в процедурные коробки и случайный набор low-poly объектов.
 
 ---
@@ -199,7 +199,7 @@
 - `Docs/NEONCITY_WORKLOG.md` — история изменений, CI и известные ограничения;
 - `Docs/NEONCITY_ASSET_IMPORT.md` — Unity import pipeline.
 
-**Текущая рабочая ветка:** `feature/neoncity-jp-modular-foundation`  
+**Текущая рабочая ветка:** `work/neoncity-jp-unified`  
 **HEAD на момент аудита:** `700a00fea06c64607969ac14109594dd1b668769`.
 
 Следующее действие — GO-1: превратить shop-house в настоящую сборку из независимо экспортируемых модулей, затем показать его в Unity. Не расширять каталог до художественной приёмки.
