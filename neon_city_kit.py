@@ -23,6 +23,7 @@ NEON CITY KIT — процедурные low-poly модели для Blender (3
     Floor_N_Wall / Floor_N_Glass / Floor_N_Frames / Floor_N_Trim — этаж N по частям
     Collider — простая коробка для коллайдера (в Unity: Add Component -> Mesh Collider, или замените на Box Collider)
 """
+import json
 import math
 import os
 import random
@@ -239,7 +240,11 @@ class Asset:
     def __init__(self, name):
         self.name = name
         self.parts = []
-        self.collider = None    # (x0, y0, z0, x1, y1, z1)
+        self.collider = None    # (x0, y0, z0, x1, y1, z1), local meters
+        self.asset_type = "unclassified"
+        self.pivot_type = "base_center"
+        self.lot_size = None
+        self.front_axis = "-Y"
 
     def part(self, name, origin=(0.0, 0.0, 0.0)):
         p = Part(name, origin)
@@ -734,7 +739,10 @@ CAR_KINDS = {
 
 
 def _wheel(A, name, x, f, r, width=0.22):
-    w = A.part(name, origin=(x, -f, r))
+    # TrafficSystem locates wheel visuals by the semantic token "wheel mesh".
+    # Keep a stable human-readable node name across all vehicle variants.
+    suffix = name.rsplit("_", 1)[-1]
+    w = A.part("Wheel Mesh " + suffix, origin=(x, -f, r))
     w.frustum("x", (0, 0), -width / 2, width / 2, r, r, 12, "NC_tire")
     side = 1 if x > 0 else -1
     w.frustum("x", (0, 0), side * (width / 2 - 0.01), side * (width / 2 + 0.015), r * 0.62, r * 0.62, 10, "NC_rim")
@@ -985,6 +993,7 @@ def build_object(part, parent, collection):
 
 
 def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
+    """Build only visible geometry. Collider data is written to a sidecar manifest."""
     root = bpy.data.objects.new(asset.name, None)
     root.empty_display_type = "PLAIN_AXES"
     root.location = offset
@@ -992,17 +1001,47 @@ def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
     objs = [root]
     for p in asset.parts:
         objs.append(build_object(p, root, collection))
-    if collider and asset.collider:
-        c = Part("Collider")
-        x0, y0, z0, x1, y1, z1 = asset.collider
-        c.box(x0, y0, z0, x1, y1, z1, "NC_plastic")
-        ob = build_object(c, root, collection)
-        ob.display_type = "WIRE"
-        objs.append(ob)
+    # Do not create a wireframe mesh named Collider here. GLTF exporters can
+    # export it as visible geometry; Unity collider data belongs in metadata.
     return root, objs
 
 
-def export_asset(root, objs, out_dir):
+def asset_manifest(asset, include_collider=True):
+    """Machine-readable, meter-based contract accompanying each exported GLB."""
+    b = asset.bounds()
+    bounds_min = [float(b[0]), float(b[1]), float(b[2])]
+    bounds_max = [float(b[3]), float(b[4]), float(b[5])]
+    result = {
+        "schemaVersion": 1,
+        "assetName": asset.name,
+        "assetType": asset.asset_type,
+        "units": "meters",
+        "unityUnitsPerMeter": 1.0,
+        "frontAxis": asset.front_axis,
+        "pivot": {
+            "type": asset.pivot_type,
+            "localPosition": [0.0, 0.0, 0.0]
+        },
+        "bounds": {
+            "min": bounds_min,
+            "max": bounds_max,
+            "size": [bounds_max[i] - bounds_min[i] for i in range(3)]
+        },
+        "parts": [part.name for part in asset.parts]
+    }
+    if asset.lot_size is not None:
+        result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
+    if include_collider and asset.collider is not None:
+        c = asset.collider
+        result["collider"] = {
+            "type": "box",
+            "center": [(c[i] + c[i + 3]) * 0.5 for i in range(3)],
+            "size": [c[i + 3] - c[i] for i in range(3)]
+        }
+    return result
+
+
+def export_asset(asset, root, objs, out_dir, include_collider=True):
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -1010,9 +1049,27 @@ def export_asset(root, objs, out_dir):
     bpy.context.view_layer.objects.active = root
     saved = tuple(root.location)
     root.location = (0, 0, 0)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, root.name + ".glb"), export_format="GLB", use_selection=True,
+    glb_path = os.path.join(out_dir, root.name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
                               export_apply=True, export_yup=True, export_materials="EXPORT", export_cameras=False, export_lights=False)
     root.location = saved
+    manifest_path = os.path.join(out_dir, root.name + ".neoncity.json")
+    with open(manifest_path, "w", encoding="utf-8") as manifest_file:
+        json.dump(asset_manifest(asset, include_collider), manifest_file, ensure_ascii=False, indent=2)
+        manifest_file.write("\\n")
+    return glb_path, manifest_path
+
+
+def reset_generated_collection(scene, name="NeonCityKit_Generated"):
+    """Replace only the collection owned by this generator; preserve the user's scene."""
+    old = bpy.data.collections.get(name)
+    if old is not None:
+        for obj in list(old.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        bpy.data.collections.remove(old, do_unlink=True)
+    collection = bpy.data.collections.new(name)
+    scene.collection.children.link(collection)
+    return collection
 
 
 def parse_args(argv):
@@ -1041,10 +1098,8 @@ def main():
     items = catalog(args["seed"])
     if args["only"]:
         items = [a for a in items if args["only"].lower() in a.name.lower()]
-    # чистая сцена
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o, do_unlink=True)
-    coll = bpy.context.scene.collection
+    # Keep the user's scene intact. Only replace this generator-owned collection.
+    coll = reset_generated_collection(bpy.context.scene)
     x_b, x_c = 0.0, 0.0
     report = []
     for a in items:
@@ -1060,7 +1115,7 @@ def main():
         n_parts, n_faces = a.stats()
         report.append("%-28s сегментов %3d, граней %5d" % (a.name, n_parts, n_faces))
         if args["export"]:
-            export_asset(root, objs, args["out"])
+            export_asset(a, root, objs, args["out"], include_collider=args["collider"])
     print("\n".join(report))
     if args["export"]:
         print("Экспортировано в:", os.path.abspath(args["out"]))
