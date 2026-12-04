@@ -206,3 +206,12 @@
 - CI run [47419222445](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47419222445): Python geometry/asset contract завершился успешно. Blender export job ещё выполняется; Unity job зависит от него. Итоговый GLB/Unity статус пока не подтверждён.
 
 - Найдена причина повторных отмен CI: `concurrency.cancel-in-progress: true` прерывал активные Blender/Unity jobs при каждом новом push в ту же ветку. Для этой тяжёлой последовательной проверки установлено `false`: новые запуски теперь ждут завершения текущего, а не убивают его посреди установки Blender/экспорта. Это устраняет подтверждённую причину отмен, но не гарантирует отсутствие внешних runner/license ошибок.
+
+
+## Этап 7 — независимая спецификационная проверка GLB и диагностика Unity CI (2026-12-04)
+
+- Добавлен отдельный CI wrapper для официального Khronos glTF Validator (`gltf-validator` npm `2.0.0-dev.3.10`, версия закреплена точно). Он проверяет GLB по glTF 2.0; ошибки спецификации завершают job с ошибкой, предупреждения и прочие сообщения остаются видимыми. Это независимый слой поверх нашего project-specific валидатора, а не замена sidecar/Unity проверок.
+- Источники: официальный Node API и validation report schema проекта KhronosGroup/glTF-Validator.
+- Run [47420231175](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47420231175): Python tests и Blender export/GLB custom validation завершились успешно, оба артефакта загрузились. Unity integration job завершился failure, однако шаг импорта остался в состоянии in_progress, лог-blob недоступен (BlobNotFound), а test-result artifact не был создан. Поэтому конкретную причину Unity failure пока нельзя объявлять установленной.
+- В качестве диагностической меры для следующих прогонов Unity контейнер ограничен 4 GB вместо 6 GB и использует одного import worker. Это гипотеза по снижению давления на стандартный hosted runner, а не утверждение о доказанном OOM. Результат следующего прогона определит дальнейшую настройку.
+- Новый run [47420958776](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47420958776) выполняет Blender export с Khronos validator; после него должен пройти Unity job. Последующие изменения workflow стоят в очереди из-за concurrency group.
