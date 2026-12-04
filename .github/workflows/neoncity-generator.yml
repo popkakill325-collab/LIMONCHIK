@@ -144,6 +144,14 @@ jobs:
           test "$glb_count" -ge 16
           test "$glb_count" -eq "$sidecar_count"
 
+      - name: Cache Unity Library
+        uses: actions/cache@v6
+        with:
+          path: NeonCity_6000.6.11f1_URP_Project/Library
+          key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          restore-keys: |
+            unity-library-${{ runner.os }}-6000.6.11f1-
+
       - name: Validate Unity license configuration
         shell: bash
         env:
