@@ -81,6 +81,8 @@ def main():
     for part in (wheels, drivetrain, awning):
         total += audit_part(part)
     print("[Blender source-loop audit] total candidates: {}".format(total))
+    if total:
+        raise RuntimeError("Source Blender loop normals oppose triangle winding")
 
 
 if __name__ == "__main__":
