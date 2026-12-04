@@ -281,9 +281,9 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 6g
-          dockerCpuLimit: 2
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchD -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
+          dockerMemoryLimit: 5g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchD -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-d
 
       - name: Stage Unity GLB import batch E
@@ -305,9 +305,9 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 6g
-          dockerCpuLimit: 2
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchE -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
+          dockerMemoryLimit: 5g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchE -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-e
 
       - name: Stage Unity GLB import batch F
@@ -329,9 +329,9 @@ jobs:
           testMode: EditMode
           customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
           containerRegistryImageVersion: 4
-          dockerMemoryLimit: 6g
-          dockerCpuLimit: 2
-          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchF -desiredWorkerCount 1 -standbyWorkerCount 1 -job-worker-count 1 -gc-helper-count 1
+          dockerMemoryLimit: 5g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedGlbLibraryImportsBatchF -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
           artifactsPath: artifacts-neoncity-unity-import-batch-f
 
       - name: Upload Unity import test results
