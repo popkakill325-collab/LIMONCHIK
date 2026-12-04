@@ -55,6 +55,25 @@ namespace NeonCity.Editor
                 throw new FileNotFoundException(
                     "The first enabled Build Settings scene is missing: " + bootstrapScenePath);
 
+            NeonCityGameplayConfig gameplay = AssetDatabase.LoadAssetAtPath<NeonCityGameplayConfig>(
+                "Assets/NeonCity/Resources/NeonCityGameplayConfig.asset");
+            if (gameplay == null || gameplay.carPrefab == null)
+                throw new InvalidOperationException(
+                    "NeonCityGameplayConfig is missing or has no player car prefab.");
+
+            if (gameplay.enableTraffic &&
+                (gameplay.trafficPrefabs == null ||
+                 gameplay.trafficPrefabs.Length == 0 ||
+                 gameplay.trafficPrefabs.Any(prefab => prefab == null)))
+                throw new InvalidOperationException(
+                    "Traffic is enabled, but one or more traffic vehicle prefabs are missing.");
+
+            WorldConfig worldConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(
+                "Assets/NeonCity/Config/DefaultWorldConfig.asset");
+            if (worldConfig == null || float.IsNaN(worldConfig.worldScale) || float.IsInfinity(worldConfig.worldScale) || worldConfig.worldScale < 0.01f || worldConfig.worldScale > 1f)
+                throw new InvalidOperationException(
+                    "DefaultWorldConfig is missing or has an invalid worldScale.");
+
             // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
             // its temporary scene additively, which requires an already-saved scene to exist.
             EditorSceneManager.OpenScene(bootstrapScenePath, OpenSceneMode.Single);

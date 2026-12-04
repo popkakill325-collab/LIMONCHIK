@@ -10,6 +10,18 @@ namespace NeonCity.Tests
 {
     public sealed class ChunkStreamerPlayModeTests
     {
+        [SetUp]
+        public void DisableGameplayAutoStart()
+        {
+            NeonCityGameplay.AutoStart = false;
+        }
+
+        [TearDown]
+        public void RestoreGameplayAutoStart()
+        {
+            NeonCityGameplay.AutoStart = true;
+        }
+
         [UnityTest]
         public IEnumerator BakedCityLoadsFromPackedBundlesPrefetchesAndReleasesChunks()
         {
@@ -52,8 +64,8 @@ namespace NeonCity.Tests
             Debug.Log("[ChunkStreamer CI] PASS 1/6: streamer config and 225 unique manifest entries validated.");
 
             Vector2Int initialCenter = new Vector2Int(
-                Mathf.FloorToInt(streamer.target.position.x / WorldMath.CH),
-                Mathf.FloorToInt(streamer.target.position.z / WorldMath.CH));
+                Mathf.FloorToInt(streamer.target.position.x / streamer.ChunkSize),
+                Mathf.FloorToInt(streamer.target.position.z / streamer.ChunkSize));
             HashSet<Vector2Int> initialRegion = new HashSet<Vector2Int>();
             for (int x = -streamer.config.loadRadius; x <= streamer.config.loadRadius; x++)
                 for (int z = -streamer.config.loadRadius; z <= streamer.config.loadRadius; z++)
@@ -128,7 +140,7 @@ namespace NeonCity.Tests
             // Move above the configured runtime threshold without relying on frame rate.
             // The streamer derives velocity from frame displacement / Time.deltaTime.
             float prefetchTestSpeed = streamer.prefetchSpeedThreshold + 2f;
-            streamer.target.position += Vector3.right * (WorldMath.CH * 5f);
+            streamer.target.position += Vector3.right * (streamer.ChunkSize * 5f);
             yield return null;
 
             Assert.That(streamer.directionalPrefetchRings, Is.GreaterThanOrEqualTo(1),
@@ -164,7 +176,7 @@ namespace NeonCity.Tests
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 6/6: moving outside the baked city and waiting for all handles to release.");
 
             streamer.target.position = new Vector3(
-                WorldMath.CH * 12f,
+                streamer.ChunkSize * 12f,
                 streamer.target.position.y,
                 streamer.target.position.z);
 

@@ -41,6 +41,10 @@ namespace NeonCity
 
         public bool terrainCollider = true;
 
+        [Tooltip("Метров в одной единице генератора. 0.2: чанк 480 ед. = 96 м; автомобиль 22 ед. = 4.4 м.")]
+        [Min(0.01f)]
+        public float worldScale = 0.2f;
+
         [Header("Запечённый город")]
         [Tooltip("Manifest готовых Addressables-чанков. Создаётся командой Neon City > Bake City.")]
         public BakedCityManifest bakedCity;
@@ -114,6 +118,11 @@ namespace NeonCity
                 uvScale = .1f;
 
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
+
+            if (float.IsNaN(worldScale) || float.IsInfinity(worldScale))
+                worldScale = 0.2f;
+
+            worldScale = Mathf.Clamp(worldScale, 0.01f, 1f);
         }
 
         static Material Make(string key, Color color)
