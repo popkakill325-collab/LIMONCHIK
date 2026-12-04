@@ -70,7 +70,7 @@ namespace NeonCity.Editor
 
             WorldConfig worldConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(
                 "Assets/NeonCity/Config/DefaultWorldConfig.asset");
-            if (worldConfig == null || worldConfig.worldScale < 0.01f || worldConfig.worldScale > 1f)
+            if (worldConfig == null || float.IsNaN(worldConfig.worldScale) || float.IsInfinity(worldConfig.worldScale) || worldConfig.worldScale < 0.01f || worldConfig.worldScale > 1f)
                 throw new InvalidOperationException(
                     "DefaultWorldConfig is missing or has an invalid worldScale.");
 
