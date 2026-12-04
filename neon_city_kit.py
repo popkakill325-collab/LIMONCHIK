@@ -91,6 +91,30 @@ MATERIALS = {
     "NC_light_head": ((1.00, 0.95, 0.80), 0.2, 0, 2.0),
     "NC_light_tail": ((0.90, 0.05, 0.05), 0.2, 0, 1.5),
     "NC_light_amber": ((1.00, 0.60, 0.05), 0.2, 0, 1.0),
+    # Original Japanese district palette: restrained bases, deliberate shop accents.
+    "NC_JP_plaster_cream": ((0.79, 0.73, 0.62), 0.92, 0, 0),
+    "NC_JP_plaster_sand": ((0.67, 0.56, 0.43), 0.92, 0, 0),
+    "NC_JP_concrete": ((0.56, 0.56, 0.52), 0.96, 0, 0),
+    "NC_JP_concrete_dark": ((0.24, 0.28, 0.29), 0.9, 0, 0),
+    "NC_JP_wood": ((0.31, 0.19, 0.11), 0.88, 0, 0),
+    "NC_JP_wood_light": ((0.52, 0.35, 0.21), 0.88, 0, 0),
+    "NC_JP_tile": ((0.15, 0.20, 0.27), 0.92, 0, 0),
+    "NC_JP_tile_warm": ((0.33, 0.21, 0.16), 0.92, 0, 0),
+    "NC_JP_lattice": ((0.13, 0.12, 0.11), 0.82, 0, 0),
+    "NC_JP_metal": ((0.13, 0.16, 0.17), 0.55, 0.55, 0),
+    "NC_JP_glass": ((0.22, 0.34, 0.39), 0.12, 0.1, 0),
+    "NC_JP_glass_lit": ((0.49, 0.56, 0.48), 0.18, 0, 0.15),
+    "NC_JP_shop_green": ((0.13, 0.32, 0.25), 0.8, 0, 0),
+    "NC_JP_shop_red": ((0.57, 0.13, 0.10), 0.8, 0, 0),
+    "NC_JP_shop_cream": ((0.87, 0.78, 0.56), 0.82, 0, 0),
+    "NC_JP_sign_cream": ((0.91, 0.82, 0.62), 0.72, 0, 0.08),
+    "NC_JP_sign_red": ((0.58, 0.12, 0.09), 0.72, 0, 0.08),
+    "NC_JP_vending_blue": ((0.15, 0.30, 0.47), 0.52, 0.12, 0),
+    "NC_JP_vending_white": ((0.84, 0.84, 0.78), 0.52, 0.08, 0),
+    "NC_JP_vending_red": ((0.60, 0.13, 0.12), 0.52, 0.08, 0),
+    "NC_JP_product_orange": ((0.86, 0.37, 0.10), 0.58, 0, 0),
+    "NC_JP_product_green": ((0.20, 0.42, 0.27), 0.58, 0, 0),
+    "NC_JP_product_yellow": ((0.88, 0.68, 0.16), 0.58, 0, 0),
 }
 
 # ======================================================================================================
@@ -726,6 +750,327 @@ def prop_busstop():
 
 
 # ======================================================================================================
+# 7. JAPANESE DISTRICT — оригинальные модульные типологии и street props
+# ======================================================================================================
+
+def jp_floor_ring(asset, floor_index, width, depth, z0, height, wall_mat,
+                  front_windows, back_windows=None, left_windows=None, right_windows=None,
+                  thickness=0.20, frame_mat="NC_JP_wood_dark", glass_mat="NC_JP_glass",
+                  trim_mat="NC_JP_concrete", door_mat="NC_JP_wood", shutters=False):
+    """Метрический этаж прямоугольного японского участка; фасад расположен по локальной линии Y=0."""
+    wall_part = asset.part("Floor_%d_Wall" % floor_index)
+    glass = asset.part("Floor_%d_Glass" % floor_index)
+    frames = asset.part("Floor_%d_Frames" % floor_index)
+    trim = asset.part("Floor_%d_Trim" % floor_index)
+    doors = asset.part("Floor_%d_Door" % floor_index)
+    shutter_part = asset.part("Floor_%d_Shutters" % floor_index) if shutters else None
+
+    sides = [
+        ((0.0, 0.0), (1, 0), (0, -1), width, front_windows or []),
+        ((width, depth), (-1, 0), (0, 1), width, back_windows or []),
+        ((0.0, depth), (0, -1), (-1, 0), depth, left_windows or []),
+        ((width, 0.0), (0, 1), (1, 0), depth, right_windows or []),
+    ]
+    for origin, u, normal, length, windows in sides:
+        openings = wall(wall_part, wall_mat, origin, u, normal, length, thickness, z0, height, windows)
+        opening_fill(glass, frames, trim, doors, origin, u, normal, thickness, z0, openings,
+                     frame_mat, glass_mat, trim_mat, door_mat, shutter_part)
+    # Continuous interior slab. Its thickness is real geometry, not an export-time scale.
+    wall_part.box(thickness, thickness, z0, width - thickness, depth - thickness, z0 + 0.12,
+                  wall_mat, skip="b")
+
+
+def jp_add_lattice(part, x0, x1, front_y, z0, z1, material="NC_JP_lattice", spacing=0.14):
+    """Наружная деревянная решётка с настоящей толщиной реек."""
+    x = x0
+    while x <= x1 + 1e-4:
+        part.box(x, front_y - 0.035, z0, x + 0.035, front_y + 0.015, z1, material)
+        x += spacing
+    part.box(x0, front_y - 0.04, z0, x1, front_y + 0.02, z0 + 0.035, material)
+    part.box(x0, front_y - 0.04, z1 - 0.035, x1, front_y + 0.02, z1, material)
+
+
+def jp_add_balcony(asset, name, x0, x1, front_y, deck_z, depth=0.72):
+    deck = asset.part(name + "_Deck")
+    rail = asset.part(name + "_Rail")
+    deck.box(x0, front_y - depth, deck_z, x1, front_y + 0.08, deck_z + 0.10, "NC_JP_concrete")
+    rail.box(x0, front_y - depth, deck_z + 0.88, x1, front_y - depth + 0.045, deck_z + 0.94, "NC_JP_metal")
+    rail.box(x0, front_y + 0.035, deck_z + 0.88, x1, front_y + 0.08, deck_z + 0.94, "NC_JP_metal")
+    rail.box(x0, front_y - depth, deck_z + 0.10, x0 + 0.045, front_y + 0.08, deck_z + 0.94, "NC_JP_metal")
+    rail.box(x1 - 0.045, front_y - depth, deck_z + 0.10, x1, front_y + 0.08, deck_z + 0.94, "NC_JP_metal")
+    count = max(2, int((x1 - x0) / 0.32))
+    for i in range(1, count):
+        x = x0 + (x1 - x0) * i / count
+        rail.box(x - 0.018, front_y - depth, deck_z + 0.10, x + 0.018, front_y - depth + 0.045, deck_z + 0.88, "NC_JP_metal")
+    return deck, rail
+
+
+def jp_add_ac_unit(asset, name, x, y, z, width=0.82, depth=0.34):
+    body = asset.part(name + "_Body")
+    body.box(x, y, z, x + width, y + depth, z + 0.48, "NC_JP_concrete")
+    body.box(x + 0.08, y - 0.035, z + 0.10, x + width - 0.08, y + 0.015, z + 0.37, "NC_JP_metal")
+    grille = asset.part(name + "_Grille")
+    for i in range(7):
+        xx = x + 0.16 + i * (width - 0.32) / 6
+        grille.box(xx, y - 0.055, z + 0.14, xx + 0.025, y - 0.02, z + 0.33, "NC_JP_concrete_dark")
+
+
+def jp_add_downpipe(asset, name, x, y, z0, z1):
+    pipe = asset.part(name)
+    pipe.frustum("z", (x, y), z0, z1, 0.035, 0.035, 8, "NC_JP_metal")
+    for z in (z0 + 0.35, (z0 + z1) * 0.5, z1 - 0.35):
+        pipe.box(x - 0.07, y - 0.035, z, x + 0.07, y + 0.035, z + 0.045, "NC_JP_metal")
+
+
+def jp_shop_house(name="JP_ShopHouse_01", seed=0, width=5.0, depth=10.0, upper_floors=2):
+    """Узкий shop-house: коммерческий первый этаж и отдельные жилые этажи с балконом."""
+    rnd = random.Random(seed)
+    A = Asset(name)
+    A.asset_type = "building.shop_house"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (5.0, 10.0)
+    A.front_axis = "-Y"
+    base = A.part("Foundation")
+    base.box(-0.08, -0.10, 0, width + 0.08, depth + 0.08, 0.28, "NC_JP_concrete")
+    front_shop = [
+        win(0.82, 0.92, 2.55, 0.0, "door"),
+        win(3.02, 3.38, 2.45, 0.55, "shop")
+    ]
+    jp_floor_ring(A, 1, width, depth, 0.28, 3.78, "NC_JP_plaster_cream",
+                  front_shop, even(width, 2, 0.75, 1.25, 1.0, margin=0.7),
+                  even(depth, 2, 0.8, 1.25, 0.9, margin=1.1),
+                  even(depth, 2, 0.8, 1.25, 0.9, margin=1.1),
+                  frame_mat="NC_JP_wood_dark", glass_mat="NC_JP_glass",
+                  trim_mat="NC_JP_concrete", door_mat="NC_JP_wood")
+    awning = A.part("Shop_Awning")
+    awning.box(-0.08, -1.05, 3.05, width + 0.08, -0.06, 3.24, "NC_JP_shop_green")
+    awning.box(-0.08, -1.05, 3.24, width + 0.08, -0.06, 3.32, "NC_JP_shop_cream")
+    sign = A.part("Shop_Signage")
+    sign.box(0.18, -0.26, 3.42, width - 0.18, -0.06, 3.98, "NC_JP_shop_red")
+    sign.box(0.28, -0.29, 3.50, width - 0.28, -0.20, 3.90, "NC_JP_sign_cream")
+
+    floor_height = 2.82
+    for floor_no in range(upper_floors):
+        z0 = 4.06 + floor_no * floor_height
+        count = 3 if floor_no == 0 else 2
+        front = even(width, count, 0.82, 1.65, 0.82, margin=0.58, kind="win")
+        back = even(width, count, 0.82, 1.50, 0.82, margin=0.58, kind="win")
+        sides = even(depth, 4, 0.72, 1.45, 0.80, margin=0.8)
+        jp_floor_ring(A, floor_no + 2, width, depth, z0, floor_height, 
+                      rnd.choice(["NC_JP_plaster_cream", "NC_JP_plaster_sand"]),
+                      front, back, sides, sides,
+                      frame_mat="NC_JP_wood_dark", glass_mat="NC_JP_glass",
+                      trim_mat="NC_JP_concrete", shutters=(floor_no == 0))
+        if floor_no == 0:
+            jp_add_balcony(A, "Upper_Balcony", 0.55, width - 0.55, 0.0, z0 + 0.10, 0.78)
+            lattice = A.part("Upper_Balcony_Screen")
+            for x in (0.72, 1.04, 1.36, 3.64, 3.96, 4.28):
+                lattice.box(x, -0.055, z0 + 0.2, x + 0.045, 0.02, z0 + 1.4, "NC_JP_wood_dark")
+    total_h = 4.06 + upper_floors * floor_height
+    parapet = A.part("Roof_Parapet")
+    parapet.box(-0.12, -0.12, total_h, width + 0.12, depth + 0.12, total_h + 0.42, "NC_JP_concrete_dark")
+    roof = A.part("Roof_Equipment")
+    roof.box(0.75, 1.2, total_h + 0.42, 2.35, 2.4, total_h + 1.65, "NC_JP_concrete")
+    jp_add_ac_unit(A, "Roof_AC_01", 2.65, 1.2, total_h + 0.42, 0.86, 0.42)
+    jp_add_downpipe(A, "Front_Downpipe_L", 0.12, -0.13, 0.3, total_h)
+    jp_add_downpipe(A, "Front_Downpipe_R", width - 0.12, -0.13, 0.3, total_h)
+    A.collider = (-0.08, -0.10, 0, width + 0.08, depth + 0.08, total_h + 0.2)
+    return A
+
+
+def jp_machiya(name="JP_Machiya_01", seed=0):
+    """Двухэтажный деревянный городской дом с глубокой черепичной крышей и решётчатыми окнами."""
+    A = Asset(name)
+    A.asset_type = "building.machiya"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (7.0, 10.0)
+    A.front_axis = "-Y"
+    W, D = 7.0, 9.0
+    foundation = A.part("Stone_Foundation")
+    foundation.box(-0.12, -0.18, 0, W + 0.12, D + 0.08, 0.38, "NC_JP_concrete_dark")
+    front_ground = [win(1.12, 1.05, 2.12, 0.0, "door"), win(4.55, 2.25, 1.65, 0.85, "win")]
+    side_wins = even(D, 3, 0.82, 1.2, 0.9, margin=1.1)
+    jp_floor_ring(A, 1, W, D, 0.38, 2.95, "NC_JP_wood",
+                  front_ground, even(W, 3, 0.95, 1.1, 1.1, margin=0.7),
+                  side_wins, side_wins, thickness=0.22,
+                  frame_mat="NC_JP_lattice", glass_mat="NC_JP_glass",
+                  trim_mat="NC_JP_wood_light", door_mat="NC_JP_wood_dark")
+    upper_front = even(W, 3, 1.15, 1.28, 1.05, margin=0.65)
+    jp_floor_ring(A, 2, W, D, 3.33, 2.72, "NC_JP_plaster_sand",
+                  upper_front, even(W, 3, 1.0, 1.15, 1.0, margin=0.65),
+                  side_wins, side_wins, thickness=0.20,
+                  frame_mat="NC_JP_lattice", glass_mat="NC_JP_glass",
+                  trim_mat="NC_JP_wood_dark", door_mat="NC_JP_wood")
+    lattice = A.part("Facade_Lattice")
+    for c in (1.12, 3.50, 5.88):
+        jp_add_lattice(lattice, c - 0.48, c + 0.48, -0.13, 4.28, 5.72, spacing=0.13)
+    eaves = A.part("Deep_Eaves")
+    eaves.box(-0.55, -0.68, 6.00, W + 0.55, D + 0.50, 6.18, "NC_JP_wood_dark")
+    roof = A.part("Tiled_Gable_Roof")
+    roof.gable(-0.62, -0.72, W + 0.62, D + 0.55, 6.05, 2.45, "NC_JP_tile", ridge="x", m_end="NC_JP_tile_warm")
+    ridge = A.part("Ridge_Cap")
+    ridge.frustum("x", (6.0 + 0.72, 8.50), -0.72, W + 0.62, 0.11, 0.11, 8, "NC_JP_tile_warm")
+    for x in (0.3, W - 0.3):
+        roof.frustum("z", (x, -0.12), 6.05, 6.85, 0.055, 0.055, 8, "NC_JP_wood_dark")
+    engawa = A.part("Engawa")
+    engawa.box(0.25, -0.62, 0.38, W - 0.25, -0.15, 0.62, "NC_JP_wood_light")
+    for x in (0.5, W / 2, W - 0.5):
+        engawa.box(x - 0.045, -0.57, 0.0, x + 0.045, -0.49, 0.38, "NC_JP_wood_dark")
+    jp_add_downpipe(A, "Rain_Pipe_Left", 0.10, -0.14, 0.35, 6.1)
+    jp_add_downpipe(A, "Rain_Pipe_Right", W - 0.10, -0.14, 0.35, 6.1)
+    jp_add_ac_unit(A, "Side_AC_01", W + 0.05, 2.0, 3.9, 0.72, 0.52)
+    A.collider = (-0.12, -0.18, 0, W + 0.12, D + 0.08, 8.65)
+    return A
+
+
+def jp_pencil_office(name="JP_PencilOffice_01", seed=0):
+    """Узкий современный mixed-use корпус с вертикальными ламелями и настоящими балконами."""
+    A = Asset(name)
+    A.asset_type = "building.pencil_office"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (6.0, 12.0)
+    A.front_axis = "-Y"
+    W, D, floor_h = 5.6, 11.5, 2.86
+    base = A.part("Foundation")
+    base.box(-0.08, -0.10, 0, W + 0.08, D + 0.08, 0.26, "NC_JP_concrete_dark")
+    front_shop = [win(0.9, 1.0, 2.35, 0.0, "door"), win(3.45, 3.35, 2.28, 0.48, "shop")]
+    jp_floor_ring(A, 1, W, D, 0.26, 3.45, "NC_JP_concrete",
+                  front_shop, even(W, 2, 0.9, 1.35, 0.95, margin=0.7),
+                  even(D, 4, 0.75, 1.35, 0.85, margin=0.9),
+                  even(D, 4, 0.75, 1.35, 0.85, margin=0.9),
+                  frame_mat="NC_JP_metal", glass_mat="NC_JP_glass",
+                  trim_mat="NC_JP_concrete_dark", door_mat="NC_JP_wood")
+    for k in range(3):
+        z0 = 3.71 + k * floor_h
+        wins = even(W, 3, 0.94, 1.68, 0.80, margin=0.45)
+        sides = even(D, 4, 0.78, 1.35, 0.85, margin=0.85)
+        jp_floor_ring(A, k + 2, W, D, z0, floor_h, "NC_JP_concrete",
+                      wins, wins, sides, sides, frame_mat="NC_JP_metal",
+                      glass_mat="NC_JP_glass", trim_mat="NC_JP_concrete_dark")
+        jp_add_balcony(A, "Balcony_%02d" % (k + 1), 0.52, W - 0.52, 0.0, z0 + 0.03, 0.62)
+    top = 3.71 + 3 * floor_h
+    facade = A.part("Vertical_Facade_Fins")
+    for x in (0.22, 0.48, W - 0.48, W - 0.22):
+        facade.box(x, -0.11, 3.55, x + 0.075, 0.0, top + 0.1, "NC_JP_concrete_dark")
+    parapet = A.part("Roof_Parapet")
+    parapet.box(-0.12, -0.12, top, W + 0.12, D + 0.12, top + 0.42, "NC_JP_concrete_dark")
+    jp_add_ac_unit(A, "Roof_AC_01", 0.7, 1.0, top + 0.42, 0.9, 0.5)
+    jp_add_ac_unit(A, "Roof_AC_02", 2.0, 1.0, top + 0.42, 0.9, 0.5)
+    jp_add_downpipe(A, "Front_Downpipe", W - 0.12, -0.13, 0.25, top)
+    A.collider = (-0.08, -0.10, 0, W + 0.08, D + 0.08, top + 0.2)
+    return A
+
+
+def jp_convenience_store(name="JP_ConvenienceStore_01"):
+    """Магазин с прозрачной витриной и геометрически собранным интерьером."""
+    A = Asset(name)
+    A.asset_type = "building.convenience_store"
+    A.pivot_type = "front_left_lot_corner"
+    A.lot_size = (10.0, 12.0)
+    A.front_axis = "-Y"
+    W, D = 10.0, 11.0
+    base = A.part("Foundation")
+    base.box(-0.1, -0.12, 0, W + 0.1, D + 0.1, 0.24, "NC_JP_concrete")
+    front = [win(2.2, 3.6, 2.55, 0.52, "shop"),
+             win(5.15, 1.05, 2.65, 0.0, "door"),
+             win(8.0, 3.4, 2.55, 0.52, "shop")]
+    side = [win(3.0, 2.2, 2.0, 0.72, "shop"), win(7.5, 2.2, 2.0, 0.72, "shop")]
+    jp_floor_ring(A, 1, W, D, 0.24, 3.58, "NC_JP_shop_cream",
+                  front, [], side, side, thickness=0.18,
+                  frame_mat="NC_JP_metal", glass_mat="NC_JP_glass_lit",
+                  trim_mat="NC_JP_concrete", door_mat="NC_JP_metal")
+    # Interior depth is intentionally visible from the street-facing glass.
+    floor = A.part("Interior_Floor")
+    floor.box(0.2, 0.2, 0.25, W - 0.2, D - 0.2, 0.31, "NC_JP_concrete")
+    shelves = A.part("Interior_Aisles")
+    for y in (2.3, 4.1, 5.9):
+        shelves.box(1.1, y, 0.32, 8.7, y + 0.30, 1.62, "NC_JP_wood")
+        shelves.box(1.0, y - 0.04, 0.70, 8.8, y + 0.34, 0.78, "NC_JP_shop_cream")
+        shelves.box(1.0, y - 0.04, 1.10, 8.8, y + 0.34, 1.18, "NC_JP_shop_cream")
+        for i in range(15):
+            x = 1.18 + i * 0.50
+            material = ("NC_JP_product_orange", "NC_JP_product_green", "NC_JP_product_yellow")[i % 3]
+            shelves.box(x, y - 0.02, 0.80, x + 0.19, y + 0.10, 1.04, material)
+            shelves.box(x + 0.13, y - 0.02, 1.20, x + 0.32, y + 0.10, 1.43, material)
+    refrigeration = A.part("Interior_Refrigerators")
+    for x in (1.0, 2.35, 3.70):
+        refrigeration.box(x, 8.9, 0.32, x + 1.15, 9.32, 3.05, "NC_JP_concrete_dark")
+        refrigeration.box(x + 0.08, 8.84, 0.45, x + 1.07, 8.90, 2.90, "NC_JP_glass")
+        for shelf_z in (1.0, 1.65, 2.3):
+            refrigeration.box(x + 0.13, 8.80, shelf_z, x + 1.02, 8.86, shelf_z + 0.035, "NC_JP_metal")
+    counter = A.part("Checkout_Counter")
+    counter.box(7.25, 1.5, 0.32, 9.4, 2.3, 1.05, "NC_JP_wood")
+    counter.box(7.5, 1.45, 1.05, 9.1, 2.25, 1.12, "NC_JP_shop_green")
+    sign = A.part("Store_Signage")
+    sign.box(-0.15, -0.42, 3.12, W + 0.15, -0.08, 3.62, "NC_JP_shop_green")
+    sign.box(0.25, -0.46, 3.18, W - 0.25, -0.43, 3.55, "NC_JP_sign_cream")
+    canopy = A.part("Entry_Canopy")
+    canopy.box(-0.25, -1.0, 2.92, W + 0.25, -0.12, 3.04, "NC_JP_shop_green")
+    roof = A.part("Roof")
+    roof.box(-0.12, -0.10, 3.82, W + 0.12, D + 0.12, 4.08, "NC_JP_concrete_dark")
+    for x in (0.8, W - 0.8):
+        jp_add_downpipe(A, "Downpipe_%d" % int(x * 10), x, -0.14, 0.25, 3.82)
+    A.collider = (-0.12, -0.12, 0, W + 0.12, D + 0.12, 4.15)
+    return A
+
+
+def jp_vending_machine(name="JP_VendingMachine_01", body_mat="NC_JP_vending_white"):
+    A = Asset(name)
+    A.asset_type = "prop.vending_machine"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (1.0, 1.0)
+    body = A.part("Body")
+    body.box(0.0, 0.0, 0.0, 0.78, 0.46, 1.88, body_mat)
+    body.box(0.08, -0.025, 0.25, 0.70, 0.015, 1.52, "NC_JP_glass")
+    products = A.part("Display_Products")
+    mats = ("NC_JP_product_orange", "NC_JP_product_green", "NC_JP_product_yellow", "NC_JP_shop_red")
+    for row in range(3):
+        for col in range(4):
+            x = 0.15 + col * 0.145
+            z = 0.42 + row * 0.32
+            products.frustum("z", (x, -0.045), z, z + 0.21, 0.045, 0.038, 8, mats[(row + col) % len(mats)])
+    controls = A.part("Controls")
+    controls.box(0.55, -0.055, 0.34, 0.70, -0.018, 0.55, "NC_JP_shop_green")
+    controls.box(0.57, -0.065, 0.16, 0.68, -0.018, 0.27, "NC_JP_metal")
+    A.collider = (0.0, 0.0, 0.0, 0.78, 0.46, 1.88)
+    return A
+
+
+def jp_utility_pole(name="JP_UtilityPole_01"):
+    A = Asset(name)
+    A.asset_type = "prop.utility_pole"
+    A.pivot_type = "ground_contact"
+    A.lot_size = (1.0, 1.0)
+    pole = A.part("Pole")
+    pole.frustum("z", (0.35, 0.35), 0.0, 8.6, 0.18, 0.12, 10, "NC_JP_wood")
+    cross = A.part("CrossArms")
+    cross.box(-0.55, 0.16, 7.35, 1.25, 0.54, 7.52, "NC_JP_wood_dark")
+    cross.box(-0.38, 0.18, 7.95, 1.08, 0.50, 8.10, "NC_JP_wood_dark")
+    insulators = A.part("Insulators")
+    for x in (-0.34, 0.0, 0.36, 0.72, 1.04):
+        insulators.frustum("z", (x, 0.35), 7.48, 7.73, 0.065, 0.065, 8, "NC_JP_sign_cream")
+        insulators.frustum("z", (x, 0.35), 8.08, 8.31, 0.052, 0.052, 8, "NC_JP_sign_cream")
+    A.collider = (0.05, 0.05, 0.0, 0.65, 0.65, 8.6)
+    return A
+
+
+def japan_catalog(seed=0):
+    """Эталонные оригинальные японские типологии; legacy-каталог остаётся доступен отдельно."""
+    return [
+        jp_shop_house(seed=seed),
+        jp_shop_house(name="JP_ShopHouse_02", seed=seed + 1, width=5.0, depth=10.0, upper_floors=1),
+        jp_machiya(),
+        jp_pencil_office(),
+        jp_convenience_store(),
+        jp_vending_machine(),
+        jp_vending_machine("JP_VendingMachine_Blue_01", "NC_JP_vending_blue"),
+        jp_utility_pole(),
+        prop_busstop(),
+        prop_bench()
+    ]
+
+
+# ======================================================================================================
 # 7. МАШИНЫ (сегментированные)
 # ======================================================================================================
 # kind: (L, W, Hbelt, Hroof, hood, trunk, doors, roof_front_inset, roof_rear_inset, clearance, wheel_r)
@@ -916,7 +1261,7 @@ def bus(name="Car_Bus_City", color="NC_bus_blue"):
 # 8. КАТАЛОГ
 # ======================================================================================================
 
-def catalog(seed=0):
+def legacy_catalog(seed=0):
     rnd = random.Random(seed)
     items = []
     bricks = ["NC_brownstone", "NC_brick_red", "NC_brick_tan", "NC_brick_gray"]
@@ -943,6 +1288,16 @@ def catalog(seed=0):
     items.append(pickup("NC_car_silver", "Car_Pickup_Silver"))
     items.append(bus())
     return items
+
+
+def catalog(seed=0, theme="japan"):
+    """Public catalog entry point. Japan is the production default; legacy remains explicit."""
+    normalized = (theme or "japan").strip().lower()
+    if normalized in ("japan", "jp", "neoncity"):
+        return japan_catalog(seed)
+    if normalized in ("legacy", "nyc", "classic"):
+        return legacy_catalog(seed)
+    raise ValueError("Unknown asset theme: %s (choose japan or legacy)" % theme)
 
 
 # ======================================================================================================
@@ -1074,7 +1429,7 @@ def reset_generated_collection(scene, name="NeonCityKit_Generated"):
 
 def parse_args(argv):
     args = {"out": os.path.join(os.path.dirname(bpy.data.filepath) if bpy and bpy.data.filepath else os.getcwd(), "NeonCityKit"),
-            "only": None, "export": True, "collider": True, "seed": 0}
+            "only": None, "export": True, "collider": True, "seed": 0, "theme": "japan"}
     if "--" in argv:
         a = argv[argv.index("--") + 1:]
         i = 0
@@ -1085,6 +1440,8 @@ def parse_args(argv):
                 args["only"] = a[i + 1]; i += 1
             elif a[i] == "--seed":
                 args["seed"] = int(a[i + 1]); i += 1
+            elif a[i] == "--theme":
+                args["theme"] = a[i + 1]; i += 1
             elif a[i] == "--no-export":
                 args["export"] = False
             elif a[i] == "--no-collider":
@@ -1095,7 +1452,7 @@ def parse_args(argv):
 
 def main():
     args = parse_args(sys.argv)
-    items = catalog(args["seed"])
+    items = catalog(args["seed"], args["theme"])
     if args["only"]:
         items = [a for a in items if args["only"].lower() in a.name.lower()]
     # Keep the user's scene intact. Only replace this generator-owned collection.
