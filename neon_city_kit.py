@@ -2086,6 +2086,24 @@ def build_object(part, parent, collection, object_prefix=""):
         for li, uv in zip(poly.loop_indices, uvs):
             uv_layer.data[li].uv = uv
 
+    # Lock triangle topology before glTF export. The exporter triangulates quads
+    # and n-gons itself; explicit BMesh triangulation keeps the winding/UV corner
+    # mapping deterministic and makes every exported primitive triangle-native.
+    import bmesh
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(me)
+        bmesh.ops.triangulate(
+            bm,
+            faces=list(bm.faces),
+            quad_method="BEAUTY",
+            ngon_method="BEAUTY",
+        )
+        bm.to_mesh(me)
+    finally:
+        bm.free()
+    me.update()
+
     ob = bpy.data.objects.new(node_name, me)
     ob.location = part.origin
     ob.parent = parent
