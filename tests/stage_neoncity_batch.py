@@ -7,7 +7,7 @@ ARTIFACT_DIR = Path("neoncity-artifact")
 UNITY_SOURCE_DIR = Path(
     "NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Source/JapanStreet"
 )
-BATCH_COUNT = 3
+BATCH_COUNT = 6
 
 
 def main():
