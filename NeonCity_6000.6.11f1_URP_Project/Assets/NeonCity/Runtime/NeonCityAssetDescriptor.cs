@@ -17,6 +17,7 @@ namespace NeonCity
         [SerializeField] string pivotType;
         [SerializeField] Vector2 lotSizeMeters;
         [SerializeField] Bounds importedBounds;
+        [SerializeField] NeonCityAssetModule module;
 
         public int SchemaVersion => schemaVersion;
         public string AssetName => assetName;
@@ -26,11 +27,9 @@ namespace NeonCity
         public string PivotType => pivotType;
         public Vector2 LotSizeMeters => lotSizeMeters;
         public Bounds ImportedBounds => importedBounds;
+        public NeonCityAssetModule Module => module;
 
-        public void Initialize(
-            NeonCityAssetManifest manifest,
-            Vector2 lotSize,
-            Bounds unityBounds)
+        public void Initialize(NeonCityAssetManifest manifest, Vector2 lotSize, Bounds unityBounds)
         {
             if (manifest == null)
                 throw new System.ArgumentNullException(nameof(manifest));
@@ -43,6 +42,7 @@ namespace NeonCity
             pivotType = manifest.pivot != null ? manifest.pivot.type : string.Empty;
             lotSizeMeters = lotSize;
             importedBounds = unityBounds;
+            module = manifest.module;
         }
     }
 }
