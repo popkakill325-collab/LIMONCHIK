@@ -91,14 +91,21 @@ namespace NeonCity.Editor
         /// </summary>
         public static void BuildPrefabForValidation(string glbPath)
         {
+            BuildPrefabForValidation(glbPath, OutputFolder);
+        }
+
+        public static void BuildPrefabForValidation(string glbPath, string outputFolder)
+        {
             if (string.IsNullOrWhiteSpace(glbPath))
                 throw new ArgumentException("A GLB asset path is required.", nameof(glbPath));
+            if (string.IsNullOrWhiteSpace(outputFolder))
+                throw new ArgumentException("A prefab output folder is required.", nameof(outputFolder));
 
-            EnsureOutputFolder();
+            EnsureOutputFolder(outputFolder);
             Scene previewScene = EditorSceneManager.NewPreviewScene();
             try
             {
-                if (!BuildPrefab(glbPath, previewScene))
+                if (!BuildPrefab(glbPath, previewScene, outputFolder))
                     throw new InvalidOperationException("NeonCity prefab import did not produce an asset: " + glbPath);
             }
             finally
@@ -106,11 +113,13 @@ namespace NeonCity.Editor
                 EditorSceneManager.ClosePreviewScene(previewScene);
             }
 
-            // SaveAsPrefabAsset writes the prefab immediately. Avoid a full project refresh
-            // for every GLB; callers can batch their own final SaveAssets/Refresh.
+            // Preserve the known-good per-asset refresh: it bounds importer state during the
+            // full generated catalog test and makes the saved prefab immediately loadable.
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
 
-        static bool BuildPrefab(string glbPath, Scene previewScene)
+        static bool BuildPrefab(string glbPath, Scene previewScene, string outputFolder = OutputFolder)
         {
             string sidecarPath = Path.ChangeExtension(ToAbsoluteProjectPath(glbPath), ".neoncity.json");
             if (!File.Exists(sidecarPath))
@@ -148,7 +157,7 @@ namespace NeonCity.Editor
                 NeonCityAssetDescriptor descriptor = prefabRoot.AddComponent<NeonCityAssetDescriptor>();
                 descriptor.Initialize(manifest, lotSize, importedBounds);
 
-                string prefabPath = OutputFolder + "/" + SanitizeFileName(manifest.assetName) + ".prefab";
+                string prefabPath = outputFolder + "/" + SanitizeFileName(manifest.assetName) + ".prefab";
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath, out bool success);
                 if (!success || savedPrefab == null)
                     throw new InvalidOperationException("Unity failed to save prefab: " + prefabPath);
@@ -298,12 +307,24 @@ namespace NeonCity.Editor
             return value;
         }
 
-        static void EnsureOutputFolder()
+        static void EnsureOutputFolder(string folder = OutputFolder)
         {
-            if (!AssetDatabase.IsValidFolder("Assets/NeonCity/Generated"))
-                AssetDatabase.CreateFolder("Assets/NeonCity", "Generated");
-            if (!AssetDatabase.IsValidFolder(OutputFolder))
-                AssetDatabase.CreateFolder("Assets/NeonCity/Generated", "Prefabs");
+            string[] segments = folder.Split('/');
+            if (segments.Length < 2 || !string.Equals(segments[0], "Assets", StringComparison.Ordinal))
+                throw new ArgumentException("Prefab output folder must be inside Assets.", nameof(folder));
+
+            string current = segments[0];
+            for (int i = 1; i < segments.Length; i++)
+            {
+                string next = current + "/" + segments[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    string guid = AssetDatabase.CreateFolder(current, segments[i]);
+                    if (string.IsNullOrEmpty(guid))
+                        throw new IOException("Unity could not create prefab output folder: " + next);
+                }
+                current = next;
+            }
         }
     }
 }
