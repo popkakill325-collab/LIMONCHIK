@@ -214,8 +214,7 @@ def main():
 
     drivetrain = kit.Part("JP_CityBicycle_01__Drivetrain")
     drivetrain.frustum("x", (0.02, 0.39), 0.0, 0.32, 0.17, 0.17, 16, "NC_JP_metal")
-    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
-    drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.12), 0.022, "NC_JP_metal", 8)
+    drivetrain.rod((x, 0.02, 0.12), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
 
     awning = kit.Part("JP_ShopHouse__Shop_Awning")
     awning.box(-0.08, -1.05, 3.05, 5.08, -0.06, 3.24, "NC_JP_shop_green")
