@@ -1573,7 +1573,8 @@ def export_asset(asset, root, objs, out_dir, include_collider=True):
     try:
         result = bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
                                            export_apply=True, export_yup=True, export_materials="EXPORT",
-                                           export_cameras=False, export_lights=False)
+                                           export_cameras=False, export_lights=False,
+                                           export_draco_mesh_compression_enable=False)
         if "FINISHED" not in result or not os.path.isfile(glb_path):
             raise RuntimeError("GLB export did not finish successfully: " + root.name)
     finally:
