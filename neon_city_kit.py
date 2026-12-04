@@ -1314,16 +1314,32 @@ def jp_city_bicycle(name="JP_CityBicycle_01"):
     drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
     drivetrain.rod((x, 0.02, 0.39), (x, 0.02, 0.12), 0.022, "NC_JP_metal", 8)
     basket = A.part("Front_Basket")
-    basket.box(-0.19, -0.92, 0.92, 0.51, -0.45, 1.30, "NC_JP_metal")
-    basket.box(-0.17, -0.90, 1.25, 0.49, -0.47, 1.29, "NC_JP_wood_light")
+    basket.rod((-0.18, -0.92, 0.92), (0.50, -0.92, 0.92), 0.025, "NC_JP_metal", 6)
+    basket.rod((-0.18, -0.46, 0.92), (0.50, -0.46, 0.92), 0.025, "NC_JP_metal", 6)
+    for bx in (-0.18, 0.50):
+        basket.rod((bx, -0.92, 0.92), (bx, -0.46, 0.92), 0.025, "NC_JP_metal", 6)
+        basket.rod((bx, -0.92, 1.28), (bx, -0.46, 1.28), 0.025, "NC_JP_metal", 6)
+        basket.rod((bx, -0.92, 0.92), (bx, -0.92, 1.28), 0.025, "NC_JP_metal", 6)
+        basket.rod((bx, -0.46, 0.92), (bx, -0.46, 1.28), 0.025, "NC_JP_metal", 6)
+    basket.rod((-0.18, -0.92, 1.28), (0.50, -0.92, 1.28), 0.025, "NC_JP_metal", 6)
+    basket.rod((-0.18, -0.46, 1.28), (0.50, -0.46, 1.28), 0.025, "NC_JP_metal", 6)
     for bx in (-0.12, 0.0, 0.12, 0.24, 0.36, 0.46):
-        basket.box(bx, -0.93, 0.94, bx + 0.018, -0.91, 1.24, "NC_JP_metal")
+        basket.rod((bx, -0.90, 0.94), (bx, -0.90, 1.24), 0.010, "NC_JP_metal", 6)
     rack = A.part("Rear_Rack")
     rack.box(-0.16, 0.56, 0.86, 0.48, 1.02, 0.92, "NC_JP_metal")
     rack.box(-0.12, 0.62, 0.92, 0.44, 0.96, 0.96, "NC_JP_metal")
     fenders = A.part("Mudguards")
     for y in (front_y, rear_y):
-        fenders.box(x - 0.31, y - 0.34, 0.67, x + 0.31, y + 0.34, 0.71, "NC_JP_metal")
+        arc_points = []
+        for index in range(13):
+            angle = math.pi * index / 12.0
+            arc_points.append((
+                x,
+                y + 0.405 * math.cos(angle),
+                wheel_z + 0.405 * math.sin(angle)
+            ))
+        for start, end in zip(arc_points, arc_points[1:]):
+            fenders.rod(start, end, 0.025, "NC_JP_metal", 6)
     light = A.part("Front_Light")
     light.box(x - 0.10, -0.53, 0.73, x + 0.10, -0.45, 0.88, "NC_JP_light_emissive")
     A.collider = (-0.40, -1.08, 0.0, 0.74, 1.10, 1.35)
