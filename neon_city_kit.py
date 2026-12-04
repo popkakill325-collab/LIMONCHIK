@@ -1664,14 +1664,14 @@ def render_japanese_street_preview(scene, collection, output_path):
     from mathutils import Vector
 
     camera_data = bpy.data.cameras.new("JP_Reference_Camera")
-    camera_data.type = "ORTHO"
-    camera_data.ortho_scale = 56.0
+    camera_data.type = "PERSP"
+    camera_data.lens = 38.0
     camera = bpy.data.objects.new("JP_Reference_Camera", camera_data)
     collection.objects.link(camera)
-    camera.location = (31.0, -34.0, 32.0)
-    target = Vector((4.0, 20.0, 4.0))
+    # Street-eye view: both opposing shopfronts are visible from the actual pedestrian corridor.
+    camera.location = (5.0, -7.5, 4.8)
+    target = Vector((5.0, 20.0, 4.2))
     camera.rotation_euler = (target - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
-    camera_data.lens = 45.0
     camera_data.clip_start = 0.1
     camera_data.clip_end = 250.0
     scene.camera = camera
