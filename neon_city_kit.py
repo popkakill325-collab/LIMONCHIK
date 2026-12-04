@@ -1420,7 +1420,9 @@ def get_material(name):
     return m
 
 
-def build_object(part, parent, collection, object_prefix=""):\n    node_name = object_prefix + part.name\n    me = bpy.data.meshes.new(node_name)
+def build_object(part, parent, collection, object_prefix=""):
+    node_name = object_prefix + part.name
+    me = bpy.data.meshes.new(node_name)
     me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
     me.update()
     for m in part.mats:
@@ -1473,7 +1475,10 @@ def asset_manifest(asset, include_collider=True):
             "max": bounds_max,
             "size": [bounds_max[i] - bounds_min[i] for i in range(3)]
         },
-        "parts": [\n            {"sourceName": part.name, "nodeName": asset.name + "__" + part.name}\n            for part in asset.parts if part.faces\n        ]
+        "parts": [
+            {"sourceName": part.name, "nodeName": asset.name + "__" + part.name}
+            for part in asset.parts if part.faces
+        ]
     }
     if asset.lot_size is not None:
         result["lotSizeMeters"] = [float(asset.lot_size[0]), float(asset.lot_size[1])]
