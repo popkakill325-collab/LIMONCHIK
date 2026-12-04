@@ -452,10 +452,12 @@ def main():
         raise AssertionError("GLB and NeonCity sidecar file sets do not match")
 
     totals = [0, 0, 0, 0, 0, 0, 0]
+    all_winding_examples = []
     for glb_path in glbs:
         stats = validate_asset(glb_path, root)
-        totals = [total + value for total, value in zip(totals, stats)]
+        totals = [total + value for total, value in zip(totals, stats[:7])]
         meshes, nodes, primitives, vertices, triangles, materials, winding_candidates, winding_examples = stats
+        all_winding_examples.extend(glb_path.name + ": " + example for example in winding_examples)
         print(
             f"PASS {glb_path.name}: {meshes} meshes, {nodes} mesh nodes, "
             f"{primitives} primitives, {triangles} triangles, {materials} materials, "
@@ -469,12 +471,9 @@ def main():
         f"Orientation candidates: {totals[6]} (diagnostic only)."
     )
     if totals[6]:
-        for glb_path in glbs:
-            stats = validate_asset(glb_path, root)
-            if stats[6]:
-                print(f"Inspect orientation candidates in {glb_path.name}: {stats[6]}")
-                for example in stats[7]:
-                    print("  " + example)
+        print("Review these orientation candidates; they are diagnostic, not automatic failures:")
+        for example in all_winding_examples:
+            print("  " + example)
 
 
 if __name__ == "__main__":
