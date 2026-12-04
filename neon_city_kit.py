@@ -1640,7 +1640,9 @@ def build_japanese_street_showcase(items, collection, roots_by_name):
     add_showcase_instance(jp_pencil_office("JP_PencilOffice_Display_East"),
                           collection, (10.0, 27.6, 0.0), -90.0)
     add_showcase_instance(jp_machiya("JP_Machiya_Display_East"),
-                          collection, (10.0, 32.0, 0.0), -90.0)
+                          collection, (10.0, 34.6, 0.0), -90.0)
+    add_showcase_instance(jp_shop_house("JP_ShopHouse_Display_East", seed=23, upper_floors=2),
+                          collection, (10.0, 40.0, 0.0), -90.0)
     add_showcase_instance(jp_utility_pole("JP_UtilityPole_Display_02"),
                           collection, (1.0, 29.0, 0.0))
     add_showcase_instance(jp_street_tree("JP_ZelkovaTree_Display_02"),
