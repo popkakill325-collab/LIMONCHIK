@@ -178,18 +178,42 @@ class JapaneseCatalogTests(unittest.TestCase):
         self.assertIn("NeonCityKit_Generated", reset_source)
         self.assertNotIn("for o in list(bpy.data.objects)", main_source)
 
-    def test_y_axis_frustum_uses_x_y_z_coordinate_order(self):
-        part = kit.Part("Axis_Test")
-        part.frustum("y", (1.5, 2.5), -2.0, 2.0, 0.2, 0.2, 12, "NC_JP_metal")
-        xs = [vertex[0] for vertex in part.verts]
-        ys = [vertex[1] for vertex in part.verts]
-        zs = [vertex[2] for vertex in part.verts]
-        self.assertAlmostEqual(min(xs), 1.3, places=5)
-        self.assertAlmostEqual(max(xs), 1.7, places=5)
-        self.assertAlmostEqual(min(ys), -2.0, places=5)
-        self.assertAlmostEqual(max(ys), 2.0, places=5)
-        self.assertAlmostEqual(min(zs), 2.3, places=5)
-        self.assertAlmostEqual(max(zs), 2.7, places=5)
+    def test_y_axis_frustum_uses_right_handed_outward_winding(self):
+        for endpoints in ((-2.0, 2.0), (2.0, -2.0)):
+            part = kit.Part("Axis_Test")
+            part.frustum("y", (1.5, 2.5), endpoints[0], endpoints[1], 0.2, 0.2, 12, "NC_JP_metal")
+            xs = [vertex[0] for vertex in part.verts]
+            ys = [vertex[1] for vertex in part.verts]
+            zs = [vertex[2] for vertex in part.verts]
+            self.assertAlmostEqual(min(xs), 1.3, places=5)
+            self.assertAlmostEqual(max(xs), 1.7, places=5)
+            self.assertAlmostEqual(min(ys), -2.0, places=5)
+            self.assertAlmostEqual(max(ys), 2.0, places=5)
+            self.assertAlmostEqual(min(zs), 2.3, places=5)
+            self.assertAlmostEqual(max(zs), 2.7, places=5)
+
+            face = part.faces[0]
+            a, b, c = (part.verts[index] for index in face[:3])
+            ab = tuple(b[i] - a[i] for i in range(3))
+            ac = tuple(c[i] - a[i] for i in range(3))
+            normal = (
+                ab[1] * ac[2] - ab[2] * ac[1],
+                ab[2] * ac[0] - ab[0] * ac[2],
+                ab[0] * ac[1] - ab[1] * ac[0],
+            )
+            center_x = sum(part.verts[index][0] for index in face[:3]) / 3.0
+            center_z = sum(part.verts[index][2] for index in face[:3]) / 3.0
+            radial = (center_x - 1.5, center_z - 2.5)
+            self.assertGreater(normal[0] * radial[0] + normal[2] * radial[1], 0.0)
+
+    def test_frustum_rejects_invalid_axis_and_degenerate_dimensions(self):
+        part = kit.Part("Invalid_Frustum")
+        with self.assertRaisesRegex(ValueError, "axis"):
+            part.frustum("invalid", (0.0, 0.0), 0.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
+        with self.assertRaisesRegex(ValueError, "distinct endpoints"):
+            part.frustum("z", (0.0, 0.0), 1.0, 1.0, 0.2, 0.2, 8, "NC_JP_metal")
+        with self.assertRaisesRegex(ValueError, "at least three"):
+            part.frustum("z", (0.0, 0.0), 0.0, 1.0, 0.2, 0.2, 2, "NC_JP_metal")
 
     def test_wheel_nodes_match_unity_traffic_lookup_contract(self):
         for vehicle in (kit.car("sedan"), kit.pickup(), kit.bus()):
