@@ -1425,7 +1425,7 @@ def japan_catalog(seed=0):
         jp_street_tree(),
         jp_bus_stop(),
         jp_bench(),
-        jp_bicycle(),
+        jp_city_bicycle(),
         jp_street_lamp(),
         jp_traffic_signal(),
         jp_overhead_wires(),
