@@ -85,6 +85,31 @@ namespace NeonCity.Editor
             EditorUtility.DisplayDialog("NeonCity Asset Import", summary, "OK");
         }
 
+        /// <summary>
+        /// Deterministic entry point for automated EditMode integration tests and editor tooling.
+        /// Creates the prefab using the same import path as the menu command.
+        /// </summary>
+        public static void BuildPrefabForValidation(string glbPath)
+        {
+            if (string.IsNullOrWhiteSpace(glbPath))
+                throw new ArgumentException("A GLB asset path is required.", nameof(glbPath));
+
+            EnsureOutputFolder();
+            Scene previewScene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                if (!BuildPrefab(glbPath, previewScene))
+                    throw new InvalidOperationException("NeonCity prefab import did not produce an asset: " + glbPath);
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(previewScene);
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
         static bool BuildPrefab(string glbPath, Scene previewScene)
         {
             string sidecarPath = Path.ChangeExtension(glbPath, ".neoncity.json");
