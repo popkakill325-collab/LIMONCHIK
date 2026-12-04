@@ -202,30 +202,12 @@ def export_probe(part, export_yup, output_path):
 
 
 def main():
-    wheels = kit.Part("JP_CityBicycle_01__Wheels")
-    x, front_y, rear_y, wheel_z = 0.16, -0.70, 0.70, 0.36
-    for y in (front_y, rear_y):
-        wheels.torus_x((x, y, wheel_z), 0.335, 0.038, "NC_JP_bike_rubber", 20, 6)
-        wheels.frustum("x", (y, wheel_z), 0.02, 0.30, 0.055, 0.055, 10, "NC_JP_metal")
-        for spoke in range(4):
-            angle_a = 2.0 * math.pi * spoke / 8.0
-            angle_b = angle_a + math.pi
-            start = (x, y + 0.30 * math.cos(angle_a), wheel_z + 0.30 * math.sin(angle_a))
-            end = (x, y + 0.30 * math.cos(angle_b), wheel_z + 0.30 * math.sin(angle_b))
-            wheels.rod(start, end, 0.008, "NC_JP_metal", 6)
+    bicycle = kit.jp_city_bicycle()
+    wheels = next(part for part in bicycle.parts if part.name == "Wheels")
+    drivetrain = next(part for part in bicycle.parts if part.name == "Drivetrain")
 
-    drivetrain = kit.Part("JP_CityBicycle_01__Drivetrain")
-    drivetrain.frustum("x", (0.02, 0.39), 0.0, 0.32, 0.17, 0.17, 16, "NC_JP_metal")
-    drivetrain.rod((x, 0.02, 0.12), (x, 0.02, 0.66), 0.022, "NC_JP_metal", 8)
-
-    awning = kit.Part("JP_ShopHouse__Shop_Awning")
-    awning.box(-0.08, -1.05, 3.05, 5.08, -0.06, 3.24, "NC_JP_shop_green")
-    awning.box(-0.08, -1.05, 3.24, 5.08, -0.06, 3.32, "NC_JP_shop_cream")
-    for offset in (0.18, 1.38, 2.58, 3.78):
-        awning.box(
-            offset, -1.08, 2.90, offset + 0.52, -1.02, 3.06,
-            "NC_JP_shop_cream" if offset < 2.0 else "NC_JP_shop_green",
-        )
+    shop_house = kit.jp_shop_house()
+    awning = next(part for part in shop_house.parts if part.name == "Shop_Awning")
 
     source_total = 0
     triangulated_total = 0
