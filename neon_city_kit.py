@@ -1505,9 +1505,14 @@ def export_asset(asset, root, objs, out_dir, include_collider=True):
     saved = tuple(root.location)
     root.location = (0, 0, 0)
     glb_path = os.path.join(out_dir, root.name + ".glb")
-    bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
-                              export_apply=True, export_yup=True, export_materials="EXPORT", export_cameras=False, export_lights=False)
-    root.location = saved
+    try:
+        result = bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
+                                           export_apply=True, export_yup=True, export_materials="EXPORT",
+                                           export_cameras=False, export_lights=False)
+        if "FINISHED" not in result or not os.path.isfile(glb_path):
+            raise RuntimeError("GLB export did not finish successfully: " + root.name)
+    finally:
+        root.location = saved
     manifest_path = os.path.join(out_dir, root.name + ".neoncity.json")
     with open(manifest_path, "w", encoding="utf-8") as manifest_file:
         json.dump(asset_manifest(asset, include_collider), manifest_file, ensure_ascii=False, indent=2)
