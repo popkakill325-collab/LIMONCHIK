@@ -145,7 +145,7 @@ namespace NeonCity.Editor
                 visualRoot.transform.localPosition = Vector3.zero;
                 visualRoot.transform.localRotation = Quaternion.identity;
                 visualRoot.transform.localScale = Vector3.one;
-                ApplyUrpMaterials(visualRoot);
+                ApplyUrpMaterials(visualRoot, manifest);
 
                 Dictionary<string, Transform> nodes = BuildNodeLookup(visualRoot.transform);
                 ValidateManifestNodes(manifest, nodes);
@@ -192,8 +192,11 @@ namespace NeonCity.Editor
 
         const string MaterialFolder = "Assets/NeonCity/Generated/Materials";
 
-        static void ApplyUrpMaterials(GameObject visualRoot)
+        static void ApplyUrpMaterials(GameObject visualRoot, NeonCityAssetManifest manifest)
         {
+            var palette = new Dictionary<string, NeonCityAssetMaterial>(StringComparer.Ordinal);
+            foreach (NeonCityAssetMaterial definition in manifest.materials)
+                palette.Add(definition.name, definition);
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             if (urpLit == null)
                 throw new InvalidOperationException("URP/Lit shader is unavailable; verify the project's URP package and pipeline asset.");
@@ -214,6 +217,9 @@ namespace NeonCity.Editor
                     if (source == null)
                         throw new InvalidDataException("FBX contains an empty material slot: " + renderer.name);
 
+                    if (!palette.TryGetValue(source.name, out NeonCityAssetMaterial definition))
+                        throw new InvalidDataException("FBX material is missing from sidecar palette: " + source.name);
+
                     string materialPath = MaterialFolder + "/" + SanitizeFileName(source.name) + ".mat";
                     Material target = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
                     if (target == null)
@@ -227,7 +233,7 @@ namespace NeonCity.Editor
                         target.shader = urpLit;
                     }
 
-                    CopyFbxMaterialToUrp(source, target);
+                    CopyFbxMaterialToUrp(source, target, definition);
                     EditorUtility.SetDirty(target);
                     urpMaterials[materialIndex] = target;
                 }
@@ -237,19 +243,12 @@ namespace NeonCity.Editor
 
         }
 
-        static void CopyFbxMaterialToUrp(Material source, Material target)
+        static void CopyFbxMaterialToUrp(Material source, Material target, NeonCityAssetMaterial definition)
         {
-            Color baseColor = source.HasProperty("_Color")
-                ? source.GetColor("_Color")
-                : source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
+            Color baseColor = new Color(definition.baseColor[0], definition.baseColor[1], definition.baseColor[2], 1f);
             target.SetColor("_BaseColor", baseColor);
-
-            float metallic = source.HasProperty("_Metallic") ? source.GetFloat("_Metallic") : 0f;
-            target.SetFloat("_Metallic", metallic);
-            float smoothness = source.HasProperty("_Glossiness")
-                ? source.GetFloat("_Glossiness")
-                : source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : 0.5f;
-            target.SetFloat("_Smoothness", smoothness);
+            target.SetFloat("_Metallic", definition.metallic);
+            target.SetFloat("_Smoothness", 1f - definition.roughness);
 
             if (source.HasProperty("_MainTex") && target.HasProperty("_BaseMap"))
             {
@@ -262,9 +261,7 @@ namespace NeonCity.Editor
             if (source.HasProperty("_BumpMap") && target.HasProperty("_BumpMap"))
                 target.SetTexture("_BumpMap", source.GetTexture("_BumpMap"));
 
-            Color emission = source.HasProperty("_EmissionColor")
-                ? source.GetColor("_EmissionColor")
-                : Color.black;
+            Color emission = baseColor * definition.emission;
             target.SetColor("_EmissionColor", emission);
             if (emission.maxColorComponent > 0.0001f)
                 target.EnableKeyword("_EMISSION");

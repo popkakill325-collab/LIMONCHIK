@@ -18,7 +18,7 @@ Copy FBX and matching sidecar into `Assets/NeonCity/Source/JapanStreet/`, allow 
 The editor importer enforces global scale 1, readable mesh data for collider construction, imported normals, mesh compression off and material import enabled. It validates sidecar node names, applies collider metadata and adds `NeonCityAssetDescriptor`.
 
 ## Materials / URP
-FBX carries material slots and supported material properties from Blender. Unity's native importer reads them, then the NeonCity editor importer creates shared URP/Lit material assets and transfers base color, metallic, smoothness, emission and any supported base/normal textures. Generated materials are stored in `Assets/NeonCity/Generated/Materials/`; renderers in generated prefabs reference those shared materials. The integration test rejects missing material slots and non-URP shaders.
+The FBX preserves ordered material slots. The matching sidecar carries the authoritative palette (base color, roughness, metallic and emission), avoiding loss from FBX's limited PBR material model. The editor importer maps FBX slots by material name, creates shared URP/Lit material assets from the sidecar values, and retains supported base/normal textures if present. Generated materials are stored in `Assets/NeonCity/Generated/Materials/`; renderers in generated prefabs reference those shared materials. The integration test rejects missing material slots and non-URP shaders.
 
 ## Collider contract
 - Box center/size convert Blender Z-up to Unity Y-up: position `(x, z, -y)`, size `(sx, sz, sy)`.

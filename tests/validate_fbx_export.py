@@ -18,8 +18,24 @@ def validate(path):
     if m.get("units") != "meters" or m.get("unityUnitsPerMeter") != 1.0: fail(side, "asset is not meter-based")
     parts = m.get("parts")
     if not isinstance(parts,list) or not parts: fail(side,"parts must be non-empty")
+    materials = m.get("materials")
+    if not isinstance(materials,list) or not materials: fail(side,"materials palette must be non-empty")
+    palette = set()
+    for material in materials:
+        name = material.get("name")
+        color = material.get("baseColor")
+        if not isinstance(name,str) or not name or name in palette: fail(side,"missing/duplicate material name")
+        if not isinstance(color,list) or len(color)!=3 or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in color): fail(side,"invalid baseColor: "+str(name))
+        for key in ("roughness","metallic","emission"):
+            value=material.get(key)
+            if not isinstance(value,(int,float)) or not math.isfinite(value): fail(side,"invalid "+key+": "+str(name))
+        if not 0<=material["roughness"]<=1 or not 0<=material["metallic"]<=1 or material["emission"]<0: fail(side,"out-of-range PBR values: "+str(name))
+        palette.add(name)
     names=[p.get("nodeName") for p in parts]
     if any(not isinstance(n,str) or not n for n in names) or len(names)!=len(set(names)): fail(side,"missing/duplicate node names")
+    for part in parts:
+        slots=part.get("materials")
+        if not isinstance(slots,list) or not slots or not set(slots).issubset(palette): fail(side,"part references missing material palette entries")
     bounds=m.get("bounds",{})
     for k in ("min","max","size"):
         v=bounds.get(k)

@@ -2164,8 +2164,22 @@ def asset_manifest(asset, include_collider=True):
             "size": [bounds_max[i] - bounds_min[i] for i in range(3)]
         },
         "parts": [
-            {"sourceName": part.name, "nodeName": asset.name + "__" + part.name}
+            {
+                "sourceName": part.name,
+                "nodeName": asset.name + "__" + part.name,
+                "materials": list(part.mats)
+            }
             for part in asset.parts if part.faces
+        ],
+        "materials": [
+            {
+                "name": name,
+                "baseColor": [float(value) for value in MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.8, 0, 0))[0]],
+                "roughness": float(MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.8, 0, 0))[1]),
+                "metallic": float(MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.8, 0, 0))[2]),
+                "emission": float(MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.8, 0, 0))[3])
+            }
+            for name in sorted({material for part in asset.parts if part.faces for material in part.mats})
         ]
     }
     if asset.lot_size is not None:

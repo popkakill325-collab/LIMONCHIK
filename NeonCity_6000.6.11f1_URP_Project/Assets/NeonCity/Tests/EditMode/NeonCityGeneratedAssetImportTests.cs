@@ -143,6 +143,7 @@ namespace NeonCity.Tests
                         "Prefab root must remain metric and unscaled: " + manifest.assetName);
 
                     Renderer[] prefabRenderers = prefab.GetComponentsInChildren<Renderer>(true);
+                    Assert.That(manifest.materials, Is.Not.Empty, "Sidecar PBR palette is missing: " + manifest.assetName);
                     Assert.That(prefabRenderers.Length, Is.GreaterThan(0), "Prefab has no renderers: " + manifest.assetName);
                     foreach (Renderer renderer in prefabRenderers)
                     {
