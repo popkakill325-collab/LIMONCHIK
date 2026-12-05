@@ -36,7 +36,7 @@ ChunkGenerator создаёт данные чанка, а ChunkBuilder один 
 
 Текущая сетка использует WorldMath.CH = 480 и условный масштаб 0.2 м на единицу мира: один чанк ≈96 м. Карта по умолчанию 15×15 чанков, примерно 1.44×1.44 км = **2.07 км²** (225 prefab-чанков). Диапазон можно уменьшить для быстрых тестовых Bake.
 
-Bake сохраняет геометрию и игровые данные, а не lightmap. Unity glTFast 6.19.0 включён в Packages/manifest.json: положи `.glb` в Assets — импортёр создаст Unity asset/prefab. Для `.gltf` рядом должны лежать исходные `.bin` и текстуры с сохранением относительных путей. Импортированные prefab-модели назначай в WorldConfig; они попадут в запечённые чанки как зависимости.
+Bake сохраняет геометрию и игровые данные, а не lightmap. Для японских модульных ассетов используется FBX и штатный Unity Model Importer: положи `.fbx` вместе с `.neoncity.json` в `Assets/NeonCity/Source/JapanStreet`, затем выполни `Tools → NeonCity → Build Prefabs From Selected FBXs`. Дополнительный glTF/FBX importer package не требуется. Импортированные prefab-модели назначай в WorldConfig; они попадут в запечённые чанки как зависимости.
 
 ## Runtime streaming
 
