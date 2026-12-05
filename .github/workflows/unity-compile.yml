@@ -4,6 +4,7 @@ on:
   # Pushes run compile + ChunkStreamer PlayMode against a compatible cached bake.
   # A push commit marked [full-validation] also runs the complete bake/build gate once.
   # A cache miss falls back to EditMode; dispatch rebuilds the bake and runs full validation.
+  # Clean-import setup also restores TMP Essential Resources required by the serialized vehicle dashboard.
   push:
     branches:
       - main
