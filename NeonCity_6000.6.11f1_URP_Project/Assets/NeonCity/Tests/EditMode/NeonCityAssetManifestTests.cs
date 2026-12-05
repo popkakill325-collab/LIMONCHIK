@@ -16,7 +16,7 @@ namespace NeonCity.Tests
             "\"pivot\":{\"type\":\"front_left_lot_corner\",\"localPosition\":[0,0,0]}," +
             "\"bounds\":{\"min\":[-0.1,-0.2,0],\"max\":[5.1,10.2,9],\"size\":[5.2,10.4,9]}," +
             "\"lotSizeMeters\":[5,10]," +
-            "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\"}]," +
+            "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}],\"materials\":[{\"name\":\"NC_test\",\"baseColor\":[0.5,0.5,0.5],\"roughness\":0.8,\"metallic\":0,\"emission\":0}]," +
             "\"collider\":{\"type\":\"box\",\"center\":[2.5,5,4.5],\"size\":[5,10,9]}}";
 
         const string ValidModuleJson =
@@ -145,9 +145,9 @@ namespace NeonCity.Tests
         public void DuplicateNodeNamesAreRejected()
         {
             string json = ValidBoxManifest.Replace(
-                "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\"}]",
+                "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}]",
                 "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\"}," +
-                "{\"sourceName\":\"Roof\",\"nodeName\":\"JP_TestShop__Walls\"}]");
+                "{\"sourceName\":\"Roof\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}]");
             bool parsed = NeonCityAssetManifest.TryParse(json, out _, out string error);
 
             Assert.That(parsed, Is.False);

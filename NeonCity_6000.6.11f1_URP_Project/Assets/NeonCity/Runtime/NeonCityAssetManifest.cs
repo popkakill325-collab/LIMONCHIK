@@ -89,6 +89,21 @@ namespace NeonCity
                 (lotSizeMeters.Length != 2 || !IsFinite(lotSizeMeters[0]) ||
                  !IsFinite(lotSizeMeters[1]) || lotSizeMeters[0] <= 0f || lotSizeMeters[1] <= 0f))
                 return Fail("lotSizeMeters must contain two positive finite values.", out error);
+            if (materials == null || materials.Length == 0)
+                return Fail("At least one material definition is required.", out error);
+            var materialNames = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < materials.Length; i++)
+            {
+                NeonCityAssetMaterial material = materials[i];
+                if (material == null || string.IsNullOrWhiteSpace(material.name) || !materialNames.Add(material.name))
+                    return Fail("Material definitions contain a missing or duplicate name.", out error);
+                if (!IsVector3(material.baseColor) ||
+                    !IsFinite(material.roughness) || material.roughness < 0f || material.roughness > 1f ||
+                    !IsFinite(material.metallic) || material.metallic < 0f || material.metallic > 1f ||
+                    !IsFinite(material.emission) || material.emission < 0f)
+                    return Fail("Material definition contains invalid PBR values: " + material.name, out error);
+            }
+
             if (parts == null || parts.Length == 0)
                 return Fail("At least one renderable part is required.", out error);
 
@@ -106,21 +121,6 @@ namespace NeonCity
                     if (!materialNames.Contains(parts[i].materials[materialIndex]))
                         return Fail("Part references an unknown material: " + parts[i].materials[materialIndex], out error);
                 }
-            }
-
-            if (materials == null || materials.Length == 0)
-                return Fail("At least one material definition is required.", out error);
-            var materialNames = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < materials.Length; i++)
-            {
-                NeonCityAssetMaterial material = materials[i];
-                if (material == null || string.IsNullOrWhiteSpace(material.name) || !materialNames.Add(material.name))
-                    return Fail("Material definitions contain a missing or duplicate name.", out error);
-                if (!IsVector3(material.baseColor) ||
-                    !IsFinite(material.roughness) || material.roughness < 0f || material.roughness > 1f ||
-                    !IsFinite(material.metallic) || material.metallic < 0f || material.metallic > 1f ||
-                    !IsFinite(material.emission) || material.emission < 0f)
-                    return Fail("Material definition contains invalid PBR values: " + material.name, out error);
             }
 
             if (collider == null)
