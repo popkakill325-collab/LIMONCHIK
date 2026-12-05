@@ -70,16 +70,16 @@ jobs:
       - name: Install pinned Blender 4.5.17
         env:
           BLENDER_VERSION: 4.5.17
-          BLENDER_SHA256: b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0b8d
+          BLENDER_SHA256: 194e6d68b1b2c8f94791965eb567f276d96ea3938fbfe3e11482e66179e006df
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libegl-mesa0 libgl1
-          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          url="https://download.blender.org/release/Blender4.5/${archive}"
+          archive="blender-${BLENDER_VERSION}-stable+v45.2f5ec98689b8-linux.x86_64-release.tar.xz"
+          url="https://cdn.builder.blender.org/download/daily/${archive}"
           curl --fail --location --retry 3 "${url}" --output "${RUNNER_TEMP}/${archive}"
           echo "${BLENDER_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check -
           tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
-          blender_dir="${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64"
+          blender_dir="${RUNNER_TEMP}/${archive%.tar.xz}"
           echo "${blender_dir}" >> "${GITHUB_PATH}"
           export PATH="${blender_dir}:${PATH}"
           command -v blender
@@ -98,7 +98,7 @@ jobs:
           EGL_PLATFORM=surfaceless blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview >"$log" 2>&1
           cat "$log"
           if grep -Eq 'WARNING: Mesh .* is not valid, and may be exported wrongly' "$log"; then
-            echo "::error::Blender glTF exporter repaired invalid mesh data; inspect the warnings above."
+            echo "::error::Blender FBX exporter reported invalid mesh data; inspect the warnings above."
             exit 1
           fi
 
