@@ -37,7 +37,7 @@ def main():
     remaining = [fbx for fbx in fbxs if fbx.stem not in isolated_batches]
     selected.extend(
         fbx for index, fbx in enumerate(remaining)
-        if 2 + (index % BATCH_COUNT) == batch
+        if index % BATCH_COUNT == batch
     )
     if not selected:
         raise SystemExit("Batch {} is empty".format(batch))
