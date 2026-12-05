@@ -68,15 +68,15 @@ namespace NeonCity.Tests
             if (!Directory.Exists(absoluteSourceFolder))
                 Assert.Ignore("No generated Japanese FBX artifact was injected into this Unity test run.");
 
-            string[] allGlbPaths = Directory.GetFiles(absoluteSourceFolder, "*.fbx")
+            string[] allFbxPaths = Directory.GetFiles(absoluteSourceFolder, "*.fbx")
                 .Select(path => SourceFolder + "/" + Path.GetFileName(path))
                 .OrderBy(path => path, System.StringComparer.Ordinal)
                 .ToArray();
 
-            if (allGlbPaths.Length == 0)
+            if (allFbxPaths.Length == 0)
                 Assert.Ignore("Japanese FBX artifact contains no .fbx files.");
 
-            string[] fbxPaths = allGlbPaths;
+            string[] fbxPaths = allFbxPaths;
             Assert.That(fbxPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
             Assert.That(fbxPaths.Length, Is.LessThanOrEqualTo(4),
                 "At most four staged assets may be imported by one Unity Editor process.");
@@ -109,11 +109,11 @@ namespace NeonCity.Tests
                         out NeonCityAssetManifest manifest,
                         out string parseError), Is.True, parseError);
 
-                    GameObject importedGlb = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-                    Assert.That(importedGlb, Is.Not.Null,
-                        "glTFast did not expose a GameObject for " + fbxPath);
+                    GameObject importedFbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+                    Assert.That(importedFbx, Is.Not.Null,
+                        "Unity's native FBX ModelImporter did not expose a GameObject for " + fbxPath);
 
-                    Transform[] importedNodes = importedGlb.GetComponentsInChildren<Transform>(true);
+                    Transform[] importedNodes = importedFbx.GetComponentsInChildren<Transform>(true);
                     var importedNodeNames = new HashSet<string>(
                         importedNodes.Select(transform => transform.name),
                         System.StringComparer.Ordinal);
