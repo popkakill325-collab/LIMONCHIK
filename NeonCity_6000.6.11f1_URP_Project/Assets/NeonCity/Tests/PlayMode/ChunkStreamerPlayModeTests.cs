@@ -42,6 +42,15 @@ namespace NeonCity.Tests
             Assert.That(streamer.enabled, Is.True, "ChunkStreamer was disabled during Awake.");
             Assert.That(streamer.config, Is.Not.Null, "WorldConfig is not assigned.");
             Assert.That(streamer.target, Is.Not.Null, "Streaming target is not assigned.");
+            Assert.That(streamer.ChunkSize, Is.EqualTo(96f),
+                "A runtime chunk must occupy exactly 96 Unity units (meters).");
+            Assert.That(streamer.transform.lossyScale, Is.EqualTo(Vector3.one),
+                "The world root must remain at unit scale; do not scale the city to convert units.");
+            Assert.That(
+                WorldMath.CH,
+                Is.EqualTo(streamer.ChunkSize).Within(0.0001f),
+                "Generator and runtime use the same 96-meter chunk size.");
+            Assert.That(WorldMath.S, Is.EqualTo(48f), "Road grid spacing must be 48 meters.");
 
             BakedCityManifest manifest = streamer.config.bakedCity;
             Assert.That(manifest, Is.Not.Null, "The scene's WorldConfig has no baked manifest.");
@@ -96,6 +105,21 @@ namespace NeonCity.Tests
                 MeshRenderer[] renderers = view.GetComponentsInChildren<MeshRenderer>(true);
                 Assert.That(renderers.Length, Is.GreaterThan(0),
                     "Chunk " + pair.Key + " has no render geometry.");
+
+                MeshFilter terrainFilter = null;
+                foreach (MeshFilter filter in view.GetComponentsInChildren<MeshFilter>(true))
+                    if (filter != null && filter.gameObject.name == "surf_Terrain")
+                    {
+                        terrainFilter = filter;
+                        break;
+                    }
+
+                Assert.That(terrainFilter, Is.Not.Null,
+                    "Chunk " + pair.Key + " has no terrain mesh.");
+                Assert.That(terrainFilter.sharedMesh.bounds.size.x, Is.EqualTo(96f).Within(0.01f),
+                    "Chunk " + pair.Key + " terrain width must be 96 meters.");
+                Assert.That(terrainFilter.sharedMesh.bounds.size.z, Is.EqualTo(96f).Within(0.01f),
+                    "Chunk " + pair.Key + " terrain depth must be 96 meters.");
 
                 MeshCollider[] colliders = view.GetComponentsInChildren<MeshCollider>(true);
                 bool hasUsableCollision = false;

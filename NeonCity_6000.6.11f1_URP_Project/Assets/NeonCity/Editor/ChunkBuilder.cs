@@ -64,7 +64,7 @@ namespace NeonCity
             float z1 = z0 + CH;
 
             // 1. Рельеф. Сетка привязана к мировым координатам — границы чанков совпадают.
-            Surf(SurfaceKind.Terrain).mb.Grid(Ground, x0, z0, x1, z1, 20f, 0f);
+            Surf(SurfaceKind.Terrain).mb.Grid(Ground, x0, z0, x1, z1, 4f, 0f);
             yield return null;
 
             // 2. Дороги и разметка.
@@ -78,7 +78,7 @@ namespace NeonCity
             foreach (var block in data.blocks)
             {
                 Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk)
-                    .mb.Grid(Ground, block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 20f, .1f);
+                    .mb.Grid(Ground, block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
             }
             yield return null;
 
@@ -88,7 +88,7 @@ namespace NeonCity
                 if (surface >= 0)
                 {
                     Surf((SurfaceKind)surface).mb.Grid(
-                        Ground, lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 20f, .15f);
+                        Ground, lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 4f, 0.03f);
                 }
             }
             yield return null;
@@ -178,40 +178,40 @@ namespace NeonCity
             float p1 = roadLine.pos + roadLine.halfW;
 
             if (roadLine.alongZ)
-                road.Grid(Ground, p0, roadLine.from, p1, roadLine.to, 10f, .05f);
+                road.Grid(Ground, p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
             else
-                road.Grid(Ground, roadLine.from, p0, roadLine.to, p1, 10f, .055f);
+                road.Grid(Ground, roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
 
-            for (float p = roadLine.from; p < roadLine.to; p += 20f)
+            for (float p = roadLine.from; p < roadLine.to; p += 4f)
             {
-                float middle = p + 5f;
+                float middle = p + 1f;
 
                 // Разметка не заходит в зону перекрёстков.
                 if (roadLine.alongZ)
                 {
                     int j = NearZ(middle);
-                    if (Mathf.Abs(middle - LnZ(j)) < Rw(j) + 8f) continue;
+                    if (Mathf.Abs(middle - LnZ(j)) < Rw(j) + 1.6f) continue;
                 }
                 else
                 {
                     int i = NearX(middle);
-                    if (Mathf.Abs(middle - LnX(i)) < Rw(i) + 8f) continue;
+                    if (Mathf.Abs(middle - LnX(i)) < Rw(i) + 1.6f) continue;
                 }
 
                 if (roadLine.highway)
                 {
-                    Line(yellow, roadLine, -2f, 1f, p, 20f);
-                    Line(yellow, roadLine, 1f, 1f, p, 20f);
+                    Line(yellow, roadLine, -0.4f, 0.2f, p, 4f);
+                    Line(yellow, roadLine, 0.2f, 0.2f, p, 4f);
                 }
                 else
                 {
-                    Line(yellow, roadLine, -1f, 2f, p, 10f);
+                    Line(yellow, roadLine, -0.2f, 0.4f, p, 2f);
                 }
 
-                if (roadLine.halfW > 30f)
+                if (roadLine.halfW > 6f)
                 {
-                    foreach (float offset in new[] { -20f, 20f, -(roadLine.halfW - 4f), roadLine.halfW - 4f })
-                        Line(white, roadLine, offset - .5f, 1f, p, 10f);
+                    foreach (float offset in new[] { -4f, 4f, -(roadLine.halfW - 0.8f), roadLine.halfW - 0.8f })
+                        Line(white, roadLine, offset - 0.1f, 0.2f, p, 2f);
                 }
             }
         }
@@ -219,9 +219,9 @@ namespace NeonCity
         static void Line(MeshBuilder mb, RoadLine road, float offset, float width, float start, float length)
         {
             if (road.alongZ)
-                Flat(mb, road.pos + offset, start, road.pos + offset + width, start + length, .12f);
+                Flat(mb, road.pos + offset, start, road.pos + offset + width, start + length, 0.024f);
             else
-                Flat(mb, start, road.pos + offset, start + length, road.pos + offset + width, .12f);
+                Flat(mb, start, road.pos + offset, start + length, road.pos + offset + width, 0.024f);
         }
 
         // ---------------------------------------------------------------- buildings
@@ -252,10 +252,10 @@ namespace NeonCity
             // One simplified combined collision mesh per chunk; rendering meshes stay separate.
             buildingCollider.Box(
                 center.x,
-                building.baseY - 3f,
+                building.baseY - 0.6f,
                 center.y,
                 building.rect.w,
-                building.height + 3f,
+                building.height + 0.6f,
                 building.rect.d);
 
             if (building.house && cfg.housePrefabs != null && cfg.housePrefabs.Length > 0)
@@ -268,7 +268,7 @@ namespace NeonCity
                         new Vector3(center.x, building.baseY, center.y),
                         Quaternion.Euler(0f, 90f * (building.colorIdx % 4), 0f),
                         root);
-                    houseInstance.transform.localScale = housePrefab.transform.localScale / cfg.worldScale;
+                    houseInstance.transform.localScale = housePrefab.transform.localScale;
                     return;
                 }
             }
@@ -317,7 +317,7 @@ namespace NeonCity
                             module.roof,
                             new Vector3(center.x, building.baseY + building.height, center.y),
                             0f,
-                            new Vector3(building.rect.w, 1f, building.rect.d),
+                            new Vector3(building.rect.w, 0.2f, building.rect.d),
                             root);
                     }
 
@@ -333,10 +333,10 @@ namespace NeonCity
             Layer body = L(key, () => cfg.Building(building.tall, building.colorIdx));
             body.mb.Box(
                 center.x,
-                building.baseY - 3f,
+                building.baseY - 0.6f,
                 center.y,
                 building.rect.w,
-                building.height + 3f,
+                building.height + 0.6f,
                 building.rect.d);
 
             AddBuildingWindows(building);
@@ -348,9 +348,9 @@ namespace NeonCity
                     center.x,
                     building.baseY + building.height,
                     center.y,
-                    building.rect.w + 2f,
-                    building.rect.d + 2f,
-                    9f);
+                    building.rect.w + 0.4f,
+                    building.rect.d + 0.4f,
+                    1.8f);
             }
 
             if (building.storefrontSide >= 0)
@@ -363,11 +363,11 @@ namespace NeonCity
                 "building_windows",
                 () => cfg.Flat("building_windows", "#263e56")).mb;
 
-            const float windowHeight = 3.2f;
-            const float windowWidthLimit = 4.2f;
+            const float windowHeight = 0.64f;
+            const float windowWidthLimit = 0.84f;
 
-            int countX = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / 13f), 1, 10);
-            int countZ = Mathf.Clamp(Mathf.FloorToInt(building.rect.d / 13f), 1, 10);
+            int countX = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / 2.6f), 1, 10);
+            int countZ = Mathf.Clamp(Mathf.FloorToInt(building.rect.d / 2.6f), 1, 10);
             float stepX = building.rect.w / (countX + 1f);
             float stepZ = building.rect.d / (countZ + 1f);
             float widthX = Mathf.Min(windowWidthLimit, stepX * .46f);
@@ -376,8 +376,8 @@ namespace NeonCity
             int floors = Mathf.Max(1, building.floors);
             for (int floor = 0; floor < floors; floor++)
             {
-                float y = building.baseY + floor * FL + 3.1f;
-                if (y + windowHeight > building.baseY + building.height - .8f) continue;
+                float y = building.baseY + floor * FL + 0.62f;
+                if (y + windowHeight > building.baseY + building.height - 0.16f) continue;
 
                 bool skipFront = floor == 0 && building.storefrontSide == 0;
                 bool skipBack = floor == 0 && building.storefrontSide == 1;
@@ -389,9 +389,9 @@ namespace NeonCity
                     float x = building.rect.x + i * stepX;
 
                     if (!skipFront)
-                        WindowOnZ(windows, x, y, building.rect.z - .035f, widthX, windowHeight, Vector3.back);
+                        WindowOnZ(windows, x, y, building.rect.z - 0.007f, widthX, windowHeight, Vector3.back);
                     if (!skipBack)
-                        WindowOnZ(windows, x, y, building.rect.Top + .035f, widthX, windowHeight, Vector3.forward);
+                        WindowOnZ(windows, x, y, building.rect.Top + 0.007f, widthX, windowHeight, Vector3.forward);
                 }
 
                 for (int i = 1; i <= countZ; i++)
@@ -399,9 +399,9 @@ namespace NeonCity
                     float z = building.rect.z + i * stepZ;
 
                     if (!skipLeft)
-                        WindowOnX(windows, building.rect.x - .035f, y, z, widthZ, windowHeight, Vector3.left);
+                        WindowOnX(windows, building.rect.x - 0.007f, y, z, widthZ, windowHeight, Vector3.left);
                     if (!skipRight)
-                        WindowOnX(windows, building.rect.Right + .035f, y, z, widthZ, windowHeight, Vector3.right);
+                        WindowOnX(windows, building.rect.Right + 0.007f, y, z, widthZ, windowHeight, Vector3.right);
                 }
             }
         }
@@ -437,12 +437,12 @@ namespace NeonCity
                 () => cfg.Flat("roof_edge", "#c5c7d2")).mb;
 
             Vector2 center = building.rect.Center;
-            float y = building.baseY + building.height - 1.4f;
+            float y = building.baseY + building.height - 0.28f;
 
-            edge.Box(center.x, y, building.rect.z + .5f, building.rect.w + 1f, 1.4f, 1f);
-            edge.Box(center.x, y, building.rect.Top - .5f, building.rect.w + 1f, 1.4f, 1f);
-            edge.Box(building.rect.x + .5f, y, center.y, 1f, 1.4f, building.rect.d);
-            edge.Box(building.rect.Right - .5f, y, center.y, 1f, 1.4f, building.rect.d);
+            edge.Box(center.x, y, building.rect.z + 0.1f, building.rect.w + 0.2f, 0.28f, 0.2f);
+            edge.Box(center.x, y, building.rect.Top - 0.1f, building.rect.w + 0.2f, 0.28f, 0.2f);
+            edge.Box(building.rect.x + 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
+            edge.Box(building.rect.Right - 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
         }
 
         void StorefrontFallback(BuildingData building)
@@ -454,10 +454,10 @@ namespace NeonCity
 
             switch (building.storefrontSide)
             {
-                case 0: pz = building.rect.z - .25f; break;
-                case 1: pz = building.rect.Top + .25f; break;
-                case 2: px = building.rect.x - .25f; break;
-                default: px = building.rect.Right + .25f; break;
+                case 0: pz = building.rect.z - 0.05f; break;
+                case 1: pz = building.rect.Top + 0.05f; break;
+                case 2: px = building.rect.x - 0.05f; break;
+                default: px = building.rect.Right + 0.05f; break;
             }
 
             float length = alongX ? building.rect.w : building.rect.d;
@@ -467,16 +467,16 @@ namespace NeonCity
                 () => cfg.StoreSign(building.storefrontType)).mb;
 
             glass.Box(
-                px, building.baseY + 1.2f, pz,
-                alongX ? length : .5f,
-                FL - 3.6f,
-                alongX ? .5f : length);
+                px, building.baseY + 0.24f, pz,
+                alongX ? length : 0.1f,
+                FL - 0.72f,
+                alongX ? 0.1f : length);
 
             sign.Box(
-                px, building.baseY + FL - 2.4f, pz,
-                alongX ? length : .8f,
-                2.4f,
-                alongX ? .8f : length);
+                px, building.baseY + FL - 0.48f, pz,
+                alongX ? length : 0.16f,
+                0.48f,
+                alongX ? 0.16f : length);
         }
 
         // ---------------------------------------------------------------- trees
@@ -493,7 +493,7 @@ namespace NeonCity
                 tree.species < cfg.treePrefabs.Length &&
                 cfg.treePrefabs[tree.species] != null)
             {
-                Spawn(cfg.treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale / cfg.worldScale, root);
+                Spawn(cfg.treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale, root);
                 return;
             }
 
@@ -504,21 +504,21 @@ namespace NeonCity
                 () => cfg.Flat("crown" + tree.species, CrownHex[Mathf.Abs(tree.species) % CrownHex.Length])).mb;
 
             Vector3 position = tree.pos;
-            trunk.Box(position.x, position.y, position.z, 3.2f * scale, 8f * scale, 3.2f * scale, tree.yaw);
+            trunk.Box(position.x, position.y, position.z, 0.64f * scale, 1.6f * scale, 0.64f * scale, tree.yaw);
 
             switch (tree.species)
             {
                 case 1:
-                    crown.Box(position.x, position.y + 5f * scale, position.z, 12f * scale, 9f * scale, 12f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 13f * scale, position.z, 7.2f * scale, 12f * scale, 7.2f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 1f * scale, position.z, 2.4f * scale, 1.8f * scale, 2.4f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 2.6f * scale, position.z, 1.44f * scale, 2.4f * scale, 1.44f * scale, tree.yaw);
                     break;
                 case 2:
-                    crown.Box(position.x, position.y + 9f * scale, position.z, 9f * scale, 8f * scale, 9f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 16f * scale, position.z, 5.2f * scale, 5f * scale, 5.2f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 1.8f * scale, position.z, 1.8f * scale, 1.6f * scale, 1.8f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 3.2f * scale, position.z, 1.04f * scale, 1f * scale, 1.04f * scale, tree.yaw);
                     break;
                 default:
-                    crown.Box(position.x, position.y + 7f * scale, position.z, 13f * scale, 8f * scale, 13f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 14f * scale, position.z, 8f * scale, 7f * scale, 8f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 1.4f * scale, position.z, 2.6f * scale, 1.6f * scale, 2.6f * scale, tree.yaw);
+                    crown.Box(position.x, position.y + 2.8f * scale, position.z, 1.6f * scale, 1.4f * scale, 1.6f * scale, tree.yaw);
                     break;
             }
         }
@@ -544,7 +544,7 @@ namespace NeonCity
                     prop.pos,
                     Quaternion.Euler(0f, prop.yaw, 0f),
                     root);
-                propInstance.transform.localScale = cfg.propPrefabs[kindIndex].transform.localScale / cfg.worldScale;
+                propInstance.transform.localScale = cfg.propPrefabs[kindIndex].transform.localScale;
                 return;
             }
 
@@ -554,29 +554,29 @@ namespace NeonCity
             switch (prop.kind)
             {
                 case PropKind.Lamp:
-                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, .8f, 15f, .8f);
-                    M("p_light", "#ffe9a0").Box(p.x, p.y + 15f, p.z, 3f, .8f, 1.6f);
+                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, 0.16f, 3f, 0.16f);
+                    M("p_light", "#ffe9a0").Box(p.x, p.y + 3f, p.z, 0.6f, 0.16f, 0.32f);
                     break;
 
                 case PropKind.Hydrant:
-                    M("p_red", "#d63a3a").Box(p.x, p.y, p.z, 1.6f, 3.5f, 1.6f, prop.yaw);
+                    M("p_red", "#d63a3a").Box(p.x, p.y, p.z, 0.32f, 0.7f, 0.32f, prop.yaw);
                     break;
 
                 case PropKind.Mailbox:
-                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 2f, 3.2f, 2f, prop.yaw);
+                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 0.4f, 0.64f, 0.4f, prop.yaw);
                     break;
 
                 case PropKind.PhoneBox:
-                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 3f, 8f, 3f, prop.yaw);
+                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 0.6f, 1.6f, 0.6f, prop.yaw);
                     break;
 
                 case PropKind.Bench:
-                    M("p_wood", "#8a5a2a").Box(p.x, p.y + 1f, p.z, 6f, 1.2f, 2.4f, prop.yaw);
-                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, 5.2f, 1f, 1.6f, prop.yaw);
+                    M("p_wood", "#8a5a2a").Box(p.x, p.y + 0.2f, p.z, 1.2f, 0.24f, 0.48f, prop.yaw);
+                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, 1.04f, 0.2f, 0.32f, prop.yaw);
                     break;
 
                 case PropKind.Bin:
-                    M("p_green", "#3a8a5a").Box(p.x, p.y, p.z, 2.6f, 4f, 2.6f, prop.yaw);
+                    M("p_green", "#3a8a5a").Box(p.x, p.y, p.z, 0.52f, 0.8f, 0.52f, prop.yaw);
                     break;
 
                 case PropKind.BusStop:
@@ -585,30 +585,30 @@ namespace NeonCity
                         MeshBuilder blue = M("p_blue", "#2a9de0");
                         MeshBuilder glass = M("p_glass", "#9fd8f0");
 
-                        blue.Box(p.x + 7f, p.y + 8f, p.z, 15f, .8f, 5f);
-                        dark.Box(p.x, p.y, p.z - 2f, .8f, 8f, .8f);
-                        dark.Box(p.x + 14f, p.y, p.z - 2f, .8f, 8f, .8f);
-                        glass.Box(p.x + 7f, p.y + 1f, p.z + 2.2f, 14f, 6.8f, .4f);
-                        M("p_wood", "#8a5a2a").Box(p.x + 7f, p.y, p.z + .5f, 8f, 1.2f, 1.6f);
+                        blue.Box(p.x + 1.4f, p.y + 1.6f, p.z, 3f, 0.16f, 1f);
+                        dark.Box(p.x, p.y, p.z - 0.4f, 0.16f, 1.6f, 0.16f);
+                        dark.Box(p.x + 2.8f, p.y, p.z - 0.4f, 0.16f, 1.6f, 0.16f);
+                        glass.Box(p.x + 1.4f, p.y + 0.2f, p.z + 0.44f, 2.8f, 1.36f, 0.08f);
+                        M("p_wood", "#8a5a2a").Box(p.x + 1.4f, p.y, p.z + 0.1f, 1.6f, 0.24f, 0.32f);
                         break;
                     }
 
                 case PropKind.ParkedCar:
                     {
                         string color = CarHex[Mathf.Abs(prop.colorIdx) % CarHex.Length];
-                        M("car" + prop.colorIdx, color).Box(p.x, p.y, p.z, 9f, 3.2f, 16f, prop.yaw);
-                        M("p_glass", "#9fd8f0").Box(p.x, p.y + 3.2f, p.z - .5f, 7.5f, 2.2f, 8f, prop.yaw);
+                        M("car" + prop.colorIdx, color).Box(p.x, p.y, p.z, 1.8f, 0.64f, 3.2f, prop.yaw);
+                        M("p_glass", "#9fd8f0").Box(p.x, p.y + 0.64f, p.z - 0.1f, 1.5f, 0.44f, 1.6f, prop.yaw);
                         break;
                     }
 
                 case PropKind.Container:
                     M("cont" + prop.colorIdx, CarHex[Mathf.Abs(prop.colorIdx) % CarHex.Length])
-                        .Box(p.x, p.y, p.z, 28f, 8f, 11f, prop.yaw);
+                        .Box(p.x, p.y, p.z, 5.6f, 1.6f, 2.2f, prop.yaw);
                     break;
 
                 case PropKind.Planter:
-                    M("p_stone", "#7b8098").Box(p.x, p.y, p.z, 24f, 3f, 24f);
-                    M("p_green", "#3e9a4c").Box(p.x, p.y + 3f, p.z, 20f, .6f, 20f);
+                    M("p_stone", "#7b8098").Box(p.x, p.y, p.z, 4.8f, 0.6f, 4.8f);
+                    M("p_green", "#3e9a4c").Box(p.x, p.y + 0.6f, p.z, 4f, 0.12f, 4f);
                     break;
             }
         }
