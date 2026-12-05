@@ -35,15 +35,11 @@ namespace NeonCity
         [Range(2, 6)]
         public int unloadRadius = 2;
 
-        [Tooltip("Мировой масштаб UV. 0.1 означает один повтор текстуры на 10 единиц.")]
+        [Tooltip("Мировой масштаб UV. 0.5 означает один повтор текстуры на 2 метра.")]
         [Min(0.001f)]
-        public float uvScale = .1f;
+        public float uvScale = .5f;
 
         public bool terrainCollider = true;
-
-        [Tooltip("Метров в одной единице генератора. 0.2: чанк 480 ед. = 96 м; автомобиль 22 ед. = 4.4 м.")]
-        [Min(0.01f)]
-        public float worldScale = 0.2f;
 
         [Header("Запечённый город")]
         [Tooltip("Manifest готовых Addressables-чанков. Создаётся командой Neon City > Bake City.")]
@@ -115,14 +111,9 @@ namespace NeonCity
             unloadRadius = Mathf.Clamp(unloadRadius, loadRadius + 1, 6);
 
             if (float.IsNaN(uvScale) || float.IsInfinity(uvScale))
-                uvScale = .1f;
+                uvScale = .5f;
 
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
-
-            if (float.IsNaN(worldScale) || float.IsInfinity(worldScale))
-                worldScale = 0.2f;
-
-            worldScale = Mathf.Clamp(worldScale, 0.01f, 1f);
         }
 
         static Material Make(string key, Color color)

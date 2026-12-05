@@ -38,7 +38,7 @@ namespace NeonCity
         IEnumerator Start()
         {
             // Старт: правая полоса магистрали в одной из ближайших к началу координат дорог, сразу за перекрёстком, курс +Z
-            float x = LnX(0) + LANE, z = LnZ(0) + Rw(0) + 70f;
+            float x = LnX(0) + LANE, z = LnZ(0) + Rw(0) + 14f;
             var chunk = new Vector2Int(Mathf.FloorToInt(x / CH), Mathf.FloorToInt(z / CH));
 
             float waited = 0f;
@@ -54,7 +54,7 @@ namespace NeonCity
                 yield break;
             }
 
-            Vector3 pos = streamer.UnitsToWorld(x, z) + Vector3.up * 1.2f;
+            Vector3 pos = streamer.WorldPosition(x, z) + Vector3.up * 1.2f;
             Car = Instantiate(config.carPrefab, pos, Quaternion.identity);
             Car.name = "Player Car";
 

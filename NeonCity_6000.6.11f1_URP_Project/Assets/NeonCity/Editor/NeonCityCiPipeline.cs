@@ -70,9 +70,11 @@ namespace NeonCity.Editor
 
             WorldConfig worldConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(
                 "Assets/NeonCity/Config/DefaultWorldConfig.asset");
-            if (worldConfig == null || float.IsNaN(worldConfig.worldScale) || float.IsInfinity(worldConfig.worldScale) || worldConfig.worldScale < 0.01f || worldConfig.worldScale > 1f)
+            if (worldConfig == null ||
+                !Mathf.Approximately(WorldMath.CH, 96f) ||
+                !Mathf.Approximately(WorldMath.S, 48f))
                 throw new InvalidOperationException(
-                    "DefaultWorldConfig is missing or has an invalid worldScale.");
+                    "DefaultWorldConfig is missing or world grid is not configured in meters (96m chunks / 48m roads).");
 
             // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
             // its temporary scene additively, which requires an already-saved scene to exist.

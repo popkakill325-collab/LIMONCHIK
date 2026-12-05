@@ -204,7 +204,7 @@ namespace NeonCity.Editor
                 int width = Math.Max(0, maxChunkX - minChunkX + 1);
                 int depth = Math.Max(0, maxChunkZ - minChunkZ + 1);
                 int total = width * depth;
-                float chunkMeters = WorldMath.CH * 0.2f;
+                float chunkMeters = WorldMath.CH;
 
                 EditorGUILayout.Space(4);
                 EditorGUILayout.LabelField("Chunks", total.ToString());

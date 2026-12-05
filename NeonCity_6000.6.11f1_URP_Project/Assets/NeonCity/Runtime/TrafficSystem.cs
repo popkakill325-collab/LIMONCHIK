@@ -18,12 +18,12 @@ namespace NeonCity
         [Tooltip("Обязательные визуальные префабы машин в метрах, лицом к +Z. Без назначенных моделей трафик не создаётся.")]
         public GameObject[] carPrefabs;
 
-        [Header("Количество и дистанции (единицы генератора; 5 ед. = 1 м)")]
+        [Header("Количество и дистанции (метры)")]
         public int maxCars = 18;
-        public float spawnMin = 160f, spawnMax = 340f, despawnDist = 460f;
+        public float spawnMin = 32f, spawnMax = 68f, despawnDist = 92f;
 
-        [Header("Скорость (ед./с)")]
-        public float cruiseMin = 36f, cruiseMax = 58f, highwayBoost = 1.3f;
+        [Header("Скорость (м/с)")]
+        public float cruiseMin = 7.2f, cruiseMax = 11.6f, highwayBoost = 1.3f;
 
         [Header("Аварии")]
         [Tooltip("Минимальная относительная скорость удара (м/с), чтобы машина вылетела")] public float crashMinSpeed = 2f;
@@ -39,7 +39,7 @@ namespace NeonCity
         readonly List<TrafficCar> cars = new List<TrafficCar>();
         readonly Stack<TrafficCar> pool = new Stack<TrafficCar>();
         Transform root;
-        float ws, spawnT;
+        float spawnT;
         int uidCounter;
         bool warnedMissingPrefabs;
 
@@ -47,13 +47,12 @@ namespace NeonCity
         {
             if (streamer == null) streamer = FindFirstObjectByType<ChunkStreamer>();
             if (streamer == null || streamer.config == null) { Debug.LogError("TrafficSystem: нужен ChunkStreamer в сцене"); enabled = false; return; }
-            ws = streamer.config.worldScale;
             if (target == null) target = streamer.target;
             root = new GameObject("Traffic").transform;   // без масштаба: физика машин в метрах
         }
 
         // ------------------------------------------------------------ помощники координат
-        Vector2 ToUnits(Vector3 worldPosition)
+        Vector2 ToMeters(Vector3 worldPosition)
         {
             Vector3 local = streamer.transform.InverseTransformPoint(worldPosition);
             return new Vector2(local.x, local.z);
@@ -83,7 +82,7 @@ namespace NeonCity
         {
             if (target == null) return;
             float dt = Time.fixedDeltaTime;
-            Vector2 pl = ToUnits(target.position);
+            Vector2 pl = ToMeters(target.position);
 
             spawnT -= dt;
             if (cars.Count < maxCars && spawnT <= 0f) { spawnT = .25f; TrySpawn(pl); }
@@ -96,7 +95,7 @@ namespace NeonCity
                 if (c.crashed)
                 {
                     c.crashT += dt;
-                    Vector2 p = ToUnits(c.transform.position);          // разбитая машина — препятствие для остальных
+                    Vector2 p = ToMeters(c.transform.position);          // разбитая машина — препятствие для остальных
                     c.along = c.alongZ ? p.y : p.x; c.lateral = c.alongZ ? p.x : p.y;
                     if (c.crashT > crashDespawnSeconds || far) { cars.RemoveAt(i); Destroy(c.gameObject); }
                     continue;
@@ -110,26 +109,26 @@ namespace NeonCity
         {
             float tgt = c.cruise;
             float gap = GapAhead(c, pl);
-            if (gap < float.MaxValue) tgt = Mathf.Min(tgt, Mathf.Max(0f, (gap - 8f) * 2.5f));
+            if (gap < float.MaxValue) tgt = Mathf.Min(tgt, Mathf.Max(0f, (gap - 1.6f) * 2.5f));
             tgt = Mathf.Min(tgt, CrossLimit(c));
-            c.speed = Mathf.MoveTowards(c.speed, tgt, (tgt > c.speed ? 22f : 90f) * dt);
+            c.speed = Mathf.MoveTowards(c.speed, tgt, (tgt > c.speed ? 4.4f : 18f) * dt);
 
             float prev = c.along;
             c.along += c.dir * c.speed * dt;
             CrossCheck(c, prev);
-            c.lateral = Mathf.MoveTowards(c.lateral, LaneCoord(c), 28f * dt);
+            c.lateral = Mathf.MoveTowards(c.lateral, LaneCoord(c), 5.6f * dt);
 
             Vector2 u = UPos(c);
             Vector2 f = c.alongZ ? new Vector2(0, c.dir) : new Vector2(c.dir, 0);
-            float fy = Ground(u.x + f.x * 4f, u.y + f.y * 4f), by = Ground(u.x - f.x * 4f, u.y - f.y * 4f);
+            float fy = Ground(u.x + f.x * .8f, u.y + f.y * .8f), by = Ground(u.x - f.x * .8f, u.y - f.y * .8f);
             float tyaw = c.alongZ ? (c.dir > 0 ? 0f : 180f) : (c.dir > 0 ? 90f : 270f);
             c.yaw = Mathf.MoveTowardsAngle(c.yaw, tyaw, 200f * dt);
-            float pitch = -Mathf.Atan2(fy - by, 8f) * Mathf.Rad2Deg;
+            float pitch = -Mathf.Atan2(fy - by, 1.6f) * Mathf.Rad2Deg;
 
-            c.rb.MovePosition(streamer.UnitsToWorld(u.x, u.y));
+            c.rb.MovePosition(streamer.WorldPosition(u.x, u.y));
             c.rb.MoveRotation(Quaternion.Euler(pitch, c.yaw, 0f));
 
-            float deg = c.speed * ws / c.wheelRadius * Mathf.Rad2Deg * dt;
+            float deg = c.speed / c.wheelRadius * Mathf.Rad2Deg * dt;
             if (c.wheels != null)
                 foreach (var w in c.wheels) if (w != null) w.Rotate(Vector3.right, deg, Space.Self);
         }
@@ -140,16 +139,16 @@ namespace NeonCity
             float best = float.MaxValue;
             foreach (var o in cars)
             {
-                if (o == c || o.alongZ != c.alongZ || Mathf.Abs(o.lateral - c.lateral) > 5f) continue;
+                if (o == c || o.alongZ != c.alongZ || Mathf.Abs(o.lateral - c.lateral) > 1f) continue;
                 float g = (o.along - c.along) * c.dir;
                 if (g <= 0f) continue;
                 g -= (o.length + c.length) * .5f;
                 if (g < best) best = g;
             }
             float pa = c.alongZ ? pl.y : pl.x, pLat = c.alongZ ? pl.x : pl.y;   // игрок на нашей полосе впереди — тормозим заранее
-            if (Mathf.Abs(pLat - c.lateral) < 7f)
+            if (Mathf.Abs(pLat - c.lateral) < 1.4f)
             {
-                float g = (pa - c.along) * c.dir - (c.length * .5f + 10f);
+                float g = (pa - c.along) * c.dir - (c.length * .5f + 2f);
                 if (g > -c.length && g < best && (pa - c.along) * c.dir > 0f) best = Mathf.Max(0f, g);
             }
             return best;
@@ -177,27 +176,27 @@ namespace NeonCity
             if (bestK == int.MinValue) return float.MaxValue;
             float h1 = Rw(c.roadIdx), h2 = Rw(bestK);
             float d = bestAhead - h2;                 // расстояние до границы перекрёстка
-            if (d > 26f || d <= 0f) return float.MaxValue;
+            if (d > 5.2f || d <= 0f) return float.MaxValue;
             Vector2 P = c.alongZ ? new Vector2(c.roadPos, bestC) : new Vector2(bestC, c.roadPos);
             float hx = c.alongZ ? h1 : h2, hz = c.alongZ ? h2 : h1;
             foreach (var o in cars)
             {
                 if (o == c || o.alongZ == c.alongZ) continue;
                 Vector2 op = UPos(o);
-                if (Mathf.Abs(op.x - P.x) < hx + 4f && Mathf.Abs(op.y - P.y) < hz + 4f && (o.speed > 1f || o.crashed) && HasPriority(o, c))
-                    return Mathf.Max(0f, (d - 3f) * 2.5f);
+                if (Mathf.Abs(op.x - P.x) < hx + .8f && Mathf.Abs(op.y - P.y) < hz + .8f && (o.speed > 1f || o.crashed) && HasPriority(o, c))
+                    return Mathf.Max(0f, (d - .6f) * 2.5f);
             }
             return float.MaxValue;
         }
 
         void CrossCheck(TrafficCar c, float prev)
         {
-            if (c.ignore && Mathf.Abs(c.along - c.ignoreC) > 30f) c.ignore = false;
+            if (c.ignore && Mathf.Abs(c.along - c.ignoreC) > 6f) c.ignore = false;
             int k0 = c.alongZ ? NearZ(prev) : NearX(prev);
             for (int k = k0 - 1; k <= k0 + 1; k++)
             {
                 float cc = c.alongZ ? LnZ(k) : LnX(k);
-                if (c.ignore && Mathf.Abs(cc - c.ignoreC) < 1f) continue;
+                if (c.ignore && Mathf.Abs(cc - c.ignoreC) < .2f) continue;
                 if ((prev - cc) * (c.along - cc) < 0f) { OnCross(c, k, cc); return; }
             }
         }
@@ -233,10 +232,10 @@ namespace NeonCity
                 if (dist < spawnMin || dist > spawnMax) continue;
                 int kk = vert ? NearZ(along) : NearX(along);
                 float kc = vert ? LnZ(kk) : LnX(kk);
-                if (Mathf.Abs(along - kc) < Rw(kk) + 30f) continue;            // не на перекрёстке
+                if (Mathf.Abs(along - kc) < Rw(kk) + 6f) continue;            // не на перекрёстке
                 if (!streamer.Chunks.ContainsKey(new Vector2Int(Mathf.FloorToInt(u.x / CH), Mathf.FloorToInt(u.y / CH)))) continue;   // чанк ещё не построен
                 bool busy = false;
-                foreach (var o in cars) if ((UPos(o) - u).sqrMagnitude < 45f * 45f) { busy = true; break; }
+                foreach (var o in cars) if ((UPos(o) - u).sqrMagnitude < 9f * 9f) { busy = true; break; }
                 if (busy) continue;
 
                 var car = pool.Count > 0 ? pool.Pop() : Build();
@@ -248,7 +247,7 @@ namespace NeonCity
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
                 car.gameObject.SetActive(true);
-                car.transform.SetPositionAndRotation(streamer.UnitsToWorld(u.x, u.y), Quaternion.Euler(0, car.yaw, 0));
+                car.transform.SetPositionAndRotation(streamer.WorldPosition(u.x, u.y), Quaternion.Euler(0, car.yaw, 0));
                 cars.Add(car);
                 return;
             }
@@ -349,7 +348,7 @@ namespace NeonCity
                 box.size = bounds.size;
             }
 
-            car.length = Mathf.Max(bounds.size.x, bounds.size.z) / ws;
+            car.length = Mathf.Max(bounds.size.x, bounds.size.z);
 
             List<Transform> wheelMeshes = new List<Transform>();
             foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
@@ -390,7 +389,7 @@ namespace NeonCity
             car.crashed = true; car.crashT = 0f;
             var rb = car.rb;
             rb.isKinematic = false;
-            Vector3 own = car.transform.forward * car.speed * ws;
+            Vector3 own = car.transform.forward * car.speed;
             SetVel(rb, own * .4f + hitterVel * .9f + Vector3.up * Mathf.Min(6f, rel * .25f));
             rb.angularVelocity = new Vector3(Random.Range(-1f, 1f), Random.Range(-2f, 2f), Random.Range(-1f, 1f)) * Mathf.Clamp(rel * .15f, 0f, 6f);
             car.speed = 0f;

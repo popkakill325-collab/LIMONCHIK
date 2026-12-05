@@ -77,9 +77,9 @@ namespace NeonCity
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
         public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
-        public float ChunkSize => CH * (config != null ? config.worldScale : 1f);
+        public float ChunkSize => CH;
 
-        public Vector3 UnitsToWorld(float x, float z)
+        public Vector3 WorldPosition(float x, float z)
         {
             return transform.TransformPoint(new Vector3(x, WorldMath.Ground(x, z), z));
         }
@@ -103,11 +103,15 @@ namespace NeonCity
                 return;
             }
 
-            if (float.IsNaN(config.worldScale) || float.IsInfinity(config.worldScale))
-                config.worldScale = 0.2f;
+            if ((transform.lossyScale - Vector3.one).sqrMagnitude > 0.0001f)
+            {
+                Debug.LogError(
+                    "ChunkStreamer must have unit world scale: 1 Unity unit equals 1 meter.",
+                    this);
+                enabled = false;
+                return;
+            }
 
-            config.worldScale = Mathf.Clamp(config.worldScale, 0.01f, 1f);
-            transform.localScale = Vector3.one * config.worldScale;
 
             loadRadius = Mathf.Clamp(config.loadRadius, 1, 4);
             unloadRadius = Mathf.Clamp(config.unloadRadius, loadRadius + 1, 6);

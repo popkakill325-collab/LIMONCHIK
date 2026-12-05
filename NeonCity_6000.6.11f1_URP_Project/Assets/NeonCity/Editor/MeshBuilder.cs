@@ -22,7 +22,7 @@ namespace NeonCity
         readonly List<Vector3> n = new List<Vector3>();
         readonly List<Vector2> uv = new List<Vector2>();
         readonly List<int> t = new List<int>();
-        public float UvScale = .1f;
+        public float UvScale = .5f;
         public int VertexCount => v.Count;
 
         /// <summary>Четырёхугольник; порядок вершин не важен — направление граней определяется по normal (Unity: лицевая сторона по часовой).</summary>
@@ -113,10 +113,10 @@ namespace NeonCity
                             float x = x0 + ix * dx;
                             v.Add(new Vector3(x, height(x, z) + yOff, z));
 
-                            float hl = height(x - 2f, z);
-                            float hr = height(x + 2f, z);
-                            float hd = height(x, z - 2f);
-                            float hu = height(x, z + 2f);
+                            float hl = height(x - .4f, z);
+                            float hr = height(x + .4f, z);
+                            float hd = height(x, z - .4f);
+                            float hu = height(x, z + .4f);
                             n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
                             uv.Add(new Vector2(x * UvScale, z * UvScale));
                         }
