@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -25,8 +26,11 @@ namespace NeonCity.Editor
         const string ScenePath = SceneFolder + "/NeonCity.unity";
         const string PostProcessDataPath =
             "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
+        const string DefaultTmpFontGuid = "8f586378b4e144a9851e7b34d9b748ee";
+        const string TmpEssentialsPackageName = "TMP Essential Resources.unitypackage";
 
         static bool setupQueued;
+        static bool tmpImportStarted;
 
         static NeonCityProjectSetup()
         {
@@ -56,6 +60,12 @@ namespace NeonCity.Editor
 
             try
             {
+                // Vehicle prefabs reference the standard LiberationSans SDF asset.
+                // Unity 6.6 ships TMP's code in uGUI, but the project's essential
+                // font/material assets still need a one-time import into Assets.
+                if (!EnsureTmpEssentialResources())
+                    return;
+
                 EnsureFolder("Assets/NeonCity", "Config");
                 EnsureFolder("Assets/NeonCity", "Rendering");
                 EnsureFolder("Assets", "Scenes");
@@ -99,6 +109,116 @@ namespace NeonCity.Editor
             {
                 Debug.LogException(exception);
             }
+        }
+
+        static bool EnsureTmpEssentialResources()
+        {
+            string fontAssetPath = AssetDatabase.GUIDToAssetPath(DefaultTmpFontGuid);
+            if (!string.IsNullOrEmpty(fontAssetPath) &&
+                AssetDatabase.LoadMainAssetAtPath(fontAssetPath) != null)
+                return true;
+
+            if (tmpImportStarted)
+                return false;
+
+            string packagePath = FindTmpEssentialResourcesPackage();
+            if (string.IsNullOrEmpty(packagePath))
+            {
+                Debug.LogError(
+                    "Neon City: TMP Essential Resources.unitypackage was not found in the resolved " +
+                    "com.unity.ugui package cache. Let Unity finish resolving packages, then restart the Editor. " +
+                    "The vehicle dashboard references LiberationSans SDF and cannot render correctly without it.");
+                return false;
+            }
+
+            tmpImportStarted = true;
+            AssetDatabase.importPackageCompleted -= OnTmpResourcesImported;
+            AssetDatabase.importPackageCancelled -= OnTmpResourcesImportCancelled;
+            AssetDatabase.importPackageFailed -= OnTmpResourcesImportFailed;
+            AssetDatabase.importPackageCompleted += OnTmpResourcesImported;
+            AssetDatabase.importPackageCancelled += OnTmpResourcesImportCancelled;
+            AssetDatabase.importPackageFailed += OnTmpResourcesImportFailed;
+
+            try
+            {
+                AssetDatabase.ImportPackage(packagePath, false);
+                Debug.Log("Neon City: importing TMP Essential Resources required by the vehicle dashboard.");
+            }
+            catch (Exception exception)
+            {
+                StopTmpImportTracking();
+                Debug.LogException(exception);
+                return false;
+            }
+
+            return false;
+        }
+
+        static string FindTmpEssentialResourcesPackage()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string packageCache = Path.Combine(projectRoot, "Library", "PackageCache");
+
+            if (Directory.Exists(packageCache))
+            {
+                string[] packageDirectories = Directory.GetDirectories(
+                    packageCache, "com.unity.ugui@*", SearchOption.TopDirectoryOnly);
+
+                foreach (string packageDirectory in packageDirectories)
+                {
+                    string candidate = Path.Combine(
+                        packageDirectory, "Package Resources", TmpEssentialsPackageName);
+                    if (File.Exists(candidate))
+                        return candidate;
+                }
+            }
+
+            // Supports package layouts exposed directly under Packages on some editors.
+            string directPackagePath = Path.Combine(
+                projectRoot, "Packages", "com.unity.ugui",
+                "Package Resources", TmpEssentialsPackageName);
+            return File.Exists(directPackagePath) ? directPackagePath : null;
+        }
+
+        static void StopTmpImportTracking()
+        {
+            AssetDatabase.importPackageCompleted -= OnTmpResourcesImported;
+            AssetDatabase.importPackageCancelled -= OnTmpResourcesImportCancelled;
+            AssetDatabase.importPackageFailed -= OnTmpResourcesImportFailed;
+            tmpImportStarted = false;
+        }
+
+        static void OnTmpResourcesImported(string packageName)
+        {
+            StopTmpImportTracking();
+
+            string fontAssetPath = AssetDatabase.GUIDToAssetPath(DefaultTmpFontGuid);
+            if (string.IsNullOrEmpty(fontAssetPath) ||
+                AssetDatabase.LoadMainAssetAtPath(fontAssetPath) == null)
+            {
+                Debug.LogError(
+                    "Neon City: TMP Essential Resources import finished, but LiberationSans SDF is still missing. " +
+                    "The vehicle dashboard font reference could not be restored.");
+                return;
+            }
+
+            Debug.Log("Neon City: TMP Essential Resources imported; vehicle dashboard font reference is valid.");
+            QueueSetup();
+        }
+
+        static void OnTmpResourcesImportCancelled(string packageName)
+        {
+            StopTmpImportTracking();
+            Debug.LogError(
+                "Neon City: TMP Essential Resources import was cancelled. " +
+                "Use Window > TextMeshPro > Import TMP Essential Resources, then reopen the starter scene.");
+        }
+
+        static void OnTmpResourcesImportFailed(string packageName, string error)
+        {
+            StopTmpImportTracking();
+            Debug.LogError(
+                "Neon City: TMP Essential Resources import failed for " + packageName + ". " + error);
         }
 
         static void EnsureUrpAssets()
