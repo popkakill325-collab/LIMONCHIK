@@ -183,7 +183,7 @@ namespace NeonCity.Editor
             if (!importer.isReadable) { importer.isReadable = true; changed = true; }
             if (importer.importNormals != ModelImporterNormals.Import) { importer.importNormals = ModelImporterNormals.Import; changed = true; }
             if (importer.meshCompression != ModelImporterMeshCompression.Off) { importer.meshCompression = ModelImporterMeshCompression.Off; changed = true; }
-            if (!importer.importMaterials) { importer.importMaterials = true; changed = true; }
+            if (!importer.useFileScale) { importer.useFileScale = true; changed = true; }
             if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportStandard)
             { importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard; changed = true; }
             if (changed) importer.SaveAndReimport();
