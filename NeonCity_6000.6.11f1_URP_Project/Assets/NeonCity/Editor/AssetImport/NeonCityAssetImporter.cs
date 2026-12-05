@@ -145,6 +145,7 @@ namespace NeonCity.Editor
                 visualRoot.transform.localPosition = Vector3.zero;
                 visualRoot.transform.localRotation = Quaternion.identity;
                 visualRoot.transform.localScale = Vector3.one;
+                ApplyUrpMaterials(visualRoot);
 
                 Dictionary<string, Transform> nodes = BuildNodeLookup(visualRoot.transform);
                 ValidateManifestNodes(manifest, nodes);
@@ -187,6 +188,89 @@ namespace NeonCity.Editor
             if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportStandard)
             { importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard; changed = true; }
             if (changed) importer.SaveAndReimport();
+        }
+
+        const string MaterialFolder = "Assets/NeonCity/Generated/Materials";
+
+        static void ApplyUrpMaterials(GameObject visualRoot)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null)
+                throw new InvalidOperationException("URP/Lit shader is unavailable; verify the project's URP package and pipeline asset.");
+
+            EnsureOutputFolder(MaterialFolder);
+            Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+            {
+                Renderer renderer = renderers[rendererIndex];
+                Material[] sourceMaterials = renderer.sharedMaterials;
+                if (sourceMaterials == null || sourceMaterials.Length == 0)
+                    throw new InvalidDataException("FBX renderer has no material slots: " + renderer.name);
+
+                var urpMaterials = new Material[sourceMaterials.Length];
+                for (int materialIndex = 0; materialIndex < sourceMaterials.Length; materialIndex++)
+                {
+                    Material source = sourceMaterials[materialIndex];
+                    if (source == null)
+                        throw new InvalidDataException("FBX contains an empty material slot: " + renderer.name);
+
+                    string materialPath = MaterialFolder + "/" + SanitizeFileName(source.name) + ".mat";
+                    Material target = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+                    if (target == null)
+                    {
+                        target = new Material(urpLit);
+                        target.name = source.name;
+                        AssetDatabase.CreateAsset(target, materialPath);
+                    }
+                    else if (target.shader != urpLit)
+                    {
+                        target.shader = urpLit;
+                    }
+
+                    CopyFbxMaterialToUrp(source, target);
+                    EditorUtility.SetDirty(target);
+                    urpMaterials[materialIndex] = target;
+                }
+
+                renderer.sharedMaterials = urpMaterials;
+            }
+
+            AssetDatabase.SaveAssets();
+        }
+
+        static void CopyFbxMaterialToUrp(Material source, Material target)
+        {
+            Color baseColor = source.HasProperty("_Color")
+                ? source.GetColor("_Color")
+                : source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
+            target.SetColor("_BaseColor", baseColor);
+
+            float metallic = source.HasProperty("_Metallic") ? source.GetFloat("_Metallic") : 0f;
+            target.SetFloat("_Metallic", metallic);
+            float smoothness = source.HasProperty("_Glossiness")
+                ? source.GetFloat("_Glossiness")
+                : source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : 0.5f;
+            target.SetFloat("_Smoothness", smoothness);
+
+            if (source.HasProperty("_MainTex") && target.HasProperty("_BaseMap"))
+            {
+                Texture texture = source.GetTexture("_MainTex");
+                target.SetTexture("_BaseMap", texture);
+                target.SetTextureScale("_BaseMap", source.GetTextureScale("_MainTex"));
+                target.SetTextureOffset("_BaseMap", source.GetTextureOffset("_MainTex"));
+            }
+
+            if (source.HasProperty("_BumpMap") && target.HasProperty("_BumpMap"))
+                target.SetTexture("_BumpMap", source.GetTexture("_BumpMap"));
+
+            Color emission = source.HasProperty("_EmissionColor")
+                ? source.GetColor("_EmissionColor")
+                : Color.black;
+            target.SetColor("_EmissionColor", emission);
+            if (emission.maxColorComponent > 0.0001f)
+                target.EnableKeyword("_EMISSION");
+            else
+                target.DisableKeyword("_EMISSION");
         }
 
         static Dictionary<string, Transform> BuildNodeLookup(Transform root)

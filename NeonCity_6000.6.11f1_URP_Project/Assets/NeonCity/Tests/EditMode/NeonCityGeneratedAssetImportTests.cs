@@ -142,6 +142,19 @@ namespace NeonCity.Tests
                     Assert.That(prefab.transform.localScale, Is.EqualTo(Vector3.one),
                         "Prefab root must remain metric and unscaled: " + manifest.assetName);
 
+                    Renderer[] prefabRenderers = prefab.GetComponentsInChildren<Renderer>(true);
+                    Assert.That(prefabRenderers.Length, Is.GreaterThan(0), "Prefab has no renderers: " + manifest.assetName);
+                    foreach (Renderer renderer in prefabRenderers)
+                    {
+                        Assert.That(renderer.sharedMaterials, Is.Not.Empty, "Renderer has no materials: " + renderer.name);
+                        foreach (Material material in renderer.sharedMaterials)
+                        {
+                            Assert.That(material, Is.Not.Null, "Renderer contains a null material: " + renderer.name);
+                            Assert.That(material.shader.name, Is.EqualTo("Universal Render Pipeline/Lit"),
+                                "Generated material is not URP-compatible: " + material.name);
+                        }
+                    }
+
                     NeonCityAssetDescriptor descriptor = prefab.GetComponent<NeonCityAssetDescriptor>();
                     Assert.That(descriptor, Is.Not.Null, "Prefab descriptor missing: " + manifest.assetName);
                     Assert.That(descriptor.AssetName, Is.EqualTo(manifest.assetName));
