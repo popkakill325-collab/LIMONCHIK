@@ -45,7 +45,7 @@ namespace NeonCity
 
         void Start()
         {
-            if (streamer == null) streamer = FindFirstObjectByType<ChunkStreamer>();
+            if (streamer == null) streamer = FindAnyObjectByType<ChunkStreamer>();
             if (streamer == null || streamer.config == null) { Debug.LogError("TrafficSystem: нужен ChunkStreamer в сцене"); enabled = false; return; }
             if (target == null) target = streamer.target;
             root = new GameObject("Traffic").transform;   // без масштаба: физика машин в метрах
