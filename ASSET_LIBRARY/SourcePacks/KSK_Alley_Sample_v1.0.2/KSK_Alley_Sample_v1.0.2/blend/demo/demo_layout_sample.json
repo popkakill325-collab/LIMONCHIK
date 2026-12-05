@@ -1,0 +1,363 @@
+{
+ "note": "K-Street Kit Alley free sample corner (2026-11-02): one street corner from the sample's 14 objects.",
+ "bld_dir": "../bpy_v2",
+ "tiles": [
+  [
+   "KSK_Road_Straight_01",
+   -12.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   -12.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   -12.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Road_Straight_01",
+   -8.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   -8.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   -8.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Road_Straight_01",
+   4.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   4.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   4.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Road_Straight_01",
+   8.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   8.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   8.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Road_Straight_01",
+   12.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   12.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Straight_01",
+   12.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Road_Crosswalk_01",
+   -2.0,
+   0.0,
+   0
+  ],
+  [
+   "KSK_Walk_Half_01",
+   -5.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Half_01",
+   -5.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Walk_Ramp_01",
+   -2.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Ramp_01",
+   -2.0,
+   -5.3,
+   180
+  ],
+  [
+   "KSK_Walk_Half_01",
+   1.0,
+   5.3,
+   0
+  ],
+  [
+   "KSK_Walk_Half_01",
+   1.0,
+   -5.3,
+   180
+  ]
+ ],
+ "tile_z": -0.05,
+ "ground": {
+  "x": [
+   -14.0,
+   14.0
+  ],
+  "y": [
+   -10.0,
+   16.0
+  ],
+  "road": 3.8,
+  "road_x": [
+   -14.0,
+   14.0
+  ],
+  "sidewalk": 6.8,
+  "curb": 0.12,
+  "lot_gaps": [],
+  "gutter": 0.5,
+  "crosswalk": {
+   "x": [
+    -4.0,
+    0.0
+   ],
+   "bar": 0.45
+  },
+  "bumps": [],
+  "bus_zone": null,
+  "drain_step": 0
+ },
+ "walk": {
+  "road": 3.8,
+  "sidewalk": 6.8,
+  "clear": 1.5
+ },
+ "wires": {
+  "north": [
+   "PoleW",
+   "PoleE"
+  ],
+  "south": [],
+  "attach": [
+   [
+    -1.4,
+    0.0,
+    8.12
+   ],
+   [
+    -0.75,
+    0.0,
+    8.12
+   ],
+   [
+    0.35,
+    0.0,
+    8.12
+   ],
+   [
+    0.95,
+    0.0,
+    8.12
+   ]
+  ],
+  "sag": 0.45,
+  "cross": [],
+  "drops": [
+   [
+    "PoleE",
+    4.3,
+    4.7
+   ]
+  ]
+ },
+ "items": [
+  {
+   "id": "Bunsik",
+   "name": "KSK_Bld_Bunsik_01",
+   "set": "Buildings",
+   "x": 2.0,
+   "y": 9.8,
+   "rotz": 0
+  },
+  {
+   "id": "PoleW",
+   "name": "KSK_Prop_UtilityPole_01",
+   "set": "Street",
+   "x": -6.2,
+   "y": 4.0,
+   "rotz": -90,
+   "pole": true
+  },
+  {
+   "id": "PoleE",
+   "name": "KSK_Prop_UtilityPole_01",
+   "set": "Street",
+   "x": 6.6,
+   "y": 4.0,
+   "rotz": -90,
+   "pole": true
+  },
+  {
+   "id": "BollardN1",
+   "name": "KSK_Prop_Bollard_01",
+   "set": "Street",
+   "x": -4.5,
+   "y": 4.2,
+   "rotz": 0
+  },
+  {
+   "id": "BollardN2",
+   "name": "KSK_Prop_Bollard_01",
+   "set": "Street",
+   "x": 0.5,
+   "y": 4.2,
+   "rotz": 0
+  },
+  {
+   "id": "BollardS1",
+   "name": "KSK_Prop_Bollard_01",
+   "set": "Street",
+   "x": -4.5,
+   "y": -4.2,
+   "rotz": 0
+  },
+  {
+   "id": "BollardS2",
+   "name": "KSK_Prop_Bollard_01",
+   "set": "Street",
+   "x": 0.5,
+   "y": -4.2,
+   "rotz": 0
+  },
+  {
+   "id": "Mailbox",
+   "name": "KSK_Prop_Mailbox_01",
+   "set": "Street",
+   "x": 4.95,
+   "y": 4.32,
+   "rotz": 0
+  },
+  {
+   "id": "TrashBags",
+   "name": "KSK_Prop_TrashBags_01",
+   "set": "Street",
+   "x": 5.95,
+   "y": 4.4,
+   "rotz": 25
+  },
+  {
+   "id": "TableStool",
+   "name": "KSK_Prop_PlasticStool_01",
+   "set": "Snack",
+   "x": 3.45,
+   "y": 6.15,
+   "rotz": 15
+  },
+  {
+   "id": "Plate",
+   "name": "KSK_Prop_TteokPlate_01",
+   "set": "Snack",
+   "x": 3.45,
+   "y": 6.15,
+   "rotz": 30,
+   "on": "TableStool"
+  },
+  {
+   "id": "Stool1",
+   "name": "KSK_Prop_PlasticStool_01",
+   "set": "Snack",
+   "x": 2.8,
+   "y": 5.95,
+   "rotz": 40
+  },
+  {
+   "id": "Stool2",
+   "name": "KSK_Prop_PlasticStool_01",
+   "set": "Snack",
+   "x": 4.1,
+   "y": 5.95,
+   "rotz": -20
+  },
+  {
+   "id": "Soju",
+   "name": "KSK_Prop_SojuBottles_01",
+   "set": "Snack",
+   "x": 4.1,
+   "y": 5.95,
+   "rotz": 10,
+   "on": "Stool2"
+  },
+  {
+   "id": "Stool3",
+   "name": "KSK_Prop_PlasticStool_01",
+   "set": "Snack",
+   "x": 3.45,
+   "y": 5.6,
+   "rotz": 70
+  },
+  {
+   "id": "Crate1",
+   "name": "KSK_Prop_BeerCrate_01",
+   "set": "Snack",
+   "x": 0.95,
+   "y": 6.45,
+   "rotz": 0
+  },
+  {
+   "id": "Crate2",
+   "name": "KSK_Prop_BeerCrate_01",
+   "set": "Snack",
+   "x": 0.95,
+   "y": 6.45,
+   "rotz": 6,
+   "on": "Crate1",
+   "top": true
+  },
+  {
+   "id": "Crate3",
+   "name": "KSK_Prop_BeerCrate_01",
+   "set": "Snack",
+   "x": 1.5,
+   "y": 6.45,
+   "rotz": -5
+  }
+ ]
+}
