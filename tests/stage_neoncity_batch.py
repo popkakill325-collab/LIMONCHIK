@@ -24,7 +24,21 @@ def main():
         for stale in UNITY_SOURCE_DIR.glob(pattern):
             stale.unlink()
 
-    selected = [glb for index, glb in enumerate(glbs) if index % BATCH_COUNT == batch]
+    # These two assets recur together in the batches that killed the hosted
+    # runner. Isolate them until Unity proves whether either one is the trigger.
+    isolated_batches = {
+        "JP_Bench_01": 0,
+        "JP_StreetSegment_10x20": 1,
+    }
+    selected = [
+        glb for glb in glbs
+        if isolated_batches.get(glb.stem) == batch
+    ]
+    remaining = [glb for glb in glbs if glb.stem not in isolated_batches]
+    selected.extend(
+        glb for index, glb in enumerate(remaining)
+        if 2 + (index % (BATCH_COUNT - 2)) == batch
+    )
     if not selected:
         raise SystemExit("Batch {} is empty".format(batch))
 
