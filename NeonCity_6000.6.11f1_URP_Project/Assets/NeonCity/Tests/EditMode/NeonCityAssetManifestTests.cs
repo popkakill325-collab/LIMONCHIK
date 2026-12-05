@@ -146,7 +146,7 @@ namespace NeonCity.Tests
         {
             string json = ValidBoxManifest.Replace(
                 "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}]",
-                "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\"}," +
+                "\"parts\":[{\"sourceName\":\"Walls\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}," +
                 "{\"sourceName\":\"Roof\",\"nodeName\":\"JP_TestShop__Walls\",\"materials\":[\"NC_test\"]}]");
             bool parsed = NeonCityAssetManifest.TryParse(json, out _, out string error);
 
