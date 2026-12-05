@@ -108,18 +108,18 @@ Prefer Unity's built-in Progressive Lightmapper, lightmaps, baked Ambient Occlus
 - Do not add a custom global illumination system.
 - Validate visual seams, shadowing, probe transitions, memory use, and Android performance before enabling the system for the full world.
 
-## 7. GLB Asset Pipeline
+## 7. FBX Asset Pipeline
 
-Use the existing GLB importer in the project when present (currently the intended importer is glTFast). Verify its actual version in `Packages/manifest.json`; do not assume a package is installed because documentation mentions it.
+The production mesh format for the Japanese asset library is **FBX**. Use Blender's pinned FBX exporter and Unity's built-in ModelImporter. Do not add glTFast or another importer for this pipeline unless a separately approved format requirement appears. The `.neoncity.json` sidecar is authoritative for units, bounds, pivots, collider contracts, material-slot mapping, and PBR values that FBX cannot preserve reliably.
 
-Keep original source models immutable. Store generated/optimized results in a separate, deterministic output location so an agent can regenerate them and compare them with the source.
+Keep procedural source geometry and source definitions immutable during export. Generate FBX + matching sidecar pairs into a deterministic output directory; never commit transient CI staging files or overwrite source files.
 
 ### Candidate tools
-- **meshoptimizer / gltfpack:** evaluate for mesh/index/vertex optimization, geometry compression, and optional simplification.
-- **glTF Transform:** evaluate for scripted glTF transformations, optimization, texture processing, and simplification.
-- **Unity Editor scripts:** use for Unity-specific validation, prefab setup, material conversion, references, and integration into the bake pipeline.
+- **Blender FBX exporter:** primary deterministic export implementation; pin the Blender version in CI and validate exact exporter settings.
+- **Unity ModelImporter / Editor scripts:** use for native FBX import, prefab creation, shared URP material conversion, collider generation, and bake integration.
+- **meshoptimizer:** evaluate only where a post-import mesh optimization step has a measurable benefit and preserves required material slots, normals, UVs, and collider geometry.
 
-These are candidate tools, not automatic requirements. Verify current versions, CLI options, licenses, and output compatibility before use. Pin tool versions in CI. Do not silently overwrite original GLB files.
+Do not add glTF-specific tools such as gltfpack or glTF Transform to the production pipeline. Verify tool versions, CLI options, licenses, and output compatibility before use. Do not silently overwrite source geometry.
 
 ### Required validation stages
 The pipeline should be designed to check:
@@ -186,7 +186,7 @@ Compare before/after runs on the same hardware, build type, scene, camera path, 
 
 ## 11. CI and reproducibility
 
-Use GitHub Actions for deterministic asset checks, GLB processing, code validation, and automated Unity tests when licensing and runner constraints permit.
+Use GitHub Actions for deterministic asset checks, FBX processing, code validation, and automated Unity tests when licensing and runner constraints permit.
 
 - Pin Unity, package, and external CLI tool versions.
 - Make asset processing deterministic and safe to rerun.

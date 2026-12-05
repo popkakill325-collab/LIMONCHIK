@@ -276,3 +276,15 @@
 - Follow-up on Unity resource isolation: the six-batch run with a 4 GiB container limit also lost the hosted runner during batch A before logs could be uploaded. The failure is consistent with host-level memory pressure, but the exact exit cause remains unconfirmed. The next configuration lowers the container limit to 3 GiB, keeps one CPU and zero standby workers, and splits 22 assets into eight batches of at most three. This is a resource-isolation change, not a claim that Unity import has passed.
 
 - The 3 GiB/eight-batch attempt also lost the hosted runner during batch A, so reducing the container limit alone did not resolve it. Inspection of the deterministic batch assignment showed that JP_Bench_01 and JP_StreetSegment_10x20 were present together in every failed batch-A configuration. They are now isolated into their own single-asset batches A and B; the remaining 20 assets are distributed across batches C–H (at most four each). This is a diagnostic isolation, not a confirmed asset defect; the next Unity run must establish which batch, if any, reproduces the failure.
+
+
+## Этап 8 — перевод production asset pipeline на FBX и очистка проекта (2026-12-05)
+
+- Производственный формат японской библиотеки — FBX; Unity использует встроенный ModelImporter. GLB/glTFast больше не являются частью текущего pipeline. Sidecar `.neoncity.json` хранит метрические и collider contracts, material slots и точную PBR-палитру.
+- Удалены устаревшие инструкции, предписывавшие GLB/glTFast, из AGENTS.md, GO_TO_CITY, аудита, art direction и Unity README. Старые записи worklog сохранены как история, а не переписаны задним числом.
+- Удалены Ezereal Demo Scene, демонстрационные материалы и скрипты, а также demo terrain/textures. Runtime scripts, vehicle FBX, материалы и игровые prefabs сохранены: NeonCityGameplayConfig ссылается на player/traffic prefabs этого пакета.
+- Удалена неактивная дублирующая сцена `Assets/Scenes/main.unity`: Build Settings и setup pipeline используют только `Assets/Scenes/NeonCity.unity`.
+- Удалён старый `NeonCityUnity.zip`: он содержал десять устаревших копий C#-скриптов/README, уже находящихся в актуальном Unity project.
+- Удалён пустой, не назначенный `Assets/DefaultVolumeProfile.asset`; активный URP pipeline не ссылается на него.
+- Удалённый demo content не входит в runtime build; удаление будет подтверждено Unity import/compile и поиском missing GUID references.
+

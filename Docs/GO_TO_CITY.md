@@ -89,7 +89,7 @@
 
 ### 4.3 Unity pipeline
 
-Сохранять существующий полезный фундамент: Blender → GLB → sidecar metadata → Unity importer → prefab → bake/streaming.
+Сохранять существующий полезный фундамент: Blender → FBX + sidecar metadata → Unity ModelImporter → prefab → bake/streaming.
 
 Обязательные свойства:
 - 1 Unity Unit = 1 метр;
@@ -115,11 +115,11 @@
 
 ## 6. Что делать с текущей реализацией
 
-Текущий `neon_city_kit.py`, GLB sidecars, валидаторы и Unity importer не выбрасывать автоматически. Но считать их **техническим прототипом pipeline**, а не готовой художественной библиотекой.
+Текущий `neon_city_kit.py`, FBX sidecars, валидаторы и Unity importer не выбрасывать автоматически. Но считать их **техническим прототипом pipeline**, а не готовой художественной библиотекой.
 
 Сохранить после аудита:
 - безопасную работу генератора только в собственной Blender collection;
-- экспорт GLB и sidecar metadata;
+- экспорт FBX и sidecar metadata;
 - метрические контракты, pivot/bounds и collider metadata;
 - тесты геометрической корректности и экспорта;
 - Unity importer и его тесты, если они подтверждаются на актуальном состоянии ветки.
