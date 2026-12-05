@@ -9,6 +9,7 @@ on:
       - main
       - work/neoncity-jp-unified
       - fix/world-units-96m
+      - fix/unity-import-playable
     # Unity CI is expensive: skip documentation, archive and repository-only changes.
     # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
     paths:
