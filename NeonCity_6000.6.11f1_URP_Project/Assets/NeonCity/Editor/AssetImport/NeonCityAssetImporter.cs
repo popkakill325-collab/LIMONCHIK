@@ -235,7 +235,6 @@ namespace NeonCity.Editor
                 renderer.sharedMaterials = urpMaterials;
             }
 
-            AssetDatabase.SaveAssets();
         }
 
         static void CopyFbxMaterialToUrp(Material source, Material target)
