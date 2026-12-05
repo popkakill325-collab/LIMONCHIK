@@ -14,49 +14,49 @@ namespace NeonCity.Tests
         const string SourceFolder = "Assets/NeonCity/Source/JapanStreet";
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchA()
+        public void GeneratedFbxLibraryImportsBatchA()
         {
             ValidateBatch(0);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchB()
+        public void GeneratedFbxLibraryImportsBatchB()
         {
             ValidateBatch(1);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchC()
+        public void GeneratedFbxLibraryImportsBatchC()
         {
             ValidateBatch(2);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchD()
+        public void GeneratedFbxLibraryImportsBatchD()
         {
             ValidateBatch(3);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchE()
+        public void GeneratedFbxLibraryImportsBatchE()
         {
             ValidateBatch(4);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchF()
+        public void GeneratedFbxLibraryImportsBatchF()
         {
             ValidateBatch(5);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchG()
+        public void GeneratedFbxLibraryImportsBatchG()
         {
             ValidateBatch(6);
         }
 
         [Test]
-        public void GeneratedGlbLibraryImportsBatchH()
+        public void GeneratedFbxLibraryImportsBatchH()
         {
             ValidateBatch(7);
         }
@@ -66,21 +66,21 @@ namespace NeonCity.Tests
             string absoluteSourceFolder = Path.Combine(
                 Application.dataPath, "NeonCity", "Source", "JapanStreet");
             if (!Directory.Exists(absoluteSourceFolder))
-                Assert.Ignore("No generated Japanese GLB artifact was injected into this Unity test run.");
+                Assert.Ignore("No generated Japanese FBX artifact was injected into this Unity test run.");
 
-            string[] allGlbPaths = Directory.GetFiles(absoluteSourceFolder, "*.glb")
+            string[] allGlbPaths = Directory.GetFiles(absoluteSourceFolder, "*.fbx")
                 .Select(path => SourceFolder + "/" + Path.GetFileName(path))
                 .OrderBy(path => path, System.StringComparer.Ordinal)
                 .ToArray();
 
             if (allGlbPaths.Length == 0)
-                Assert.Ignore("Japanese GLB artifact contains no .glb files.");
+                Assert.Ignore("Japanese FBX artifact contains no .fbx files.");
 
-            string[] glbPaths = allGlbPaths;
-            Assert.That(glbPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
-            Assert.That(glbPaths.Length, Is.LessThanOrEqualTo(4),
+            string[] fbxPaths = allGlbPaths;
+            Assert.That(fbxPaths.Length, Is.GreaterThan(0), "Import batch must not be empty.");
+            Assert.That(fbxPaths.Length, Is.LessThanOrEqualTo(4),
                 "At most four staged assets may be imported by one Unity Editor process.");
-            WriteProgress("BATCH " + batchIndex + " START; assets=" + glbPaths.Length);
+            WriteProgress("BATCH " + batchIndex + " START; assets=" + fbxPaths.Length);
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             const string generatedRoot = "Assets/NeonCity/Generated";
@@ -90,18 +90,18 @@ namespace NeonCity.Tests
 
             try
             {
-                foreach (string glbPath in glbPaths)
+                foreach (string fbxPath in fbxPaths)
                 {
-                    string assetFileName = Path.GetFileName(glbPath);
+                    string assetFileName = Path.GetFileName(fbxPath);
                     WriteProgress("IMPORT START " + assetFileName);
-                    AssetDatabase.ImportAsset(glbPath, ImportAssetOptions.ForceSynchronousImport);
+                    AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceSynchronousImport);
                     WriteProgress("IMPORT DONE " + assetFileName);
 
                     string absoluteGlbPath = Path.Combine(
                         absoluteSourceFolder, assetFileName);
                     string sidecarPath = Path.ChangeExtension(absoluteGlbPath, ".neoncity.json");
                     Assert.That(File.Exists(sidecarPath), Is.True,
-                        "Missing sidecar for " + glbPath);
+                        "Missing sidecar for " + fbxPath);
 
                     string json = File.ReadAllText(sidecarPath);
                     Assert.That(NeonCityAssetManifest.TryParse(
@@ -109,9 +109,9 @@ namespace NeonCity.Tests
                         out NeonCityAssetManifest manifest,
                         out string parseError), Is.True, parseError);
 
-                    GameObject importedGlb = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+                    GameObject importedGlb = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
                     Assert.That(importedGlb, Is.Not.Null,
-                        "glTFast did not expose a GameObject for " + glbPath);
+                        "glTFast did not expose a GameObject for " + fbxPath);
 
                     Transform[] importedNodes = importedGlb.GetComponentsInChildren<Transform>(true);
                     var importedNodeNames = new HashSet<string>(
@@ -121,11 +121,11 @@ namespace NeonCity.Tests
                     foreach (NeonCityAssetPart part in manifest.parts)
                     {
                         Assert.That(importedNodeNames.Contains(part.nodeName), Is.True,
-                            "GLB node is missing: " + part.nodeName + " in " + glbPath);
+                            "FBX node is missing: " + part.nodeName + " in " + fbxPath);
                     }
 
                     WriteProgress("PREFAB BUILD START " + assetFileName);
-                    NeonCityAssetImporter.BuildPrefabForValidation(glbPath, prefabFolder);
+                    NeonCityAssetImporter.BuildPrefabForValidation(fbxPath, prefabFolder);
                     WriteProgress("PREFAB BUILD DONE " + assetFileName);
 
                     string prefabPath = prefabFolder + "/" + manifest.assetName + ".prefab";
@@ -205,7 +205,7 @@ namespace NeonCity.Tests
                     WriteProgress("ASSET COMPLETE " + assetFileName);
                 }
 
-                Assert.That(importedCount, Is.EqualTo(glbPaths.Length));
+                Assert.That(importedCount, Is.EqualTo(fbxPaths.Length));
                 WriteProgress("BATCH " + batchIndex + " COMPLETE; imported=" + importedCount);
             }
             finally

@@ -1,4 +1,4 @@
-"""Stage one deterministic GLB/sidecar subset for a Unity importer test process."""
+"""Stage one deterministic FBX/sidecar subset for a Unity importer test process."""
 import argparse
 import shutil
 from pathlib import Path
@@ -15,12 +15,12 @@ def main():
     parser.add_argument("--batch", type=int, choices=range(BATCH_COUNT), required=True)
     batch = parser.parse_args().batch
 
-    glbs = sorted(ARTIFACT_DIR.glob("*.glb"), key=lambda path: path.name)
-    if not glbs:
-        raise SystemExit("No GLB assets found in " + str(ARTIFACT_DIR))
+    fbxs = sorted(ARTIFACT_DIR.glob("*.fbx"), key=lambda path: path.name)
+    if not fbxs:
+        raise SystemExit("No FBX assets found in " + str(ARTIFACT_DIR))
 
     UNITY_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-    for pattern in ("*.glb", "*.neoncity.json"):
+    for pattern in ("*.fbx", "*.neoncity.json"):
         for stale in UNITY_SOURCE_DIR.glob(pattern):
             stale.unlink()
 
@@ -31,31 +31,31 @@ def main():
         "JP_StreetSegment_10x20": 1,
     }
     selected = [
-        glb for glb in glbs
-        if isolated_batches.get(glb.stem) == batch
+        fbx for fbx in fbxs
+        if isolated_batches.get(fbx.stem) == batch
     ]
-    remaining = [glb for glb in glbs if glb.stem not in isolated_batches]
+    remaining = [fbx for fbx in fbxs if fbx.stem not in isolated_batches]
     selected.extend(
-        glb for index, glb in enumerate(remaining)
+        fbx for index, fbx in enumerate(remaining)
         if 2 + (index % (BATCH_COUNT - 2)) == batch
     )
     if not selected:
         raise SystemExit("Batch {} is empty".format(batch))
 
-    for glb in selected:
-        sidecar = glb.with_suffix(".neoncity.json")
+    for fbx in selected:
+        sidecar = fbx.with_suffix(".neoncity.json")
         if not sidecar.is_file():
             raise SystemExit("Missing sidecar: " + str(sidecar))
-        shutil.copy2(glb, UNITY_SOURCE_DIR / glb.name)
+        shutil.copy2(fbx, UNITY_SOURCE_DIR / fbx.name)
         shutil.copy2(sidecar, UNITY_SOURCE_DIR / sidecar.name)
 
     print(
-        "Staged Unity batch {}: {} of {} GLBs".format(
-            batch, len(selected), len(glbs)
+        "Staged Unity batch {}: {} of {} FBXs".format(
+            batch, len(selected), len(fbxs)
         )
     )
-    for glb in selected:
-        print("  " + glb.name)
+    for fbx in selected:
+        print("  " + fbx.name)
 
 
 if __name__ == "__main__":

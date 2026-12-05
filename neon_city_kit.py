@@ -8,10 +8,10 @@ NEON CITY KIT — процедурные low-poly модели для Blender (3
 
 Запуск без интерфейса:
     blender -b --python neon_city_kit.py -- --out ./NeonCityKit
-Из Blender: Scripting -> Open -> Run Script (сложит витрину из всех моделей и экспортирует .glb в папку рядом с .blend).
+Из Blender: Scripting -> Open -> Run Script (сложит витрину из всех моделей и экспортирует .fbx в папку рядом с .blend).
 
 Параметры после "--":
-    --out DIR        куда писать .glb (по умолчанию ./NeonCityKit)
+    --out DIR        куда писать .fbx (по умолчанию ./NeonCityKit)
     --only TEXT      строить только модели, в имени которых есть TEXT (например: Brownstone, Car_, Suburb)
     --no-export      только собрать сцену
     --no-collider    не добавлять объект Collider в модели
@@ -2143,7 +2143,7 @@ def build_asset(asset, collection, offset=(0, 0, 0), collider=True):
 
 
 def asset_manifest(asset, include_collider=True):
-    """Machine-readable, meter-based contract accompanying each exported GLB."""
+    """Machine-readable, meter-based contract accompanying each exported FBX."""
     b = asset.bounds()
     bounds_min = [float(b[0]), float(b[1]), float(b[2])]
     bounds_max = [float(b[3]), float(b[4]), float(b[5])]
@@ -2198,21 +2198,27 @@ def export_asset(asset, root, objs, out_dir, include_collider=True):
     bpy.context.view_layer.objects.active = root
     saved = tuple(root.location)
     root.location = (0, 0, 0)
-    glb_path = os.path.join(out_dir, root.name + ".glb")
+    fbx_path = os.path.join(out_dir, root.name + ".fbx")
     try:
-        result = bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
-                                           export_apply=True, export_yup=True, export_materials="EXPORT",
-                                           export_cameras=False, export_lights=False,
-                                           export_draco_mesh_compression_enable=False)
-        if "FINISHED" not in result or not os.path.isfile(glb_path):
-            raise RuntimeError("GLB export did not finish successfully: " + root.name)
+        result = bpy.ops.export_scene.fbx(
+            filepath=fbx_path, use_selection=True, object_types={"EMPTY", "MESH"},
+            global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
+            use_space_transform=True, bake_space_transform=False, use_mesh_modifiers=True,
+            mesh_smooth_type="OFF", use_triangles=True, use_custom_props=True,
+            add_leaf_bones=False, bake_anim=False, path_mode="AUTO", embed_textures=False,
+            axis_forward="-Z", axis_up="Y",
+        )
+        if "FINISHED" not in result or not os.path.isfile(fbx_path):
+            raise RuntimeError("FBX export did not finish successfully: " + root.name)
+        if os.path.getsize(fbx_path) < 128:
+            raise RuntimeError("FBX export is unexpectedly small: " + root.name)
     finally:
         root.location = saved
     manifest_path = os.path.join(out_dir, root.name + ".neoncity.json")
     with open(manifest_path, "w", encoding="utf-8") as manifest_file:
         json.dump(asset_manifest(asset, include_collider), manifest_file, ensure_ascii=False, indent=2)
         manifest_file.write("\n")
-    return glb_path, manifest_path
+    return fbx_path, manifest_path
 
 
 def reset_generated_collection(scene, name="NeonCityKit_Generated"):
@@ -2436,7 +2442,7 @@ def main():
         width = bounds[3] - bounds[0]
         is_car = asset.name.startswith("Car_")
         if street_layout and asset.asset_type.startswith("building.module."):
-            # Export modules as standalone GLBs, but keep their preview instances outside the street camera.
+            # Export modules as standalone FBXs, but keep their preview instances outside the street camera.
             offset = (catalog_x, -1000.0, 0.0)
             catalog_x += width + 2.0
         elif street_layout:

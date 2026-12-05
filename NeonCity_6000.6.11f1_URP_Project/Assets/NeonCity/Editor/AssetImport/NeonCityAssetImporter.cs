@@ -10,32 +10,32 @@ using UnityEngine.SceneManagement;
 namespace NeonCity.Editor
 {
     /// <summary>
-    /// Builds Unity prefabs from generated GLB + .neoncity.json pairs.
-    /// The source GLB remains untouched; colliders are created from the explicit sidecar contract.
+    /// Builds Unity prefabs from generated FBX + .neoncity.json pairs.
+    /// The source FBX remains untouched; colliders are created from the explicit sidecar contract.
     /// </summary>
     public static class NeonCityAssetImporter
     {
         const string OutputFolder = "Assets/NeonCity/Generated/Prefabs";
 
-        [MenuItem("Tools/NeonCity/Build Prefabs From Selected GLBs")]
+        [MenuItem("Tools/NeonCity/Build Prefabs From Selected FBXs")]
         static void BuildSelectedPrefabs()
         {
             UnityEngine.Object[] selected = Selection.GetFiltered<UnityEngine.Object>(SelectionMode.Assets);
-            var glbPaths = new List<string>();
+            var fbxPaths = new List<string>();
 
             foreach (UnityEngine.Object item in selected)
             {
                 string path = AssetDatabase.GetAssetPath(item);
                 if (!string.IsNullOrEmpty(path) &&
-                    string.Equals(Path.GetExtension(path), ".glb", StringComparison.OrdinalIgnoreCase))
-                    glbPaths.Add(path);
+                    string.Equals(Path.GetExtension(path), ".fbx", StringComparison.OrdinalIgnoreCase))
+                    fbxPaths.Add(path);
             }
 
-            if (glbPaths.Count == 0)
+            if (fbxPaths.Count == 0)
             {
                 EditorUtility.DisplayDialog(
                     "NeonCity Asset Import",
-                    "Select one or more imported .glb assets in the Project window.",
+                    "Select one or more imported .fbx assets in the Project window.",
                     "OK");
                 return;
             }
@@ -48,22 +48,22 @@ namespace NeonCity.Editor
 
             try
             {
-                for (int i = 0; i < glbPaths.Count; i++)
+                for (int i = 0; i < fbxPaths.Count; i++)
                 {
-                    string glbPath = glbPaths[i];
+                    string fbxPath = fbxPaths[i];
                     EditorUtility.DisplayProgressBar(
                         "NeonCity Asset Import",
-                        "Building prefab " + (i + 1) + " / " + glbPaths.Count + ": " + Path.GetFileName(glbPath),
-                        (float)i / glbPaths.Count);
+                        "Building prefab " + (i + 1) + " / " + fbxPaths.Count + ": " + Path.GetFileName(fbxPath),
+                        (float)i / fbxPaths.Count);
 
                     try
                     {
-                        if (BuildPrefab(glbPath, previewScene))
+                        if (BuildPrefab(fbxPath, previewScene))
                             succeeded++;
                     }
                     catch (Exception exception)
                     {
-                        failures.Add(glbPath + ": " + exception.Message);
+                        failures.Add(fbxPath + ": " + exception.Message);
                         Debug.LogException(exception);
                     }
                 }
@@ -89,15 +89,15 @@ namespace NeonCity.Editor
         /// Deterministic entry point for automated EditMode integration tests and editor tooling.
         /// Creates the prefab using the same import path as the menu command.
         /// </summary>
-        public static void BuildPrefabForValidation(string glbPath)
+        public static void BuildPrefabForValidation(string fbxPath)
         {
-            BuildPrefabForValidation(glbPath, OutputFolder);
+            BuildPrefabForValidation(fbxPath, OutputFolder);
         }
 
-        public static void BuildPrefabForValidation(string glbPath, string outputFolder)
+        public static void BuildPrefabForValidation(string fbxPath, string outputFolder)
         {
-            if (string.IsNullOrWhiteSpace(glbPath))
-                throw new ArgumentException("A GLB asset path is required.", nameof(glbPath));
+            if (string.IsNullOrWhiteSpace(fbxPath))
+                throw new ArgumentException("A FBX asset path is required.", nameof(fbxPath));
             if (string.IsNullOrWhiteSpace(outputFolder))
                 throw new ArgumentException("A prefab output folder is required.", nameof(outputFolder));
 
@@ -105,8 +105,8 @@ namespace NeonCity.Editor
             Scene previewScene = EditorSceneManager.NewPreviewScene();
             try
             {
-                if (!BuildPrefab(glbPath, previewScene, outputFolder))
-                    throw new InvalidOperationException("NeonCity prefab import did not produce an asset: " + glbPath);
+                if (!BuildPrefab(fbxPath, previewScene, outputFolder))
+                    throw new InvalidOperationException("NeonCity prefab import did not produce an asset: " + fbxPath);
             }
             finally
             {
@@ -119,9 +119,10 @@ namespace NeonCity.Editor
             AssetDatabase.Refresh();
         }
 
-        static bool BuildPrefab(string glbPath, Scene previewScene, string outputFolder = OutputFolder)
+        static bool BuildPrefab(string fbxPath, Scene previewScene, string outputFolder = OutputFolder)
         {
-            string sidecarPath = Path.ChangeExtension(ToAbsoluteProjectPath(glbPath), ".neoncity.json");
+            ConfigureFbxImporter(fbxPath);
+            string sidecarPath = Path.ChangeExtension(ToAbsoluteProjectPath(fbxPath), ".neoncity.json");
             if (!File.Exists(sidecarPath))
                 throw new FileNotFoundException("Matching sidecar was not found.", sidecarPath);
 
@@ -129,10 +130,10 @@ namespace NeonCity.Editor
             if (!NeonCityAssetManifest.TryParse(json, out NeonCityAssetManifest manifest, out string error))
                 throw new InvalidDataException(error);
 
-            GameObject importedAsset = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            GameObject importedAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             if (importedAsset == null)
                 throw new InvalidOperationException(
-                    "Unity did not import this GLB as a GameObject. Verify the glTFast importer is enabled: " + glbPath);
+                    "Unity did not import this FBX as a GameObject. Verify Unity's native FBX ModelImporter is enabled: " + fbxPath);
 
             GameObject prefabRoot = new GameObject(manifest.assetName);
             SceneManager.MoveGameObjectToScene(prefabRoot, previewScene);
@@ -171,6 +172,23 @@ namespace NeonCity.Editor
             }
         }
 
+        static void ConfigureFbxImporter(string fbxPath)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidOperationException("Unity's native ModelImporter did not recognize FBX: " + fbxPath);
+
+            bool changed = false;
+            if (Math.Abs(importer.globalScale - 1f) > 0.0001f) { importer.globalScale = 1f; changed = true; }
+            if (!importer.isReadable) { importer.isReadable = true; changed = true; }
+            if (importer.importNormals != ModelImporterNormals.Import) { importer.importNormals = ModelImporterNormals.Import; changed = true; }
+            if (importer.meshCompression != ModelImporterMeshCompression.Off) { importer.meshCompression = ModelImporterMeshCompression.Off; changed = true; }
+            if (!importer.importMaterials) { importer.importMaterials = true; changed = true; }
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportStandard)
+            { importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard; changed = true; }
+            if (changed) importer.SaveAndReimport();
+        }
+
         static Dictionary<string, Transform> BuildNodeLookup(Transform root)
         {
             var result = new Dictionary<string, Transform>(StringComparer.Ordinal);
@@ -179,7 +197,7 @@ namespace NeonCity.Editor
             {
                 Transform item = transforms[i];
                 if (result.ContainsKey(item.name))
-                    throw new InvalidDataException("GLB contains an ambiguous duplicate node name: " + item.name);
+                    throw new InvalidDataException("FBX contains an ambiguous duplicate node name: " + item.name);
                 result.Add(item.name, item);
             }
             return result;
@@ -194,12 +212,12 @@ namespace NeonCity.Editor
                 string nodeName = manifest.parts[i].nodeName;
                 if (!nodes.TryGetValue(nodeName, out Transform node))
                     throw new InvalidDataException(
-                        "GLB is missing a node declared by its sidecar: " + nodeName);
+                        "FBX is missing a node declared by its sidecar: " + nodeName);
 
                 MeshFilter filter = node.GetComponent<MeshFilter>();
                 if (filter == null || filter.sharedMesh == null)
                     throw new InvalidDataException(
-                        "GLB part node has no renderable mesh: " + nodeName);
+                        "FBX part node has no renderable mesh: " + nodeName);
             }
         }
 
@@ -286,7 +304,7 @@ namespace NeonCity.Editor
             }
 
             if (!hasBounds)
-                throw new InvalidDataException("Imported GLB contains no MeshFilter geometry.");
+                throw new InvalidDataException("Imported FBX contains no MeshFilter geometry.");
             return result;
         }
 
