@@ -195,8 +195,8 @@ namespace NeonCity.Editor
         static void ApplyUrpMaterials(GameObject visualRoot, NeonCityAssetManifest manifest)
         {
             var palette = new Dictionary<string, NeonCityAssetMaterial>(StringComparer.Ordinal);
-            foreach (NeonCityAssetMaterial definition in manifest.materials)
-                palette.Add(definition.name, definition);
+            foreach (NeonCityAssetMaterial paletteEntry in manifest.materials)
+                palette.Add(paletteEntry.name, paletteEntry);
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             if (urpLit == null)
                 throw new InvalidOperationException("URP/Lit shader is unavailable; verify the project's URP package and pipeline asset.");
@@ -234,6 +234,7 @@ namespace NeonCity.Editor
                     }
 
                     CopyFbxMaterialToUrp(source, target, definition);
+                    target.enableInstancing = true;
                     EditorUtility.SetDirty(target);
                     urpMaterials[materialIndex] = target;
                 }
