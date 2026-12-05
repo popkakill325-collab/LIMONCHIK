@@ -13,9 +13,207 @@ using UnityEngine.SceneManagement;
 
 namespace NeonCity.Editor
 {
+    [InitializeOnLoad]
     public sealed class NeonCityCityBakeWindow : EditorWindow
     {
         const string BakedRoot = "Assets/NeonCity/BakedCity";
+        const string ConfigPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
+        const string StarterScenePath = "Assets/Scenes/NeonCity.unity";
+        const int DefaultMinChunk = -7;
+        const int DefaultMaxChunk = 7;
+
+        static bool automaticBakePending;
+        bool resumePlayAfterAutomaticBake;
+
+        static NeonCityCityBakeWindow()
+        {
+            EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
+            EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
+        }
+
+        static void HandlePlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state != PlayModeStateChange.ExitingEditMode || automaticBakePending)
+                return;
+
+            if (SceneManager.GetActiveScene().path != StarterScenePath)
+                return;
+
+            WorldConfig currentConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath);
+            if (IsBakedWorldReady(currentConfig))
+                return;
+
+            automaticBakePending = true;
+            EditorApplication.isPlaying = false;
+            EditorApplication.update -= WaitForEditModeBeforeAutomaticBake;
+            EditorApplication.update += WaitForEditModeBeforeAutomaticBake;
+
+            Debug.LogWarning(
+                "Neon City: baked city data is missing or incomplete. Play Mode is paused while " +
+                "the editor creates the city using the normal Bake pipeline.");
+        }
+
+        static void WaitForEditModeBeforeAutomaticBake()
+        {
+            if (!automaticBakePending)
+            {
+                EditorApplication.update -= WaitForEditModeBeforeAutomaticBake;
+                return;
+            }
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
+            EditorApplication.update -= WaitForEditModeBeforeAutomaticBake;
+            EditorApplication.delayCall += StartAutomaticBake;
+        }
+
+        static void StartAutomaticBake()
+        {
+            if (!automaticBakePending)
+                return;
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorApplication.update -= WaitForEditModeBeforeAutomaticBake;
+                EditorApplication.update += WaitForEditModeBeforeAutomaticBake;
+                return;
+            }
+
+            automaticBakePending = false;
+            if (SceneManager.GetActiveScene().path != StarterScenePath)
+                return;
+
+            WorldConfig currentConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath);
+            if (currentConfig == null)
+            {
+                Debug.LogError("Neon City: DefaultWorldConfig.asset is missing. Run Neon City > Open Starter Scene.");
+                EditorUtility.DisplayDialog(
+                    "Neon City",
+                    "Не найден DefaultWorldConfig.asset. Открой стартовую сцену через Neon City → Open Starter Scene.",
+                    "OK");
+                return;
+            }
+
+            NeonCityCityBakeWindow window = GetWindow<NeonCityCityBakeWindow>("Bake City");
+            window.config = currentConfig;
+            window.seed = currentConfig.seed;
+            window.minChunkX = DefaultMinChunk;
+            window.maxChunkX = DefaultMaxChunk;
+            window.minChunkZ = DefaultMinChunk;
+            window.maxChunkZ = DefaultMaxChunk;
+            window.resumePlayAfterAutomaticBake = true;
+            window.Show();
+
+            if (!window.baking)
+                window.StartBake();
+
+            if (!window.baking)
+            {
+                window.resumePlayAfterAutomaticBake = false;
+                Debug.LogError("Neon City: automatic Bake did not start. Open Neon City → Bake City and check the Console.");
+            }
+            else
+            {
+                window.status = "First Play: preparing the default 225-chunk city...";
+                window.Repaint();
+            }
+        }
+
+        static bool IsBakedWorldReady(WorldConfig candidate)
+        {
+            try
+            {
+                if (candidate == null || candidate.bakedCity == null)
+                    return false;
+
+                BakedCityManifest manifest = candidate.bakedCity;
+                if (string.IsNullOrWhiteSpace(manifest.buildId) ||
+                    manifest.seed != candidate.seed ||
+                    manifest.chunks == null)
+                    return false;
+
+                int width = manifest.maxChunkX - manifest.minChunkX + 1;
+                int depth = manifest.maxChunkZ - manifest.minChunkZ + 1;
+                long expectedCount = (long)width * depth;
+                if (width <= 0 || depth <= 0 || expectedCount <= 0 ||
+                    expectedCount > 4096 || manifest.chunks.Length != expectedCount)
+                    return false;
+
+                AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+                AddressableAssetGroup group = settings != null
+                    ? settings.FindGroup(AddressableGroupName)
+                    : null;
+                if (group == null || group.entries == null ||
+                    group.entries.Count != manifest.chunks.Length)
+                    return false;
+
+                HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
+                HashSet<string> addresses = new HashSet<string>();
+                HashSet<string> registeredGuids = new HashSet<string>();
+
+                foreach (BakedChunkEntry chunk in manifest.chunks)
+                {
+                    if (chunk == null || string.IsNullOrWhiteSpace(chunk.address) ||
+                        chunk.coordinate.x < manifest.minChunkX ||
+                        chunk.coordinate.x > manifest.maxChunkX ||
+                        chunk.coordinate.y < manifest.minChunkZ ||
+                        chunk.coordinate.y > manifest.maxChunkZ ||
+                        !coordinates.Add(chunk.coordinate) ||
+                        !addresses.Add(chunk.address))
+                        return false;
+
+                    bool registered = false;
+                    foreach (AddressableAssetEntry entry in group.entries)
+                    {
+                        if (entry == null || !string.Equals(entry.address, chunk.address, StringComparison.Ordinal))
+                            continue;
+
+                        if (string.IsNullOrWhiteSpace(entry.guid) || !registeredGuids.Add(entry.guid))
+                            return false;
+
+                        string assetPath = AssetDatabase.GUIDToAssetPath(entry.guid);
+                        if (string.IsNullOrEmpty(assetPath) ||
+                            AssetDatabase.LoadAssetAtPath<GameObject>(assetPath) == null)
+                            return false;
+
+                        registered = true;
+                        break;
+                    }
+
+                    if (!registered)
+                        return false;
+                }
+
+                return coordinates.Count == expectedCount &&
+                       addresses.Count == expectedCount &&
+                       registeredGuids.Count == expectedCount;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Neon City: baked-world validation requested a rebuild. " + exception.Message);
+                return false;
+            }
+        }
+
+        static void ResumePlayAfterAutomaticBake()
+        {
+            if (SceneManager.GetActiveScene().path != StarterScenePath)
+            {
+                Debug.LogWarning("Neon City: Bake completed, but the starter scene is no longer active. Play Mode was not started.");
+                return;
+            }
+
+            WorldConfig currentConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath);
+            if (!IsBakedWorldReady(currentConfig))
+            {
+                Debug.LogError("Neon City: Bake finished, but its manifest or Addressables entries failed validation. Check the Console.");
+                return;
+            }
+
+            Debug.Log("Neon City: first-run Bake validated. Starting Play Mode.");
+            EditorApplication.isPlaying = true;
+        }
         const string AddressableGroupName = "NeonCity Baked Chunks";
         const string SharedAddressableGroupName = "NeonCity Shared Assets";
         const double EditorWorkBudgetMs = 8.0;
@@ -273,6 +471,8 @@ namespace NeonCity.Editor
         {
             if (baking)
                 CancelBake();
+
+            resumePlayAfterAutomaticBake = false;
         }
 
         void StartBake()
@@ -863,6 +1063,7 @@ namespace NeonCity.Editor
 
             if (exception != null)
             {
+                resumePlayAfterAutomaticBake = false;
                 status = "Bake failed";
                 Debug.LogException(exception);
                 EditorUtility.DisplayDialog("Neon City", "Bake failed. See Console for details.", "OK");
@@ -870,13 +1071,22 @@ namespace NeonCity.Editor
             else if (completed)
             {
                 status = "Bake complete";
-                EditorUtility.DisplayDialog(
-                    "Neon City",
-                    "City chunks have been baked and assigned to World Config. Press Play to stream them.",
-                    "OK");
+                if (resumePlayAfterAutomaticBake)
+                {
+                    resumePlayAfterAutomaticBake = false;
+                    EditorApplication.delayCall += ResumePlayAfterAutomaticBake;
+                }
+                else
+                {
+                    EditorUtility.DisplayDialog(
+                        "Neon City",
+                        "City chunks have been baked and assigned to World Config. Press Play to stream them.",
+                        "OK");
+                }
             }
             else
             {
+                resumePlayAfterAutomaticBake = false;
                 status = "Bake cancelled. The previous baked city remains assigned.";
             }
 
