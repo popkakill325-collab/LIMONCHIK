@@ -1,0 +1,390 @@
+name: NeonCity Generator Validation
+
+on:
+  push:
+    branches:
+      - main
+      - work/neoncity-jp-unified
+    paths:
+      - 'neon_city_kit.py'
+      - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectSettings.asset'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
+      - '.github/workflows/neoncity-generator.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'neon_city_kit.py'
+      - 'tests/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/manifest.json'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/ProjectSettings.asset'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetManifest.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/NeonCityAssetDescriptor.cs'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Editor/AssetImport/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/EditMode/**'
+      - '.github/workflows/neoncity-generator.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: neoncity-generator-${{ github.ref }}
+  # Preserve an in-flight Blender/Unity validation run; newer commits queue behind it.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  python-geometry:
+    name: Python geometry and asset contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Compile generator and tests
+        run: python -m py_compile neon_city_kit.py tests/test_neon_city_kit.py
+
+      - name: Validate generated geometry and metadata
+        run: python -m unittest discover -s tests -v
+
+  blender-export:
+    name: Blender FBX export and Unity asset metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned Blender 4.5.17
+        env:
+          BLENDER_VERSION: 4.5.17
+          BLENDER_SHA256: 194e6d68b1b2c8f94791965eb567f276d96ea3938fbfe3e11482e66179e006df
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1
+          archive="blender-${BLENDER_VERSION}-stable+v45.2f5ec98689b8-linux.x86_64-release.tar.xz"
+          url="https://cdn.builder.blender.org/download/daily/${archive}"
+          curl --fail --location --retry 3 "${url}" --output "${RUNNER_TEMP}/${archive}"
+          echo "${BLENDER_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check -
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          blender_dir="${RUNNER_TEMP}/${archive%.tar.xz}"
+          echo "${blender_dir}" >> "${GITHUB_PATH}"
+          export PATH="${blender_dir}:${PATH}"
+          command -v blender
+          blender --version
+          blender --background --factory-startup --python-expr "import bpy, bmesh, numpy; print('Blender Python modules OK:', bpy.app.version_string)"
+
+      - name: Audit source loop normals in isolated Blender process
+        run: blender --background --factory-startup --python-exit-code 1 --python tests/audit_blender_loop_normals.py
+
+      - name: Generate the Japanese production catalog
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/neoncity-fbx"
+          log="$RUNNER_TEMP/neoncity-generator.log"
+          mkdir -p "$output"
+          EGL_PLATFORM=surfaceless blender --background --python neon_city_kit.py -- --out "$output" --theme japan --layout street --render-preview >"$log" 2>&1
+          cat "$log"
+          if grep -Eq 'WARNING: Mesh .* is not valid, and may be exported wrongly' "$log"; then
+            echo "::error::Blender FBX exporter reported invalid mesh data; inspect the warnings above."
+            exit 1
+          fi
+
+      - name: Validate FBX binaries and sidecar contracts
+        run: python tests/validate_fbx_export.py "$RUNNER_TEMP/neoncity-fbx"
+
+      - name: Upload reference street render
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-reference-street
+          path: |
+            ${{ runner.temp }}/neoncity-fbx/neoncity_jp_reference_street.png
+            ${{ runner.temp }}/neoncity-fbx/neoncity_jp_shopfront_detail.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload generated FBX library and sidecar contracts
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-asset-library
+          path: |
+            ${{ runner.temp }}/neoncity-fbx/*.fbx
+            ${{ runner.temp }}/neoncity-fbx/*.neoncity.json
+          if-no-files-found: error
+          retention-days: 14
+  unity-prefab-import:
+    name: Unity FBX import, prefab and collider integration
+    needs: blender-export
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout the exact generator commit
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Download the FBX library from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: neoncity-jp-asset-library
+          path: neoncity-artifact
+
+      - name: Verify the generated source pairs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("neoncity-artifact")
+          fbxs = sorted(source.glob("*.fbx"))
+          sidecars = sorted(source.glob("*.neoncity.json"))
+          expected = {fbx.with_suffix(".neoncity.json").name for fbx in fbxs}
+          actual = {sidecar.name for sidecar in sidecars}
+          if len(fbxs) < 16:
+              raise SystemExit("Expected at least 16 FBXs, found {}".format(len(fbxs)))
+          if expected != actual:
+              raise SystemExit("FBX/sidecar pairs differ: missing={}, orphaned={}".format(
+                  sorted(expected - actual), sorted(actual - expected)))
+          print("Verified {} complete FBX/sidecar pairs.".format(len(fbxs)))
+          PY
+
+      - name: Cache Unity Library
+        uses: actions/cache@v6
+        with:
+          path: NeonCity_6000.6.11f1_URP_Project/Library
+          key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          restore-keys: |
+            unity-library-${{ runner.os }}-6000.6.11f1-
+
+      - name: Validate Unity license configuration
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" ]]; then
+            echo "Manual Unity license file secret is present."
+          elif [[ -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
+            echo "Unity account credentials are present; GameCI will attempt personal activation."
+          else
+            echo "::error::Unity license secrets are missing."
+            exit 1
+          fi
+
+      - name: Prepare Unity import diagnostics
+        run: mkdir -p NeonCity_6000.6.11f1_URP_Project/Logs
+
+      - name: Stage Unity FBX import batch A
+        run: python tests/stage_neoncity_batch.py --batch 0
+
+      - name: Import generated FBXs — batch A
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchA -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-a
+
+      - name: Stage Unity FBX import batch B
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 1
+
+      - name: Import generated FBXs — batch B
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchB -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-b
+
+      - name: Stage Unity FBX import batch C
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 2
+
+      - name: Import generated FBXs — batch C
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchC -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-c
+
+      - name: Stage Unity FBX import batch D
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 3
+
+      - name: Import generated FBXs — batch D
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchD -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-d
+
+      - name: Stage Unity FBX import batch E
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 4
+
+      - name: Import generated FBXs — batch E
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchE -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-e
+
+      - name: Stage Unity FBX import batch F
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 5
+
+      - name: Import generated FBXs — batch F
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchF -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-f
+
+      - name: Stage Unity FBX import batch G
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 6
+
+      - name: Import generated FBXs — batch G
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchG -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-g
+
+      - name: Stage Unity FBX import batch H
+        if: always()
+        run: python tests/stage_neoncity_batch.py --batch 7
+
+      - name: Import generated FBXs — batch H
+        if: always()
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 3g
+          dockerCpuLimit: 1
+          customParameters: -testFilter NeonCity.Tests.NeonCityGeneratedAssetImportTests.GeneratedFbxLibraryImportsBatchH -desiredWorkerCount 1 -standbyWorkerCount 0 -job-worker-count 1 -gc-helper-count 1
+          artifactsPath: artifacts-neoncity-unity-import-batch-h
+
+      - name: Upload Unity import test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoncity-jp-unity-import-test-results
+          path: |
+            artifacts-neoncity-unity-import-batch-*/
+            NeonCity_6000.6.11f1_URP_Project/Logs/UnityImportTestBatch*.log
+            NeonCity_6000.6.11f1_URP_Project/Logs/NeonCityImportProgress.log
+          if-no-files-found: warn
+          retention-days: 14
+
