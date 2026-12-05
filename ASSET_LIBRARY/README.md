@@ -1,21 +1,19 @@
-# Asset Library
+# Unity FBX Asset Library
 
-This directory contains the original source files for the 12 asset packs retained for the LIMONCHIK — Neon City project.
+Curated Unity-facing source assets for LIMONCHIK.
 
-**This repository must remain private.** Some retained packs have source-file redistribution or hosting restrictions. Private repository visibility does not automatically grant permission to copy, host, or share every third-party file. Keep access limited to authorised project collaborators and follow the original publisher terms.
+## Contents
+- FBX models from source packs with retained licence evidence.
+- Texture sidecars (PNG/JPG/TGA/TIF and related files) retained where needed by FBX materials.
+- Original licence, attribution, source URL, and essential manifest/readme files.
 
-## Layout
+## Import policy
+- FBX is the only retained 3D interchange format for Unity.
+- GLB/GLTF exports, Blender working files, Godot sample projects, import caches, web catalogues, and duplicate format exports are excluded.
+- UI icon packs without FBX models are excluded; add UI artwork separately only when the game actually uses it.
+- Do not delete texture sidecars just because they are not FBX: FBX material references may depend on them.
 
-- `SourcePacks/` — original asset packs, kept in their source-pack directories.
-- Original licence and notice files remain beside the packs to which they apply.
-- Consolidated licence evidence and attribution are in [LICENSES](../LICENSES/).
+## Licensing
+Each retained source pack must keep its own original licence/notice evidence. This library is not a blanket licence. Verify publisher terms before shipping, especially redistribution of source files versus inclusion in a compiled game.
 
-## Handling rules
-
-- Preserve original source files and their pack boundaries.
-- Do not publish this repository or redistribute restricted source files separately.
-- Do not treat the project-level notice as a licence for third-party content.
-- Before shipping, verify that each asset's terms permit the intended use in a compiled game, including commercial distribution where applicable.
-- Keep required attribution and notices in the game's legal/credits materials.
-
-The library is a source archive, not a declaration that every asset has already been validated or integrated into Unity. Any conversion, optimisation, or Unity-ready output should be produced separately from these immutable source files.
+The repository is private. Private visibility does not grant additional rights.
