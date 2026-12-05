@@ -13,7 +13,7 @@ CI pins Blender 4.5.17. Export includes selected root and mesh children only; ax
 Do not change axis or unit settings without passing the Unity integration tests.
 
 ## Unity import
-Copy FBX and matching sidecar into `Assets/NeonCity/Source/JapanStreet/`, allow the native ModelImporter to finish, select FBX assets, then run `Tools → NeonCity → Build Prefabs From Selected FBX`. Prefabs are saved to `Assets/NeonCity/Generated/Prefabs/`.
+Copy FBX and matching sidecar into `Assets/NeonCity/Source/JapanStreet/`, allow the native ModelImporter to finish, select FBX assets, then run `Tools → NeonCity → Build Prefabs From Selected FBXs`. Prefabs are saved to `Assets/NeonCity/Generated/Prefabs/`.
 
 The editor importer enforces global scale 1, readable mesh data for collider construction, imported normals, mesh compression off and material import enabled. It validates sidecar node names, applies collider metadata and adds `NeonCityAssetDescriptor`.
 

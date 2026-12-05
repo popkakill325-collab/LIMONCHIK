@@ -2423,6 +2423,11 @@ def parse_args(argv):
 
 def main():
     args = parse_args(sys.argv)
+    if args["export"]:
+        import addon_utils
+        addon_utils.enable("io_scene_fbx", default_set=False)
+        if not hasattr(bpy.ops.export_scene, "fbx"):
+            raise RuntimeError("Blender FBX exporter add-on could not be enabled (io_scene_fbx)")
     items = catalog(args["seed"], args["theme"])
     if args["only"]:
         items = [asset for asset in items if args["only"].lower() in asset.name.lower()]

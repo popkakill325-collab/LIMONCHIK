@@ -126,6 +126,14 @@ namespace NeonCity.Tests
 
                     WriteProgress("PREFAB BUILD START " + assetFileName);
                     NeonCityAssetImporter.BuildPrefabForValidation(fbxPath, prefabFolder);
+
+                    ModelImporter configuredImporter = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                    Assert.That(configuredImporter, Is.Not.Null, "Native ModelImporter missing: " + fbxPath);
+                    Assert.That(configuredImporter.isReadable, Is.True, "FBX mesh data must remain readable for colliders.");
+                    Assert.That(configuredImporter.useFileScale, Is.True, "FBX file unit scale must be respected.");
+                    Assert.That(configuredImporter.importNormals, Is.EqualTo(ModelImporterNormals.Import));
+                    Assert.That(configuredImporter.meshCompression, Is.EqualTo(ModelImporterMeshCompression.Off));
+                    Assert.That(configuredImporter.materialImportMode, Is.EqualTo(ModelImporterMaterialImportMode.ImportStandard));
                     WriteProgress("PREFAB BUILD DONE " + assetFileName);
 
                     string prefabPath = prefabFolder + "/" + manifest.assetName + ".prefab";
