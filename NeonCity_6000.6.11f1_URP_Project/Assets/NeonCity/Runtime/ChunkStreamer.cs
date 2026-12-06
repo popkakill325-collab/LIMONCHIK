@@ -64,6 +64,7 @@ namespace NeonCity
         Vector2Int previousChunkCenter;
         bool hasPreviousChunkCenter;
         bool previousMovingFast;
+        int previousPrefetchRings;
         Vector2 previousDirection;
         bool hasPreviousDirection;
         bool needsSchedule = true;
@@ -200,6 +201,22 @@ namespace NeonCity
             float minimumPrefetchDisplacement = prefetchSpeedThreshold * deltaTime;
             bool movingFast = planarDisplacement.sqrMagnitude >=
                               minimumPrefetchDisplacement * minimumPrefetchDisplacement;
+            float planarSpeed = planarDisplacement.magnitude / deltaTime;
+
+            // Keep the default one-ring prefetch inexpensive. Projects that allow two
+            // rings can expand the look-ahead only when the vehicle is moving fast
+            // enough to cross a chunk before the next Addressables load completes.
+            int prefetchRings = movingFast && directionalPrefetchRings > 0 ? 1 : 0;
+            if (prefetchRings > 0 && directionalPrefetchRings > 1 &&
+                planarSpeed >= prefetchSpeedThreshold * 1.75f)
+                prefetchRings = 2;
+
+            if (prefetchRings != previousPrefetchRings)
+            {
+                previousPrefetchRings = prefetchRings;
+                needsSchedule = true;
+            }
+
             Vector2 direction = movingFast ? planarDisplacement.normalized : Vector2.zero;
             Vector2Int center = ChunkAt(position);
 
@@ -257,7 +274,7 @@ namespace NeonCity
             int bestDistance = int.MaxValue;
             float bestScore = float.MaxValue;
             string bestAddress = null;
-            int scanRadius = Mathf.Min(loadRadius + (movingFast ? directionalPrefetchRings : 0), unloadRadius);
+            int scanRadius = Mathf.Min(loadRadius + prefetchRings, unloadRadius);
 
             using (CandidateSelectionMarker.Auto())
             {
@@ -550,6 +567,7 @@ namespace NeonCity
             hasPreviousChunkCenter = false;
             hasPreviousDirection = false;
             previousMovingFast = false;
+            previousPrefetchRings = 0;
             needsUnloadScan = false;
             unloadCandidates.Clear();
             unloadCandidateIndex = 0;
