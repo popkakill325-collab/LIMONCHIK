@@ -31,6 +31,7 @@ namespace NeonCity
         /// Direction points from the entrance toward the storefront.
         /// </summary>
         public event Action<bool, string, Vector3, Vector3, int, DistrictType> ShopProximityChanged;
+        public event Action<bool> ShopInteractionReadinessChanged;
         public event Action<string, int, DistrictType> ShopInteractionRequested;
 
         public float PlayerSpeed { get; private set; }
@@ -41,6 +42,8 @@ namespace NeonCity
         Rigidbody playerBody;
         Vector3 previousPlayerPosition;
         bool hasPreviousPlayerPosition;
+        bool hasInteractionReadiness;
+        bool previousInteractionReadiness;
         float shopScanTimer;
         GameObject spawnAnchor;
         Transform previousStreamingTarget;
@@ -95,17 +98,43 @@ namespace NeonCity
             if (Car == null || streamer == null || config == null)
             {
                 ClearNearbyShop();
+                PlayerSpeed = 0f;
+                UpdateShopInteractionReadiness();
                 return;
             }
 
             UpdatePlayerSpeed();
 
             shopScanTimer -= Time.unscaledDeltaTime;
-            if (shopScanTimer > 0f)
+            if (shopScanTimer <= 0f)
+            {
+                shopScanTimer = Mathf.Clamp(config.shopScanInterval, 0.05f, 1f);
+                UpdateShopProximity();
+            }
+
+            UpdateShopInteractionReadiness();
+        }
+
+        void UpdateShopInteractionReadiness()
+        {
+            bool ready = CanInteractWithNearbyShop;
+            if (hasInteractionReadiness && ready == previousInteractionReadiness)
                 return;
 
-            shopScanTimer = Mathf.Clamp(config.shopScanInterval, 0.05f, 1f);
-            UpdateShopProximity();
+            hasInteractionReadiness = true;
+            previousInteractionReadiness = ready;
+
+            if (!ready && ShopInteractionReadinessChanged == null)
+                return;
+
+            try
+            {
+                ShopInteractionReadinessChanged?.Invoke(ready);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         void UpdatePlayerSpeed()
@@ -113,7 +142,7 @@ namespace NeonCity
             Vector3 position = Car.transform.position;
             Vector3 up = streamer != null ? streamer.transform.up : Vector3.up;
 
-            if (playerBody != null)
+            if (playerBody != null && !playerBody.isKinematic)
             {
                 Vector3 velocity = GetBodyVelocity(playerBody);
                 PlayerSpeed = Vector3.ProjectOnPlane(velocity, up).magnitude;
@@ -127,6 +156,9 @@ namespace NeonCity
                     PlayerSpeed = Vector3.ProjectOnPlane(velocity, up).magnitude;
                 }
             }
+
+            if (float.IsNaN(PlayerSpeed) || float.IsInfinity(PlayerSpeed))
+                PlayerSpeed = 0f;
 
             previousPlayerPosition = position;
             hasPreviousPlayerPosition = true;
@@ -147,12 +179,14 @@ namespace NeonCity
         /// </summary>
         public bool TryRequestNearbyShopInteraction()
         {
-            if (!CanInteractWithNearbyShop || string.IsNullOrWhiteSpace(NearbyShopId))
+            if (!CanInteractWithNearbyShop ||
+                string.IsNullOrWhiteSpace(NearbyShopId) ||
+                ShopInteractionRequested == null)
                 return false;
 
             try
             {
-                ShopInteractionRequested?.Invoke(
+                ShopInteractionRequested.Invoke(
                     NearbyShopId,
                     NearbyShopType,
                     NearbyShopDistrict);
@@ -376,6 +410,7 @@ namespace NeonCity
             PlayerSpeed = 0f;
             playerBody = null;
             hasPreviousPlayerPosition = false;
+            UpdateShopInteractionReadiness();
         }
 
         void OnDestroy()
