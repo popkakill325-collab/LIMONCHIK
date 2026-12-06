@@ -587,6 +587,8 @@ namespace NeonCity.Editor
 
                 NoiseUtil.Seed = seed;
                 string bakeSourceHash = ComputeBakeSourceHash();
+                string sharedAssetHash = ComputeSharedConfigAssetHash(config);
+                Dictionary<DistrictType, string> districtAssetHashes = ComputeDistrictAssetHashes(config);
                 bakeScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 hasBakeScene = bakeScene.IsValid();
                 if (hasBakeScene)
@@ -607,7 +609,7 @@ namespace NeonCity.Editor
                         while (generation.MoveNext())
                             yield return null;
 
-                        string contentHash = ComputeChunkContentHash(data, config, seed, bakeSourceHash);
+                        string contentHash = ComputeChunkContentHash(data, config, seed, bakeSourceHash, sharedAssetHash, districtAssetHashes);
                         string contentFolderName = "Chunk_" + cx + "_" + cz + "_" + contentHash;
                         string contentFolder = contentRoot + "/" + contentFolderName;
                         string prefabPath = contentFolder + "/Chunk.prefab";
@@ -899,7 +901,7 @@ namespace NeonCity.Editor
                    TryValidatePrebakedCollisionMeshes(prefab, out _);
         }
 
-        static string ComputeChunkContentHash(ChunkData data, WorldConfig config, int resolvedSeed, string bakeSourceHash)
+        static string ComputeChunkContentHash(ChunkData data, WorldConfig config, int resolvedSeed, string bakeSourceHash, string sharedAssetHash, Dictionary<DistrictType, string> districtAssetHashes)
         {
             var builder = new StringBuilder(16384);
             builder.Append("city-chunk-schema:4|");
@@ -967,7 +969,8 @@ namespace NeonCity.Editor
             foreach (Vector3 shopPoint in data.shopPoints)
                 AppendVector3(builder, shopPoint);
 
-            AppendWorldConfigAssets(builder, config, data);
+            builder.Append(sharedAssetHash).Append('|');
+            AppendDistrictAssetHashes(builder, data, districtAssetHashes);
             builder.Append(bakeSourceHash).Append('|');
             return Hash128.Compute(builder.ToString()).ToString();
         }
@@ -1048,8 +1051,9 @@ namespace NeonCity.Editor
             }
         }
 
-        static void AppendWorldConfigAssets(StringBuilder builder, WorldConfig config, ChunkData data)
+        static string ComputeSharedConfigAssetHash(WorldConfig config)
         {
+            var builder = new StringBuilder(8192);
             AppendAssets(builder, config.surfaces);
             AppendAssets(builder, config.tallBuildingMaterials);
             AppendAssets(builder, config.lowBuildingMaterials);
@@ -1062,22 +1066,22 @@ namespace NeonCity.Editor
             AppendAssets(builder, config.storefrontPrefabs);
             AppendAssets(builder, config.treePrefabs);
             AppendAssets(builder, config.propPrefabs);
+            return Hash128.Compute(builder.ToString()).ToString();
+        }
 
-            var usedDistricts = new HashSet<DistrictType>();
-            foreach (BlockData block in data.blocks)
-                usedDistricts.Add(block.district);
-
+        static Dictionary<DistrictType, string> ComputeDistrictAssetHashes(WorldConfig config)
+        {
+            var hashes = new Dictionary<DistrictType, string>();
             if (config.districtAssetSets == null)
-            {
-                builder.Append("null-district-assets|");
-                return;
-            }
+                return hashes;
 
-            foreach (DistrictAssetSet district in config.districtAssetSets)
+            for (int i = 0; i < config.districtAssetSets.Length; i++)
             {
-                if (district == null || !usedDistricts.Contains(district.district))
+                DistrictAssetSet district = config.districtAssetSets[i];
+                if (district == null || hashes.ContainsKey(district.district))
                     continue;
 
+                var builder = new StringBuilder(2048);
                 builder.Append(district.district).Append('|');
                 AppendAssets(builder, district.buildingMaterials);
                 AppendAssets(builder, district.surfaceMaterials);
@@ -1087,6 +1091,40 @@ namespace NeonCity.Editor
                 AppendAssets(builder, district.storefrontPrefabs);
                 AppendAssets(builder, district.treePrefabs);
                 AppendAssets(builder, district.propPrefabs);
+                hashes.Add(district.district, Hash128.Compute(builder.ToString()).ToString());
+            }
+
+            return hashes;
+        }
+
+        static void AppendDistrictAssetHashes(
+            StringBuilder builder,
+            ChunkData data,
+            Dictionary<DistrictType, string> districtAssetHashes)
+        {
+            var usedDistricts = new HashSet<DistrictType>();
+            foreach (BlockData block in data.blocks)
+                usedDistricts.Add(block.district);
+            foreach (LotData lot in data.lots)
+                usedDistricts.Add(lot.district);
+            foreach (BuildingData building in data.buildings)
+                usedDistricts.Add(building.district);
+            foreach (TreeData tree in data.trees)
+                usedDistricts.Add(tree.district);
+            foreach (PropData prop in data.props)
+                usedDistricts.Add(prop.district);
+
+            var orderedDistricts = new List<DistrictType>(usedDistricts);
+            orderedDistricts.Sort();
+            for (int i = 0; i < orderedDistricts.Count; i++)
+            {
+                DistrictType district = orderedDistricts[i];
+                builder.Append(district).Append('|');
+                if (districtAssetHashes.TryGetValue(district, out string hash))
+                    builder.Append(hash);
+                else
+                    builder.Append("no-profile");
+                builder.Append('|');
             }
         }
 
