@@ -36,6 +36,9 @@ namespace NeonCity
         float shopScanTimer;
         GameObject spawnAnchor;
         Transform previousStreamingTarget;
+        Coroutine startupRoutine;
+        bool startupWasStarted;
+        bool startupComplete;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void RegisterSceneBootstrap()
@@ -176,8 +179,31 @@ namespace NeonCity
             return HasNearbyShop;
         }
 
-        IEnumerator Start()
+        void Start()
         {
+            BeginStartup();
+        }
+
+        void OnEnable()
+        {
+            if (startupWasStarted && !startupComplete && startupRoutine == null)
+                BeginStartup();
+        }
+
+        void BeginStartup()
+        {
+            if (startupComplete || startupRoutine != null)
+                return;
+
+            startupWasStarted = true;
+            startupRoutine = StartCoroutine(StartGameplay());
+        }
+
+        IEnumerator StartGameplay()
+        {
+            // Let StartCoroutine return its handle before this routine can finish.
+            yield return null;
+
             // Стартовая полоса: правая полоса магистрали, сразу за перекрёстком.
             float x = LnX(0) + LANE;
             float z = LnZ(0) + Rw(0) + 14f;
@@ -188,6 +214,7 @@ namespace NeonCity
             if (streamer == null || !streamer.enabled || config == null || config.carPrefab == null)
             {
                 Debug.LogError("[NeonCity] Gameplay startup aborted: streamer, config or player car prefab is unavailable.", this);
+                startupRoutine = null;
                 yield break;
             }
 
@@ -212,6 +239,7 @@ namespace NeonCity
             {
                 Debug.LogError("[NeonCity] ChunkStreamer был отключён во время стартовой загрузки. Машина не создана.");
                 ReleaseSpawnAnchor(true);
+                startupRoutine = null;
                 yield break;
             }
 
@@ -219,6 +247,7 @@ namespace NeonCity
             {
                 Debug.LogError("[NeonCity] Стартовый чанк " + chunk + " не загрузился за 60 секунд. Машина не создана.");
                 ReleaseSpawnAnchor(true);
+                startupRoutine = null;
                 yield break;
             }
 
@@ -244,6 +273,9 @@ namespace NeonCity
                 if (config.trafficPrefabs != null && config.trafficPrefabs.Length > 0)
                     traffic.carPrefabs = config.trafficPrefabs;
             }
+
+            startupComplete = true;
+            startupRoutine = null;
         }
 
         void ReleaseSpawnAnchor(bool restorePreviousTarget)
@@ -262,8 +294,13 @@ namespace NeonCity
 
         void OnDisable()
         {
-            StopAllCoroutines();
-            ReleaseSpawnAnchor(true);
+            if (!startupComplete && startupRoutine != null)
+            {
+                StopCoroutine(startupRoutine);
+                startupRoutine = null;
+                ReleaseSpawnAnchor(true);
+            }
+
             ClearNearbyShop();
         }
 
