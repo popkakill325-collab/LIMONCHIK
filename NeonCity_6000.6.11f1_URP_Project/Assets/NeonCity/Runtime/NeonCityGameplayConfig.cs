@@ -14,5 +14,21 @@ namespace NeonCity
         [Range(0, 40)] public int maxTraffic = 14;
         [Tooltip("Модели машин трафика (метры, лицом к +Z, колёса с «wheel» в имени). Пусто — простые заглушки.")]
         public GameObject[] trafficPrefabs;
+
+        [Header("Магазины")]
+        [Min(1f)] public float shopInteractionDistance = 7f;
+        [Range(0.05f, 1f)] public float shopScanInterval = 0.15f;
+
+        void OnValidate()
+        {
+            if (float.IsNaN(shopInteractionDistance) || float.IsInfinity(shopInteractionDistance))
+                shopInteractionDistance = 7f;
+
+            if (float.IsNaN(shopScanInterval) || float.IsInfinity(shopScanInterval))
+                shopScanInterval = 0.15f;
+
+            shopInteractionDistance = Mathf.Clamp(shopInteractionDistance, 1f, 20f);
+            shopScanInterval = Mathf.Clamp(shopScanInterval, 0.05f, 1f);
+        }
     }
 }

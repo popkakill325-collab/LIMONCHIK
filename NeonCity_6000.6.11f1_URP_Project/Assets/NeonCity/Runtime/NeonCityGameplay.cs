@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,6 +18,21 @@ namespace NeonCity
         public ChunkStreamer streamer;
         public NeonCityGameplayConfig config;
         public GameObject Car { get; private set; }
+
+        public bool HasNearbyShop { get; private set; }
+        public Vector3 NearbyShopPosition { get; private set; }
+        public Vector3 NearbyShopApproachDirection { get; private set; } = Vector3.forward;
+        public int NearbyShopType { get; private set; }
+        public DistrictType NearbyShopDistrict { get; private set; } = DistrictType.Residential;
+
+        /// <summary>
+        /// Fires only when the nearby shop changes or enters/leaves interaction range.
+        /// Direction points from the entrance toward the storefront.
+        /// </summary>
+        public event Action<bool, Vector3, Vector3, int, DistrictType> ShopProximityChanged;
+
+        ChunkView nearbyShopOwner;
+        float shopScanTimer;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void RegisterSceneBootstrap()
@@ -58,6 +74,97 @@ namespace NeonCity
             var g = go.AddComponent<NeonCityGameplay>();
             g.streamer = s;
             g.config = cfg;
+        }
+
+        void Update()
+        {
+            if (Car == null || streamer == null || config == null)
+            {
+                ClearNearbyShop();
+                return;
+            }
+
+            shopScanTimer -= Time.unscaledDeltaTime;
+            if (shopScanTimer > 0f)
+                return;
+
+            shopScanTimer = Mathf.Clamp(config.shopScanInterval, 0.05f, 1f);
+            UpdateShopProximity();
+        }
+
+        void UpdateShopProximity()
+        {
+            bool found = streamer.TryGetNearestShop(
+                Car.transform.position,
+                config.shopInteractionDistance,
+                out Vector3 position,
+                out Vector3 approachDirection,
+                out int storefrontType,
+                out DistrictType district,
+                out ChunkView owner);
+
+            if (!found)
+            {
+                ClearNearbyShop();
+                return;
+            }
+
+            bool changed = !HasNearbyShop ||
+                           nearbyShopOwner != owner ||
+                           (NearbyShopPosition - position).sqrMagnitude > 0.04f ||
+                           NearbyShopType != storefrontType ||
+                           NearbyShopDistrict != district;
+
+            if (!changed)
+                return;
+
+            HasNearbyShop = true;
+            nearbyShopOwner = owner;
+            NearbyShopPosition = position;
+            NearbyShopApproachDirection = approachDirection;
+            NearbyShopType = storefrontType;
+            NearbyShopDistrict = district;
+            RaiseShopProximityChanged(true);
+        }
+
+        void ClearNearbyShop()
+        {
+            if (!HasNearbyShop)
+                return;
+
+            HasNearbyShop = false;
+            nearbyShopOwner = null;
+            RaiseShopProximityChanged(false);
+        }
+
+        void RaiseShopProximityChanged(bool available)
+        {
+            try
+            {
+                ShopProximityChanged?.Invoke(
+                    available,
+                    NearbyShopPosition,
+                    NearbyShopApproachDirection,
+                    NearbyShopType,
+                    NearbyShopDistrict);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
+
+        public bool TryGetNearbyShop(
+            out Vector3 position,
+            out Vector3 approachDirection,
+            out int storefrontType,
+            out DistrictType district)
+        {
+            position = NearbyShopPosition;
+            approachDirection = NearbyShopApproachDirection;
+            storefrontType = NearbyShopType;
+            district = NearbyShopDistrict;
+            return HasNearbyShop;
         }
 
         IEnumerator Start()
