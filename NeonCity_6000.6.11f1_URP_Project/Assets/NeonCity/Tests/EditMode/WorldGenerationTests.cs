@@ -186,6 +186,50 @@ namespace NeonCity.Tests
         }
 
         [Test]
+        public void ShopInteractionRequiresActualRangeAndSafeSpeed()
+        {
+            GameObject gameplayObject = new GameObject("Shop Interaction Range Test");
+            gameplayObject.SetActive(false);
+            NeonCityGameplayConfig config =
+                ScriptableObject.CreateInstance<NeonCityGameplayConfig>();
+
+            try
+            {
+                NeonCityGameplay gameplay = gameplayObject.AddComponent<NeonCityGameplay>();
+                gameplay.config = config;
+
+                SetBackingField(gameplay, "HasNearbyShop", true);
+                SetBackingField(gameplay, "NearbyShopDistance", 8f);
+                SetBackingField(gameplay, "PlayerSpeed", 0f);
+
+                Assert.That(gameplay.CanInteractWithNearbyShop, Is.False,
+                    "Exit hysteresis may keep a shop prompt selected, but must not extend its 7m interaction radius.");
+
+                SetBackingField(gameplay, "NearbyShopDistance", 6.99f);
+                Assert.That(gameplay.CanInteractWithNearbyShop, Is.True,
+                    "A stopped vehicle inside the actual interaction radius should be allowed.");
+
+                SetBackingField(gameplay, "PlayerSpeed", config.shopMaxInteractionSpeed + 0.01f);
+                Assert.That(gameplay.CanInteractWithNearbyShop, Is.False,
+                    "A vehicle moving above the interaction speed limit must not be allowed to enter the shop.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameplayObject);
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        static void SetBackingField<T>(object instance, string propertyName, T value)
+        {
+            FieldInfo field = instance.GetType().GetField(
+                "<" + propertyName + ">k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "Missing auto-property backing field for " + propertyName + ".");
+            field.SetValue(instance, value);
+        }
+
+        [Test]
         public void NoiseHashNeverRoundsUpperBoundaryToOne()
         {
             int previousSeed = NoiseUtil.Seed;
