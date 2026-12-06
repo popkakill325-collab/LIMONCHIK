@@ -94,6 +94,16 @@ namespace NeonCity
             }
         }
 
+        static float RoadTrafficChance(int roadIndex)
+        {
+            switch (RoadType(roadIndex))
+            {
+                case RoadClass.Highway: return 1f;
+                case RoadClass.Avenue: return .74f;
+                default: return .48f;
+            }
+        }
+
         float RoadCruiseFactor(int roadIndex)
         {
             switch (RoadType(roadIndex))
@@ -299,7 +309,8 @@ namespace NeonCity
                 Vector3 spawnWorldPosition = streamer.WorldPosition(u.x, u.y);
                 DistrictType spawnDistrict = DistrictType.Residential;
                 streamer.TryGetDistrictAtLocal(u.x, u.y, out spawnDistrict);
-                if (Random.value > DistrictTrafficChance(spawnDistrict))
+                if (Random.value > DistrictTrafficChance(spawnDistrict) ||
+                    Random.value > RoadTrafficChance(idx))
                     continue;
 
                 bool busy = false;
