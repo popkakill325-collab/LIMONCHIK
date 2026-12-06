@@ -140,6 +140,8 @@ namespace NeonCity.Tests
 
             BakedCityManifest manifest = streamer.config.bakedCity;
             Assert.That(manifest, Is.Not.Null, "The scene's WorldConfig has no baked manifest.");
+            Assert.That(string.IsNullOrWhiteSpace(manifest.buildId), Is.False,
+                "The baked manifest must identify the build that produced its chunk assets.");
             Assert.That(manifest.seed, Is.EqualTo(streamer.config.seed),
                 "The baked world must match the seed selected in WorldConfig.");
             Assert.That(manifest.chunks, Has.Length.EqualTo(225),

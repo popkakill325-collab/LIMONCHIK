@@ -104,6 +104,15 @@ namespace NeonCity
                 return;
             }
 
+            if (string.IsNullOrWhiteSpace(config.bakedCity.buildId))
+            {
+                Debug.LogError(
+                    "ChunkStreamer: the assigned BakedCityManifest has no build ID. Bake the city again before starting gameplay.",
+                    config.bakedCity);
+                enabled = false;
+                return;
+            }
+
             if (config.bakedCity.seed != config.seed)
             {
                 Debug.LogError(
