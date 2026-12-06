@@ -1267,7 +1267,7 @@ namespace NeonCity.Editor
             var dependencyUsageCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             string normalizedContentRoot = string.IsNullOrWhiteSpace(contentRoot)
                 ? string.Empty
-                : contentRoot.Replace('\\\\', '/').TrimEnd('/') + "/";
+                : contentRoot.Replace('\\', '/').TrimEnd('/') + "/";
 
             foreach (string prefabPath in prefabPaths)
             {
@@ -1279,7 +1279,7 @@ namespace NeonCity.Editor
                         !dependencyPath.StartsWith("Assets/", StringComparison.Ordinal))
                         continue;
 
-                    string normalizedDependencyPath = dependencyPath.Replace('\\\\', '/');
+                    string normalizedDependencyPath = dependencyPath.Replace('\\', '/');
                     if (IsGeneratedChunkContentPath(normalizedDependencyPath, normalizedContentRoot))
                         continue;
 

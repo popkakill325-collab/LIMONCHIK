@@ -94,6 +94,7 @@ namespace NeonCity.Tests
         }
         [TestCase("expected", "expected", true)]
         [TestCase("expected", "stale", false)]
+        [TestCase("expected", null, false)]
         [TestCase("", "expected", false)]
         [TestCase(null, "expected", false)]
         public void ChunkViewHashMustExactlyMatchManifestEntry(
@@ -107,14 +108,10 @@ namespace NeonCity.Tests
                 ChunkView view = chunkObject.AddComponent<ChunkView>();
                 view.contentHash = actualHash;
 
-                System.Reflection.MethodInfo method = typeof(ChunkView).GetMethod(
-                    "HasMatchingContentHash",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
-                Assert.That(method, Is.Not.Null,
-                    "ChunkView must expose the manifest content-hash comparison used by CI cache validation.");
-
-                bool matches = (bool)method.Invoke(view, new object[] { expectedHash });
-                Assert.That(matches, Is.EqualTo(expectedMatch));
+                Assert.That(
+                    view.HasMatchingContentHash(expectedHash),
+                    Is.EqualTo(expectedMatch),
+                    "Cached ChunkView content hashes must exactly match their manifest entry.");
             }
             finally
             {

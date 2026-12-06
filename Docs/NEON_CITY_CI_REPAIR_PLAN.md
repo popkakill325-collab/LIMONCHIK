@@ -117,3 +117,25 @@ For both runs, the job API reported `runner_id: 0`, an empty runner name, and `s
 - Confirmed cache validation compares hashes with ordinal equality before accepting the cached prefab.
 - No changes were made to the player prefab, runtime streaming algorithm, bundle packing modes, tests' expected behavior, or build workflow.
 - Review limitation: no independent reviewer/subagent was available in this session; this was an author self-review. Fresh CI execution remains the required final gate.
+
+
+### Additional source review — compile guard and runner isolation
+
+A follow-up source review found and corrected an invalid C# character literal in the path normalization code. The separator normalization must use the single-character backslash literal `'\\'`; a multi-character literal would stop compilation before the Unity tests ran.
+
+The cache hash tests now call `ChunkView.HasMatchingContentHash` directly and also cover a missing prefab hash. This removes reflection from a public runtime contract test.
+
+A minimal [runner probe workflow](../.github/workflows/runner-probe.yml) has been added. It contains only one no-checkout shell step on `ubuntu-latest` and `windows-latest`. It isolates GitHub hosted-runner allocation from Unity, Docker, GameCI, project secrets, and repository build steps.
+
+### External runner investigation
+
+- GitHub Status reported all systems operational on 6 December 2026, with no incident listed for that date. Its history lists a GitHub Actions incident on 4 December as resolved.
+- GitHub Community discussions from 4 December and November describe the same signature seen here: private repository, `runner_id: 0`, blank runner name, zero steps, no logs, immediate job failure, and reruns that do not help. This is evidence of a hosted-runner dispatch class of failure, not proof of the cause in this repository.
+- GitHub's official billing documentation confirms that private repositories draw hosted-runner usage from the owner's monthly included compute allowance, with additional usage subject to billing. The owner must check the billing account's current included usage and Actions budget/spending limit; this information is not exposed by the repository-content connection.
+
+Useful references:
+- [GitHub Status](https://www.githubstatus.com/)
+- [GitHub Actions billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage)
+- [GitHub Community: runner allocation failure, 4 December 2026](https://github.com/orgs/community/discussions/214765)
+
+**Current verification gate remains blocked** until the independent runner probe or the full validation workflow actually obtains a runner and executes at least one step.
