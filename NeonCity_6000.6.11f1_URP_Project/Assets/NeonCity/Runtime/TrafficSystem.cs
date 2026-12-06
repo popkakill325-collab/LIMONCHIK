@@ -80,6 +80,20 @@ namespace NeonCity
             }
         }
 
+        static float DistrictTrafficChance(DistrictType district)
+        {
+            switch (district)
+            {
+                case DistrictType.Downtown: return 1f;
+                case DistrictType.Commercial: return .95f;
+                case DistrictType.Residential: return .76f;
+                case DistrictType.Industrial: return .58f;
+                case DistrictType.GreenBelt: return .3f;
+                case DistrictType.Suburban: return .44f;
+                default: return .76f;
+            }
+        }
+
         float RoadCruiseFactor(int roadIndex)
         {
             switch (RoadType(roadIndex))
@@ -278,6 +292,13 @@ namespace NeonCity
                 float kc = vert ? LnZ(kk) : LnX(kk);
                 if (Mathf.Abs(along - kc) < Rw(kk) + 6f) continue;            // не на перекрёстке
                 if (!streamer.Chunks.ContainsKey(new Vector2Int(Mathf.FloorToInt(u.x / CH), Mathf.FloorToInt(u.y / CH)))) continue;   // чанк ещё не построен
+
+                Vector3 spawnWorldPosition = streamer.WorldPosition(u.x, u.y);
+                DistrictType spawnDistrict = DistrictType.Residential;
+                streamer.TryGetDistrictAt(spawnWorldPosition, out spawnDistrict);
+                if (Random.value > DistrictTrafficChance(spawnDistrict))
+                    continue;
+
                 bool busy = false;
                 foreach (var o in cars) if ((UPos(o) - u).sqrMagnitude < 9f * 9f) { busy = true; break; }
                 if (busy) continue;
@@ -286,13 +307,13 @@ namespace NeonCity
                 if (car == null) return;
                 car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.outerLane = outerLane; car.along = along; car.lateral = lat;
                 car.baseCruise = Random.Range(cruiseMin, cruiseMax);
-                car.district = DistrictType.Residential;
+                car.district = spawnDistrict;
                 UpdateDistrictSpeed(car);
                 car.speed = car.cruise * .6f; car.ignore = false; car.crashed = false; car.crashT = 0f; car.uid = ++uidCounter;
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
                 car.gameObject.SetActive(true);
-                car.transform.SetPositionAndRotation(streamer.WorldPosition(u.x, u.y), Quaternion.Euler(0, car.yaw, 0));
+                car.transform.SetPositionAndRotation(spawnWorldPosition, Quaternion.Euler(0, car.yaw, 0));
                 cars.Add(car);
                 return;
             }
