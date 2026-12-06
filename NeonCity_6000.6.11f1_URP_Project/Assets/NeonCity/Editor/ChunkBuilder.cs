@@ -790,6 +790,15 @@ namespace NeonCity
             MeshBuilder sign = L(
                 "sign" + building.storefrontType,
                 () => cfg.StoreSign(building.storefrontType)).mb;
+            MeshBuilder frame = L(
+                "store_frame",
+                () => cfg.Flat("store_frame", "#303c4d")).mb;
+            MeshBuilder door = L(
+                "store_door",
+                () => cfg.Flat("store_door", "#253b50")).mb;
+            MeshBuilder awning = L(
+                "store_awning",
+                () => cfg.StoreSign(building.storefrontType)).mb;
 
             glass.Box(
                 px, building.baseY + 0.24f, pz,
@@ -802,6 +811,79 @@ namespace NeonCity
                 alongX ? length : 0.16f,
                 0.48f,
                 alongX ? 0.16f : length);
+
+            // The dark door sits over the glass plane; narrow mullions divide the
+            // remaining window bays into readable storefront modules.
+            float outward = building.storefrontSide == 0 || building.storefrontSide == 2 ? -1f : 1f;
+            float faceX = px + (alongX ? 0f : outward * 0.11f);
+            float faceZ = pz + (alongX ? outward * 0.11f : 0f);
+            const float doorWidth = 1.12f;
+            const float doorHeight = 1.92f;
+            const float doorY = 0.18f + doorHeight * 0.5f;
+
+            door.Box(
+                faceX,
+                building.baseY + doorY,
+                faceZ,
+                alongX ? doorWidth : 0.12f,
+                doorHeight,
+                alongX ? 0.12f : doorWidth);
+
+            // Door jambs, head and base frame.
+            if (alongX)
+            {
+                frame.Box(faceX - doorWidth * 0.5f - 0.07f, building.baseY + doorY,
+                    faceZ, 0.12f, doorHeight + 0.18f, 0.2f);
+                frame.Box(faceX + doorWidth * 0.5f + 0.07f, building.baseY + doorY,
+                    faceZ, 0.12f, doorHeight + 0.18f, 0.2f);
+                frame.Box(faceX, building.baseY + doorHeight + 0.22f,
+                    faceZ, doorWidth + 0.25f, 0.12f, 0.2f);
+                frame.Box(faceX, building.baseY + 0.12f,
+                    faceZ, doorWidth + 0.25f, 0.12f, 0.2f);
+            }
+            else
+            {
+                frame.Box(faceX, building.baseY + doorY,
+                    faceZ - doorWidth * 0.5f - 0.07f, 0.2f, doorHeight + 0.18f, 0.12f);
+                frame.Box(faceX, building.baseY + doorY,
+                    faceZ + doorWidth * 0.5f + 0.07f, 0.2f, doorHeight + 0.18f, 0.12f);
+                frame.Box(faceX, building.baseY + doorHeight + 0.22f,
+                    faceZ, 0.2f, 0.12f, doorWidth + 0.25f);
+                frame.Box(faceX, building.baseY + 0.12f,
+                    faceZ, 0.2f, 0.12f, doorWidth + 0.25f);
+            }
+
+            // Slim vertical mullions create separate window bays on both sides.
+            int bays = Mathf.Clamp(Mathf.FloorToInt(length / 2.8f), 2, 8);
+            for (int i = 1; i < bays; i++)
+            {
+                float along = -length * 0.5f + length * i / bays;
+                if (Mathf.Abs(along) < doorWidth * 0.75f)
+                    continue;
+
+                if (alongX)
+                    frame.Box(px + along, building.baseY + 1.55f, faceZ,
+                        0.075f, 2.55f, 0.18f);
+                else
+                    frame.Box(faceX, building.baseY + 1.55f, pz + along,
+                        0.18f, 2.55f, 0.075f);
+            }
+
+            // A shallow projecting canopy adds depth and protects the entrance.
+            float canopyX = px + (alongX ? 0f : outward * 0.52f);
+            float canopyZ = pz + (alongX ? outward * 0.52f : 0f);
+            awning.Box(
+                canopyX,
+                building.baseY + FL - 0.96f,
+                canopyZ,
+                alongX ? length + 0.48f : 0.92f,
+                0.18f,
+                alongX ? 0.92f : length + 0.48f);
+
+            float handleX = faceX + (alongX ? doorWidth * 0.32f : outward * 0.1f);
+            float handleZ = faceZ + (alongX ? outward * 0.1f : -doorWidth * 0.32f);
+            frame.Box(handleX, building.baseY + 1.02f, handleZ,
+                alongX ? 0.055f : 0.12f, 0.24f, alongX ? 0.12f : 0.055f);
         }
 
         // ---------------------------------------------------------------- trees
