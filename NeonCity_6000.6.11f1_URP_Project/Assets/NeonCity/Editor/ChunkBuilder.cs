@@ -621,7 +621,8 @@ namespace NeonCity
                         GameObject batch = new GameObject(mesh.name);
                         batch.transform.SetParent(root, false);
                         batch.transform.localPosition = sectorOrigin;
-                        batch.isStatic = true;
+                        // Keep sector batches out of Unity Static Batching. They are
+                        // already combined and must retain independent spatial culling.
                         batch.AddComponent<MeshFilter>().sharedMesh = mesh;
                         batch.AddComponent<MeshRenderer>().sharedMaterial = materialEntry.Key;
                     }
