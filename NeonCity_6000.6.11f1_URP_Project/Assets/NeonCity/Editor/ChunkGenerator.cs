@@ -669,7 +669,7 @@ namespace NeonCity
                         {
                             case DistrictType.Downtown:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 16f &&
-                                       data.shopPoints.Count < 3 && roll < .16f
+                                       data.shops.Count < 3 && roll < .16f
                                     ? LotType.Shop
                                     : roll < .78f ? LotType.Building
                                     : roll < .88f ? LotType.Plaza
@@ -679,7 +679,7 @@ namespace NeonCity
 
                             case DistrictType.Commercial:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
-                                       data.shopPoints.Count < 4 && roll < .34f
+                                       data.shops.Count < 4 && roll < .34f
                                     ? LotType.Shop
                                     : roll < .66f ? LotType.Building
                                     : roll < .78f ? LotType.Parking
@@ -710,7 +710,7 @@ namespace NeonCity
 
                             default: // Residential
                                 type = nearRoad && lot.w >= 18f && lot.d >= 14f &&
-                                       data.shopPoints.Count < 2 && roll < .09f
+                                       data.shops.Count < 2 && roll < .09f
                                     ? LotType.Shop
                                     : roll < .66f ? LotType.Building
                                     : roll < .78f ? LotType.House
