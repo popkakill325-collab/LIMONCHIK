@@ -467,6 +467,7 @@ namespace NeonCity
 
             AddBuildingWindows(building);
             AddRoofEdge(building);
+            AddDistrictRoofDetails(building);
 
             if (building.house)
             {
@@ -569,6 +570,80 @@ namespace NeonCity
             edge.Box(center.x, y, building.rect.Top - 0.1f, building.rect.w + 0.2f, 0.28f, 0.2f);
             edge.Box(building.rect.x + 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
             edge.Box(building.rect.Right - 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
+        }
+
+        void AddDistrictRoofDetails(BuildingData building)
+        {
+            if (building.house || building.rect.w < 7f || building.rect.d < 7f)
+                return;
+
+            Vector2 center = building.rect.Center;
+            float roofY = building.baseY + building.height;
+            MeshBuilder detail;
+
+            switch (building.district)
+            {
+                case DistrictType.Downtown:
+                    if (!building.tall) return;
+                    detail = L(
+                        "roof_downtown",
+                        () => cfg.Flat("roof_downtown", "#45566b")).mb;
+
+                    float coreWidth = Mathf.Min(3.4f, building.rect.w * .28f);
+                    float coreDepth = Mathf.Min(3.4f, building.rect.d * .28f);
+                    detail.Box(center.x, roofY + .55f, center.y,
+                        coreWidth, 1.1f, coreDepth);
+                    detail.Box(center.x, roofY + 1.45f, center.y,
+                        .22f, .8f, .22f);
+                    detail.Box(center.x - coreWidth * .28f, roofY + .32f, center.y + coreDepth * .28f,
+                        .48f, .64f, .48f);
+                    detail.Box(center.x + coreWidth * .28f, roofY + .32f, center.y - coreDepth * .28f,
+                        .48f, .64f, .48f);
+                    break;
+
+                case DistrictType.Commercial:
+                    detail = L(
+                        "roof_commercial",
+                        () => cfg.Flat("roof_commercial", "#71878a")).mb;
+                    float unitWidth = Mathf.Min(1.35f, building.rect.w * .22f);
+                    float unitDepth = Mathf.Min(1.2f, building.rect.d * .22f);
+                    float unitOffsetX = Mathf.Min(building.rect.w * .22f, 2.8f);
+                    float unitOffsetZ = Mathf.Min(building.rect.d * .2f, 2.4f);
+                    detail.Box(center.x - unitOffsetX, roofY + .4f, center.y,
+                        unitWidth, .8f, unitDepth);
+                    detail.Box(center.x + unitOffsetX, roofY + .4f, center.y,
+                        unitWidth, .8f, unitDepth);
+                    break;
+
+                case DistrictType.Industrial:
+                    detail = L(
+                        "roof_industrial",
+                        () => cfg.Flat("roof_industrial", "#747c7c")).mb;
+                    int vents = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / 6f), 2, 5);
+                    float ventStep = building.rect.w / (vents + 1f);
+                    for (int i = 1; i <= vents; i++)
+                    {
+                        float x = building.rect.x + ventStep * i;
+                        detail.Box(x, roofY + .48f, center.y,
+                            .8f, .96f, .8f);
+                        detail.Box(x, roofY + 1f, center.y,
+                            1.05f, .12f, 1.05f);
+                    }
+                    break;
+
+                case DistrictType.Residential:
+                    if (building.tall) return;
+                    detail = L(
+                        "roof_residential",
+                        () => cfg.Flat("roof_residential", "#8d8278")).mb;
+                    float skylightWidth = Mathf.Min(1.4f, building.rect.w * .2f);
+                    float skylightDepth = Mathf.Min(1.2f, building.rect.d * .2f);
+                    detail.Box(center.x - building.rect.w * .18f, roofY + .18f, center.y,
+                        skylightWidth, .36f, skylightDepth);
+                    detail.Box(center.x + building.rect.w * .18f, roofY + .18f, center.y,
+                        skylightWidth, .36f, skylightDepth);
+                    break;
+            }
         }
 
         void StorefrontFallback(BuildingData building)
