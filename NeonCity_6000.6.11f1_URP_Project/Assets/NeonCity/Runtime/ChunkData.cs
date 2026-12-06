@@ -10,7 +10,7 @@ namespace NeonCity
 
     public enum RoadClass { Local, Avenue, Highway }
 
-    public enum PropKind { Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter }
+    public enum PropKind { Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter, Fountain }
 
     /// <summary>Поверхности земли — каждая получает свой материал.</summary>
     public enum SurfaceKind { Terrain, Road, Sidewalk, Park, Meadow, House, Forest, Plaza, Parking, Industrial, Shop, Marking, MarkingWhite }

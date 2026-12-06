@@ -273,7 +273,26 @@ namespace NeonCity
 
         void Plaza(RectF lot)
         {
-            Prop(PropKind.Planter, lot.Center.x, lot.Center.y, 0f, 0, new Vector3(4.8f, 0.8f, 4.8f));
+            if (lot.w >= 13f && lot.d >= 13f)
+            {
+                Prop(
+                    PropKind.Fountain,
+                    lot.Center.x,
+                    lot.Center.y,
+                    0f,
+                    0,
+                    new Vector3(Mathf.Min(5.8f, lot.w * .48f), 1f, Mathf.Min(5.8f, lot.d * .48f)));
+
+                if (lot.w >= 18f && lot.d >= 18f)
+                {
+                    Prop(PropKind.Bench, lot.Center.x - 4f, lot.Center.y - 3.8f, 0f);
+                    Prop(PropKind.Bench, lot.Center.x + 4f, lot.Center.y + 3.8f, 180f);
+                }
+            }
+            else
+            {
+                Prop(PropKind.Planter, lot.Center.x, lot.Center.y, 0f, 0, new Vector3(4.8f, 0.8f, 4.8f));
+            }
 
             Tree(lot.x + 2f, lot.z + 2f);
             Tree(lot.Right - 2f, lot.z + 2f);

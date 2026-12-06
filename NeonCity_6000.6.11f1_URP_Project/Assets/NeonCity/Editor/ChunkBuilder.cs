@@ -1067,6 +1067,36 @@ namespace NeonCity
                     M("p_stone", "#7b8098").Box(p.x, p.y, p.z, 4.8f, 0.6f, 4.8f);
                     M("p_green", "#3e9a4c").Box(p.x, p.y + 0.6f, p.z, 4f, 0.12f, 4f);
                     break;
+                case PropKind.Fountain:
+                    {
+                        float width = Mathf.Max(3.8f, prop.size.x);
+                        float depth = Mathf.Max(3.8f, prop.size.z);
+                        float halfW = width * .5f;
+                        float halfD = depth * .5f;
+                        MeshBuilder stone = M("fountain_stone", "#8a929f");
+                        MeshBuilder trim = M("fountain_trim", "#c2c6cc");
+                        MeshBuilder water = M("fountain_water", "#4f9fb9");
+
+                        // Four raised stone walls create an open basin.
+                        stone.Box(p.x, p.y, p.z - halfD + .22f, width, .62f, .44f);
+                        stone.Box(p.x, p.y, p.z + halfD - .22f, width, .62f, .44f);
+                        stone.Box(p.x - halfW + .22f, p.y, p.z, .44f, .62f, depth - .88f);
+                        stone.Box(p.x + halfW - .22f, p.y, p.z, .44f, .62f, depth - .88f);
+
+                        // Water remains below the rim; the stepped centre gives the fountain a clear silhouette.
+                        water.Box(p.x, p.y + .43f, p.z, width - .9f, .08f, depth - .9f);
+                        trim.Box(p.x, p.y + .6f, p.z - halfD + .22f, width, .14f, .5f);
+                        trim.Box(p.x, p.y + .6f, p.z + halfD - .22f, width, .14f, .5f);
+                        trim.Box(p.x - halfW + .22f, p.y + .6f, p.z, .5f, .14f, depth - .9f);
+                        trim.Box(p.x + halfW - .22f, p.y + .6f, p.z, .5f, .14f, depth - .9f);
+
+                        stone.Box(p.x, p.y + .62f, p.z, 1.25f, .82f, 1.25f);
+                        trim.Box(p.x, p.y + 1.42f, p.z, 1.65f, .18f, 1.65f);
+                        stone.Pyramid(p.x, p.y + 1.58f, p.z, 1.22f, 1.22f, .9f);
+                        water.Box(p.x, p.y + 2.42f, p.z, .36f, .08f, .36f);
+                        break;
+                    }
+
             }
         }
     }
