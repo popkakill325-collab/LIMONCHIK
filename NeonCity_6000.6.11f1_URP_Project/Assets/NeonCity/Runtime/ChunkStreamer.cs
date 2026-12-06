@@ -86,6 +86,22 @@ namespace NeonCity
             return transform.TransformPoint(new Vector3(x, WorldMath.Ground(x, z), z));
         }
 
+        /// <summary>Resolves the baked district for a world-space position.</summary>
+        public bool TryGetDistrictAt(Vector3 worldPosition, out DistrictType district)
+        {
+            district = DistrictType.Residential;
+            if (!initialized) return false;
+
+            Vector3 local = transform.InverseTransformPoint(worldPosition);
+            var coordinate = new Vector2Int(
+                Mathf.FloorToInt(local.x / CH),
+                Mathf.FloorToInt(local.z / CH));
+
+            return chunks.TryGetValue(coordinate, out ChunkView view) &&
+                   view != null &&
+                   view.TryGetDistrict(local.x, local.z, out district);
+        }
+
         void Awake()
         {
             if (config == null)

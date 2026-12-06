@@ -13,6 +13,7 @@ namespace NeonCity
     /// <summary>Поверхности земли — каждая получает свой материал.</summary>
     public enum SurfaceKind { Terrain, Road, Sidewalk, Park, Meadow, House, Forest, Plaza, Parking, Industrial, Shop, Marking, MarkingWhite }
 
+    [Serializable]
     public struct RectF
     {
         public float x, z, w, d;
@@ -22,6 +23,7 @@ namespace NeonCity
         public float Top => z + d;
     }
 
+    [Serializable]
     public class BlockData { public RectF rect; public bool forest; public float density; public DistrictType district; }
 
     public class LotData { public LotType type; public RectF rect; public DistrictType district; }

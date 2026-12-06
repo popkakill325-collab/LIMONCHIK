@@ -58,6 +58,23 @@ namespace NeonCity
             root = view.transform;
             view.data = data;
 
+            // Persist compact district gameplay metadata into the baked prefab.
+            // Runtime can resolve a location's district without keeping editor data
+            // or reconstructing the procedural layout.
+            var districtBlocks = new BlockData[data.blocks.Count];
+            for (int i = 0; i < data.blocks.Count; i++)
+            {
+                BlockData source = data.blocks[i];
+                districtBlocks[i] = new BlockData
+                {
+                    rect = source.rect,
+                    forest = source.forest,
+                    density = source.density,
+                    district = source.district
+                };
+            }
+            view.districtBlocks = districtBlocks;
+
             float x0 = data.cx * CH;
             float z0 = data.cz * CH;
             float x1 = x0 + CH;

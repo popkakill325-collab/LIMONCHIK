@@ -14,6 +14,7 @@ namespace NeonCity
         public int cz;
         public RoadLine[] roadSegments = new RoadLine[0];
         public Vector3[] shopPoints = new Vector3[0];
+        public BlockData[] districtBlocks = new BlockData[0];
 
         public bool TryValidate(int expectedCx, int expectedCz, out string error)
         {
@@ -79,6 +80,33 @@ namespace NeonCity
                 return false;
             }
 
+            if (districtBlocks == null || districtBlocks.Length != 4)
+            {
+                error = "Expected four district blocks in baked gameplay metadata.";
+                return false;
+            }
+
+            for (int i = 0; i < districtBlocks.Length; i++)
+            {
+                BlockData block = districtBlocks[i];
+                if (block == null || !IsFinite(block.rect.x) || !IsFinite(block.rect.z) ||
+                    !IsFinite(block.rect.w) || !IsFinite(block.rect.d) ||
+                    !IsFinite(block.density) || block.rect.w <= 0f || block.rect.d <= 0f ||
+                    block.density < 0f || block.density > 1f ||
+                    !Enum.IsDefined(typeof(DistrictType), block.district))
+                {
+                    error = "District block " + i + " contains invalid data.";
+                    return false;
+                }
+
+                if (block.rect.x < minX - 0.1f || block.rect.Right > maxX + 0.1f ||
+                    block.rect.z < minZ - 0.1f || block.rect.Top > maxZ + 0.1f)
+                {
+                    error = "District block " + i + " lies outside the chunk bounds.";
+                    return false;
+                }
+            }
+
             if (shopPoints == null)
             {
                 error = "Shop point metadata is null.";
@@ -99,6 +127,29 @@ namespace NeonCity
 
             error = null;
             return true;
+        }
+
+        public bool TryGetDistrict(float localX, float localZ, out DistrictType district)
+        {
+            if (districtBlocks != null)
+            {
+                for (int i = 0; i < districtBlocks.Length; i++)
+                {
+                    BlockData block = districtBlocks[i];
+                    if (block == null) continue;
+
+                    RectF rect = block.rect;
+                    if (localX >= rect.x && localX < rect.Right &&
+                        localZ >= rect.z && localZ < rect.Top)
+                    {
+                        district = block.district;
+                        return true;
+                    }
+                }
+            }
+
+            district = DistrictType.Residential;
+            return false;
         }
 
         static bool IsFinite(float value)
