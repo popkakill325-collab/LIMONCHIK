@@ -69,6 +69,13 @@ namespace NeonCity
         public List<int> shopTypes = new List<int>();
         public List<DistrictType> shopDistricts = new List<DistrictType>();
 
+        public void AddShopPoint(Vector3 position, int storefrontType, DistrictType district)
+        {
+            shopPoints.Add(position);
+            shopTypes.Add(storefrontType);
+            shopDistricts.Add(district);
+        }
+
         public ChunkData(int cx, int cz) { this.cx = cx; this.cz = cz; }
     }
 }

@@ -395,12 +395,10 @@ namespace NeonCity
                 case 3: entranceX = shopRect.Right + 1.4f; break;
             }
 
-            data.shopPoints.Add(new Vector3(
-                entranceX,
-                Ground(entranceX, entranceZ),
-                entranceZ));
-            data.shopTypes.Add(shop.storefrontType);
-            data.shopDistricts.Add(shop.district);
+            data.AddShopPoint(
+                new Vector3(entranceX, Ground(entranceX, entranceZ), entranceZ),
+                shop.storefrontType,
+                shop.district);
         }
 
         void Meadow(RectF lot)
