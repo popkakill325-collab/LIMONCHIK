@@ -98,7 +98,7 @@ namespace NeonCity
         [Tooltip("4 вида деревьев.")]
         public GameObject[] treePrefabs;
 
-        [Tooltip("Порядок соответствует PropKind.")]
+        [Tooltip("Порядок соответствует PropKind: Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter, Fountain, TrafficLight.")]
         public GameObject[] propPrefabs;
 
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
