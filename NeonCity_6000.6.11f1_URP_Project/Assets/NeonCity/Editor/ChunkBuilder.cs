@@ -1178,9 +1178,10 @@ namespace NeonCity
 
             MeshBuilder metal = materialBuilder("traffic_signal_metal", "#343b45");
             MeshBuilder trim = materialBuilder("traffic_signal_trim", "#59616b");
-            MeshBuilder red = materialBuilder("traffic_signal_red", "#d83a38");
-            MeshBuilder amber = materialBuilder("traffic_signal_amber", "#e7ae37");
-            MeshBuilder green = materialBuilder("traffic_signal_green", "#43a96a");
+            // Colored lenses read as tinted glass; no signal is permanently illuminated.
+            MeshBuilder red = materialBuilder("traffic_signal_red", "#87383a");
+            MeshBuilder amber = materialBuilder("traffic_signal_amber", "#987535");
+            MeshBuilder green = materialBuilder("traffic_signal_green", "#356b4a");
 
             metal.Box(p.x, p.y, p.z, .16f, 3.65f, .16f, prop.yaw);
             metal.Box(p.x, p.y, p.z, .34f, .16f, .34f, prop.yaw);
