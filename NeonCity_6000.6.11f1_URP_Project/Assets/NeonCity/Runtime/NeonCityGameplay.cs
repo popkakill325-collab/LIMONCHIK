@@ -22,7 +22,17 @@ namespace NeonCity
         {
             if (!AutoStart) return;
             var s = FindAnyObjectByType<ChunkStreamer>();
-            if (s == null || !s.enabled || FindAnyObjectByType<NeonCityGameplay>() != null) return;
+            if (s == null || FindAnyObjectByType<NeonCityGameplay>() != null)
+                return;
+
+            if (!s.enabled)
+            {
+                Debug.LogError(
+                    "[NeonCity] Gameplay startup aborted: ChunkStreamer is disabled. " +
+                    "Check the preceding ChunkStreamer error; the player car and traffic were not spawned.",
+                    s);
+                return;
+            }
             var cfg = Resources.Load<NeonCityGameplayConfig>("NeonCityGameplayConfig");
             if (cfg == null || cfg.carPrefab == null)
             {
