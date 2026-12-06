@@ -147,9 +147,14 @@ namespace NeonCity
             if (target == null) return;
             float dt = Time.fixedDeltaTime;
             Vector2 pl = ToMeters(target.position);
+            Quaternion cityRotation = streamer.transform.rotation;
 
             spawnT -= dt;
-            if (cars.Count < maxCars && spawnT <= 0f) { spawnT = .25f; TrySpawn(pl); }
+            if (cars.Count < maxCars && spawnT <= 0f)
+            {
+                spawnT = .25f;
+                TrySpawn(pl, cityRotation);
+            }
 
             for (int i = cars.Count - 1; i >= 0; i--)
             {
@@ -165,11 +170,11 @@ namespace NeonCity
                     continue;
                 }
                 if (far) { cars.RemoveAt(i); c.gameObject.SetActive(false); pool.Push(c); continue; }
-                Step(c, dt, pl);
+                Step(c, dt, pl, cityRotation);
             }
         }
 
-        void Step(TrafficCar c, float dt, Vector2 pl)
+        void Step(TrafficCar c, float dt, Vector2 pl, Quaternion cityRotation)
         {
             // District limits change as a vehicle crosses block boundaries, even
             // when it remains on the same road segment.
@@ -195,7 +200,7 @@ namespace NeonCity
 
             c.rb.MovePosition(streamer.WorldPosition(u.x, u.y));
             Quaternion worldRotation =
-                streamer.transform.rotation * Quaternion.Euler(pitch, c.yaw, 0f);
+                cityRotation * Quaternion.Euler(pitch, c.yaw, 0f);
             c.rb.MoveRotation(worldRotation);
 
             float deg = c.speed / c.wheelRadius * Mathf.Rad2Deg * dt;
@@ -287,7 +292,7 @@ namespace NeonCity
         }
 
         // ------------------------------------------------------------ появление
-        void TrySpawn(Vector2 pl)
+        void TrySpawn(Vector2 pl, Quaternion cityRotation)
         {
             for (int a = 0; a < 10; a++)
             {
@@ -333,7 +338,7 @@ namespace NeonCity
                 car.rb.isKinematic = true;
                 car.gameObject.SetActive(true);
                 Quaternion spawnRotation =
-                    streamer.transform.rotation * Quaternion.Euler(0f, car.yaw, 0f);
+                    cityRotation * Quaternion.Euler(0f, car.yaw, 0f);
                 car.transform.SetPositionAndRotation(spawnWorldPosition, spawnRotation);
                 cars.Add(car);
                 return;
