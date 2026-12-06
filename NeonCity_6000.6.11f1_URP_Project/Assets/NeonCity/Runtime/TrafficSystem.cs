@@ -194,7 +194,9 @@ namespace NeonCity
             float pitch = -Mathf.Atan2(fy - by, 1.6f) * Mathf.Rad2Deg;
 
             c.rb.MovePosition(streamer.WorldPosition(u.x, u.y));
-            c.rb.MoveRotation(Quaternion.Euler(pitch, c.yaw, 0f));
+            Quaternion worldRotation =
+                streamer.transform.rotation * Quaternion.Euler(pitch, c.yaw, 0f);
+            c.rb.MoveRotation(worldRotation);
 
             float deg = c.speed / c.wheelRadius * Mathf.Rad2Deg * dt;
             if (c.wheels != null)
@@ -330,7 +332,9 @@ namespace NeonCity
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
                 car.gameObject.SetActive(true);
-                car.transform.SetPositionAndRotation(spawnWorldPosition, Quaternion.Euler(0, car.yaw, 0));
+                Quaternion spawnRotation =
+                    streamer.transform.rotation * Quaternion.Euler(0f, car.yaw, 0f);
+                car.transform.SetPositionAndRotation(spawnWorldPosition, spawnRotation);
                 cars.Add(car);
                 return;
             }

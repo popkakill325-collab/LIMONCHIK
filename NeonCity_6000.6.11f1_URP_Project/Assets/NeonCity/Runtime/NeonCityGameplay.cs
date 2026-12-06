@@ -86,8 +86,10 @@ namespace NeonCity
                 yield break;
             }
 
-            Vector3 pos = streamer.WorldPosition(x, z) + Vector3.up * 1.2f;
-            Car = Instantiate(config.carPrefab, pos, Quaternion.identity);
+            Vector3 pos = streamer.WorldPosition(x, z) +
+                           streamer.transform.up * 1.2f;
+            Quaternion startRotation = streamer.transform.rotation;
+            Car = Instantiate(config.carPrefab, pos, startRotation);
             Car.name = "Player Car";
 
             var explorer = FindAnyObjectByType<NeonCityExplorer>();
