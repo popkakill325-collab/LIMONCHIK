@@ -80,12 +80,31 @@ namespace NeonCity
             return building;
         }
 
-        void Bld(RectF lot, float density, RectF block)
+        void Bld(RectF lot, float density, RectF block, DistrictType district)
         {
-            bool tall = density > .6f;
-            bool medium = density > .42f;
+            bool tall = district == DistrictType.Downtown || density > .72f;
+            bool medium = district == DistrictType.Commercial ||
+                          district == DistrictType.Residential || density > .42f;
 
-            int floors = tall ? Ri(14, 30) : medium ? Ri(4, 12) : Ri(2, 4);
+            int floors;
+            switch (district)
+            {
+                case DistrictType.Downtown:
+                    floors = Ri(18, 35);
+                    break;
+                case DistrictType.Commercial:
+                    floors = Ri(3, 10);
+                    break;
+                case DistrictType.Residential:
+                    floors = density > .62f ? Ri(8, 17) : Ri(4, 9);
+                    break;
+                case DistrictType.Suburban:
+                    floors = Ri(2, 4);
+                    break;
+                default:
+                    floors = tall ? Ri(14, 30) : medium ? Ri(4, 12) : Ri(2, 4);
+                    break;
+            }
             BuildingData building = Building(
                 lot,
                 floors * FL,
@@ -496,7 +515,7 @@ namespace NeonCity
                         switch (type)
                         {
                             case LotType.Building:
-                                Bld(lot, density, block);
+                                Bld(lot, density, block, district);
                                 break;
 
                             case LotType.House:
