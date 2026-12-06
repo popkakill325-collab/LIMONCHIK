@@ -545,6 +545,14 @@ namespace NeonCity.Editor
 
         IEnumerator BakeRoutine()
         {
+            // Zero is a one-shot request for a fresh world. Persist the resolved
+            // value into WorldConfig and the Manifest so the baked city is reproducible.
+            if (seed == 0)
+            {
+                seed = Guid.NewGuid().GetHashCode();
+                if (seed == 0) seed = 1;
+            }
+
             string buildId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff");
             string buildRoot = BakedRoot + "/Builds/" + buildId;
             string chunksFolder = buildRoot + "/Chunks";

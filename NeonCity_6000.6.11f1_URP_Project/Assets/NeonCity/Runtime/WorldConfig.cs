@@ -35,7 +35,7 @@ namespace NeonCity
     public sealed class WorldConfig : ScriptableObject
     {
         [Header("Мир")]
-        [Tooltip("0 — случайный seed при каждом запуске.")]
+        [Tooltip("Set to 0 to generate a new seed on the next Bake. The resolved seed is written back here and into the manifest.")]
         public int seed = 314159;
 
         [Tooltip("Бюджет генерации/построения чанка на кадр, миллисекунды.")]
