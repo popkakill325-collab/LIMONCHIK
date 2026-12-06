@@ -14,7 +14,9 @@ namespace NeonCity
                 int h = (i * 374761393) ^ (j * 668265263) ^ (Seed * (int)0x85EBCA77);
                 h = (h ^ (int)((uint)h >> 13)) * 1274126177;
                 uint u = (uint)(h ^ (int)((uint)h >> 16));
-                return (float)(u / 4294967296.0);
+                // Convert only the upper 24 bits: every possible result is representable
+                // as a float strictly below 1.0, preserving the [0, 1) contract.
+                return (u >> 8) * (1f / 16777216f);
             }
         }
 
@@ -51,7 +53,10 @@ namespace NeonCity
                 a += 0x6D2B79F5;
                 int t = Imul(a ^ (int)((uint)a >> 15), 1 | a);
                 t = (t + Imul(t ^ (int)((uint)t >> 7), 61 | t)) ^ t;
-                return (float)((uint)(t ^ (int)((uint)t >> 14)) / 4294967296.0);
+                uint value = (uint)(t ^ (int)((uint)t >> 14));
+                // A float conversion of uint / 2^32 can round the largest values to 1.0.
+                // Keep the generator's half-open [0, 1) range exact.
+                return (value >> 8) * (1f / 16777216f);
             }
         }
 
