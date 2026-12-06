@@ -447,7 +447,7 @@ namespace NeonCity
                     continue;
 
                 Renderer[] wheelRenderers = child.GetComponentsInChildren<Renderer>(true);
-                if (wheelRenderers.Length == 0 || wheelRenderers.Length > 3)
+                if (wheelRenderers.Length == 0)
                     continue;
 
                 Bounds wheelBounds = wheelRenderers[0].bounds;
