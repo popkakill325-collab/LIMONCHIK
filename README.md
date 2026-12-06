@@ -23,7 +23,3 @@
 Геометрия города и чанки создаются через **Neon City → Bake City** в Unity Editor.
 
 Целевая архитектура генерации и стриминга описана в [World Generation Guide](Docs/WORLD_GENERATION_GUIDE.md).
-
-## Правила проекта
-
-Перед изменениями кода, ассетов, CI или настроек прочитай [AGENTS.md](AGENTS.md).
