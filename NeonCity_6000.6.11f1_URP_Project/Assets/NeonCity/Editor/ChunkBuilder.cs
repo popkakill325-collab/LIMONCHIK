@@ -236,7 +236,9 @@ namespace NeonCity
                 // Ground, road, sidewalk, lot and marking layers are part of the
                 // persistent city base. They must remain visible while buildings,
                 // trees and street props switch to their distant HLOD representation.
-                if (renderer.gameObject.name.StartsWith("surf_", StringComparison.Ordinal))
+                string layerName = renderer.gameObject.name;
+                if (layerName.StartsWith("surf_", StringComparison.Ordinal) ||
+                    layerName.StartsWith("road_", StringComparison.Ordinal))
                     continue;
 
                 detailedRenderers.Add(renderer);
