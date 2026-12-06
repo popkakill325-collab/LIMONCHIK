@@ -508,7 +508,8 @@ namespace NeonCity
 
         IEnumerator PreloadRoutine()
         {
-            Vector2Int center = ChunkAt(target.position);
+            Transform preloadTarget = target;
+            Vector2Int center = ChunkAt(preloadTarget.position);
 
             for (int ring = 0; ring <= loadRadius; ring++)
             {
@@ -516,6 +517,13 @@ namespace NeonCity
                 {
                     for (int dz = -ring; dz <= ring; dz++)
                     {
+                        if (target == null || target != preloadTarget)
+                        {
+                            preloading = false;
+                            needsSchedule = true;
+                            yield break;
+                        }
+
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
                             continue;
 
