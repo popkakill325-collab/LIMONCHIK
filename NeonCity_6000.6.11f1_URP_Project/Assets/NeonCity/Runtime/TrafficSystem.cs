@@ -47,7 +47,33 @@ namespace NeonCity
         void Start()
         {
             if (streamer == null) streamer = FindAnyObjectByType<ChunkStreamer>();
-            if (streamer == null || streamer.config == null) { Debug.LogError("TrafficSystem: нужен ChunkStreamer в сцене"); enabled = false; return; }
+            if (streamer == null || streamer.config == null)
+            {
+                Debug.LogError("TrafficSystem: нужен ChunkStreamer в сцене.", this);
+                enabled = false;
+                return;
+            }
+
+            bool hasValidCarPrefab = false;
+            if (carPrefabs != null)
+            {
+                for (int i = 0; i < carPrefabs.Length; i++)
+                {
+                    if (carPrefabs[i] == null)
+                        continue;
+
+                    hasValidCarPrefab = true;
+                    break;
+                }
+            }
+
+            if (!hasValidCarPrefab)
+            {
+                WarnMissingPrefabs();
+                enabled = false;
+                return;
+            }
+
             if (target == null) target = streamer.target;
 
             root = new GameObject("Traffic").transform;
