@@ -19,6 +19,7 @@ namespace NeonCity
     public sealed class DistrictAssetSet
     {
         public DistrictType district;
+        public Material[] buildingMaterials;
         public ModularBuilding[] modularLow;
         public ModularBuilding[] modularTall;
         public GameObject[] housePrefabs;
@@ -65,14 +66,6 @@ namespace NeonCity
         [Header("Материалы процедурных зданий")]
         public Material[] tallBuildingMaterials;
         public Material[] lowBuildingMaterials;
-
-        [Header("Дополнительные палитры районов (необязательно)")]
-        public Material[] downtownBuildingMaterials;
-        public Material[] residentialBuildingMaterials;
-        public Material[] commercialBuildingMaterials;
-        public Material[] industrialBuildingMaterials;
-        public Material[] greenBeltBuildingMaterials;
-        public Material[] suburbanBuildingMaterials;
 
         public Material houseRoofMaterial;
         public Material storefrontGlassMaterial;
@@ -247,16 +240,8 @@ namespace NeonCity
 
         static Material[] DistrictMaterials(WorldConfig config, DistrictType district)
         {
-            switch (district)
-            {
-                case DistrictType.Downtown: return config.downtownBuildingMaterials;
-                case DistrictType.Residential: return config.residentialBuildingMaterials;
-                case DistrictType.Commercial: return config.commercialBuildingMaterials;
-                case DistrictType.Industrial: return config.industrialBuildingMaterials;
-                case DistrictType.GreenBelt: return config.greenBeltBuildingMaterials;
-                case DistrictType.Suburban: return config.suburbanBuildingMaterials;
-                default: return null;
-            }
+            DistrictAssetSet set = config.FindDistrictAssets(district);
+            return set != null ? set.buildingMaterials : null;
         }
 
         static string[] DistrictDefaults(DistrictType district, bool tall)
