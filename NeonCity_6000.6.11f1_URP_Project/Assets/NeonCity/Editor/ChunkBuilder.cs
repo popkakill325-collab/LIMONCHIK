@@ -316,7 +316,10 @@ namespace NeonCity
 
         void BuildRoad(RoadLine roadLine)
         {
-            MeshBuilder road = Surf(SurfaceKind.Road).mb;
+            RoadClass roadClass = roadLine.roadClass;
+            MeshBuilder road = L(
+                "road_" + roadClass,
+                () => cfg.RoadSurface(roadClass)).mb;
             MeshBuilder yellow = Surf(SurfaceKind.Marking).mb;
             MeshBuilder white = Surf(SurfaceKind.MarkingWhite).mb;
 
@@ -328,7 +331,6 @@ namespace NeonCity
             else
                 road.Grid(Ground, roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
 
-            RoadClass roadClass = RoadType(roadLine.index);
 
             for (float p = roadLine.from; p < roadLine.to; p += 4f)
             {

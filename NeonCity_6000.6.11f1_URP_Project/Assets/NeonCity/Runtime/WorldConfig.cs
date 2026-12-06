@@ -61,6 +61,11 @@ namespace NeonCity
         [Tooltip("Manifest готовых Addressables-чанков. Создаётся командой Neon City > Bake City.")]
         public BakedCityManifest bakedCity;
 
+        [Header("Материалы классов дорог")]
+        public Material localRoadMaterial;
+        public Material avenueRoadMaterial;
+        public Material highwayRoadMaterial;
+
         [Header("Материалы поверхностей (порядок = SurfaceKind)")]
         [Tooltip("Terrain, Road, Sidewalk, Park, Meadow, House, Forest, Plaza, Parking, Industrial, Shop, Marking, MarkingWhite")]
         public Material[] surfaces;
@@ -238,6 +243,33 @@ namespace NeonCity
                 return Make("surface_invalid", Color.magenta);
 
             return Make("surface_" + index, ParseColor(SurfaceDefaults[index]));
+        }
+
+        public Material RoadSurface(RoadClass roadClass)
+        {
+            Material classOverride = roadClass switch
+            {
+                RoadClass.Local => localRoadMaterial,
+                RoadClass.Avenue => avenueRoadMaterial,
+                RoadClass.Highway => highwayRoadMaterial,
+                _ => null
+            };
+            if (classOverride != null)
+                return classOverride;
+
+            int roadSurfaceIndex = (int)SurfaceKind.Road;
+            if (surfaces != null && roadSurfaceIndex >= 0 &&
+                roadSurfaceIndex < surfaces.Length && surfaces[roadSurfaceIndex] != null)
+                return surfaces[roadSurfaceIndex];
+
+            string color = roadClass switch
+            {
+                RoadClass.Local => "#414451",
+                RoadClass.Avenue => "#373b48",
+                RoadClass.Highway => "#2e333f",
+                _ => SurfaceDefaults[roadSurfaceIndex]
+            };
+            return Make("road_class_" + roadClass, ParseColor(color));
         }
 
         public bool HasSurfaceOverride(SurfaceKind kind, DistrictType district)
