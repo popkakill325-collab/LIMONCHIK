@@ -108,6 +108,56 @@ namespace NeonCity
                    view.TryGetDistrict(localX, localZ, out district);
         }
 
+        /// <summary>
+        /// Finds the nearest generated shop in currently loaded chunks.
+        /// Distance is measured in world metres; unloaded chunks are intentionally ignored.
+        /// </summary>
+        public bool TryGetNearestShop(
+            Vector3 worldPosition,
+            float maxDistance,
+            out Vector3 shopWorldPosition,
+            out ChunkView owner)
+        {
+            shopWorldPosition = Vector3.zero;
+            owner = null;
+            if (!initialized || maxDistance < 0f || float.IsNaN(maxDistance))
+                return false;
+
+            Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
+            float bestDistanceSq = maxDistance * maxDistance;
+            Vector3 bestLocalPosition = Vector3.zero;
+            bool found = false;
+
+            foreach (KeyValuePair<Vector2Int, ChunkView> entry in chunks)
+            {
+                ChunkView view = entry.Value;
+                if (view == null || view.shopPoints == null)
+                    continue;
+
+                for (int i = 0; i < view.shopPoints.Length; i++)
+                {
+                    Vector3 candidate = view.shopPoints[i];
+                    float dx = candidate.x - localPosition.x;
+                    float dz = candidate.z - localPosition.z;
+                    float distanceSq = dx * dx + dz * dz;
+
+                    if (distanceSq > bestDistanceSq)
+                        continue;
+
+                    bestDistanceSq = distanceSq;
+                    bestLocalPosition = candidate;
+                    owner = view;
+                    found = true;
+                }
+            }
+
+            if (!found)
+                return false;
+
+            shopWorldPosition = transform.TransformPoint(bestLocalPosition);
+            return true;
+        }
+
         void Awake()
         {
             if (config == null)
