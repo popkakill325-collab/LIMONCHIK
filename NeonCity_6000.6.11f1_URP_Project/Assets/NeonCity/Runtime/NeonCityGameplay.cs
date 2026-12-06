@@ -234,7 +234,7 @@ namespace NeonCity
                 out string shopId,
                 out int storefrontType,
                 out DistrictType district,
-                out ChunkView owner);
+                out _);
 
             if (!found)
             {
