@@ -20,6 +20,7 @@ namespace NeonCity
         public GameObject Car { get; private set; }
 
         public bool HasNearbyShop { get; private set; }
+        public float NearbyShopDistance { get; private set; } = float.PositiveInfinity;
         public Vector3 NearbyShopPosition { get; private set; }
         public Vector3 NearbyShopApproachDirection { get; private set; } = Vector3.forward;
         public string NearbyShopId { get; private set; }
@@ -241,6 +242,11 @@ namespace NeonCity
                 return;
             }
 
+            Vector3 shopDelta = position - Car.transform.position;
+            float distance = Vector3.ProjectOnPlane(
+                shopDelta, streamer.transform.up).magnitude;
+            NearbyShopDistance = distance;
+
             bool changed = !HasNearbyShop ||
                            !string.Equals(NearbyShopId, shopId, StringComparison.Ordinal) ||
                            (NearbyShopPosition - position).sqrMagnitude > 0.04f ||
@@ -266,6 +272,7 @@ namespace NeonCity
 
             HasNearbyShop = false;
             RaiseShopProximityChanged(false);
+            NearbyShopDistance = float.PositiveInfinity;
         }
 
         void RaiseShopProximityChanged(bool available)
