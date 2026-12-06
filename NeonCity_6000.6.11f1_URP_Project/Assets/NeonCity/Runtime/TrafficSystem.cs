@@ -42,13 +42,40 @@ namespace NeonCity
         float spawnT;
         int uidCounter;
         bool warnedMissingPrefabs;
+        bool prewarming;
 
         void Start()
         {
             if (streamer == null) streamer = FindAnyObjectByType<ChunkStreamer>();
             if (streamer == null || streamer.config == null) { Debug.LogError("TrafficSystem: нужен ChunkStreamer в сцене"); enabled = false; return; }
             if (target == null) target = streamer.target;
-            root = new GameObject("Traffic").transform;   // без масштаба: физика машин в метрах
+
+            root = new GameObject("Traffic").transform;
+            root.SetParent(streamer.transform, false);
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+
+            StartCoroutine(PrewarmPool());
+        }
+
+        IEnumerator PrewarmPool()
+        {
+            prewarming = true;
+            int warmCount = Mathf.Min(Mathf.Max(0, maxCars), 2);
+
+            for (int i = 0; i < warmCount; i++)
+            {
+                TrafficCar car = Build();
+                if (car == null)
+                    break;
+
+                car.gameObject.SetActive(false);
+                pool.Push(car);
+                yield return null;
+            }
+
+            prewarming = false;
         }
 
         // ------------------------------------------------------------ помощники координат
@@ -150,7 +177,7 @@ namespace NeonCity
             Quaternion cityRotation = streamer.transform.rotation;
 
             spawnT -= dt;
-            if (cars.Count < maxCars && spawnT <= 0f)
+            if (!prewarming && cars.Count < maxCars && spawnT <= 0f)
             {
                 spawnT = .25f;
                 TrySpawn(pl, cityRotation);
@@ -615,6 +642,9 @@ namespace NeonCity
 
         void OnDestroy()
         {
+            StopAllCoroutines();
+            prewarming = false;
+
             if (root != null)
                 Destroy(root.gameObject);
 
