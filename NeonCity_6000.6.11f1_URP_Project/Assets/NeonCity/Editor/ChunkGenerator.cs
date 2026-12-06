@@ -42,6 +42,25 @@ namespace NeonCity
             }
         }
 
+        static int LotSeed(int blockX, int blockZ, RectF lot)
+        {
+            unchecked
+            {
+                int seed = BlockSeed(blockX, blockZ);
+                seed = (seed ^ Mathf.RoundToInt(lot.x * 16f)) * 16777619;
+                seed = (seed ^ Mathf.RoundToInt(lot.z * 16f)) * 16777619;
+                seed = (seed ^ Mathf.RoundToInt(lot.w * 16f)) * 16777619;
+                seed = (seed ^ Mathf.RoundToInt(lot.d * 16f)) * 16777619;
+                seed ^= (int)((uint)seed >> 16);
+                return seed;
+            }
+        }
+
+        static int StreetFurnitureSeed(int blockX, int blockZ)
+        {
+            unchecked { return BlockSeed(blockX, blockZ) ^ (int)0x6A09E667; }
+        }
+
         // ------------------------------------------------------------ small generators
 
         void Tree(float x, float z, int species = -1)
@@ -530,6 +549,10 @@ namespace NeonCity
                     {
                         yield return null;
 
+                        // Each parcel owns its random stream. Content changes in one
+                        // lot cannot reorder building/tree/prop choices in its neighbors.
+                        random = new Rng(LotSeed(i, j, lot));
+
                         int frontageSide = FrontageSide(lot, block);
                         bool nearRoad = frontageSide >= 0;
                         float roll = random.Next();
@@ -645,6 +668,10 @@ namespace NeonCity
                                 break;
                         }
                     }
+
+                    // Street furniture uses a separate block stream, independent
+                    // from parcel contents and parcel iteration order.
+                    random = new Rng(StreetFurnitureSeed(i, j));
 
                     // Street furniture follows the district's public-space character.
                     // Dense centres and commercial blocks receive more lighting and
