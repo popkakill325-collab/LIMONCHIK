@@ -213,13 +213,14 @@ namespace NeonCity
             }
         }
 
-        void ShopLot(RectF lot, float roadEdgeZ)
+        void ShopLot(RectF lot)
         {
             float shopWidth = lot.w - 4.8f;
             float shopDepth = Mathf.Min(11.2f, lot.d - 4f);
+            var shopRect = new RectF(lot.x + 2.4f, lot.z + 1.6f, shopWidth, shopDepth);
 
             BuildingData shop = Building(
-                new RectF(lot.x + 2.4f, lot.z + 1.6f, shopWidth, shopDepth),
+                shopRect,
                 2f * FL,
                 2,
                 false,
@@ -229,10 +230,13 @@ namespace NeonCity
             shop.storefrontSide = 1;
             shop.storefrontType = Ri(0, 7);
 
+            // The interaction point belongs to the pedestrian forecourt, just
+            // outside the +Z storefront, not inside the adjacent road surface.
+            float entranceZ = shopRect.Top + 1.4f;
             data.shopPoints.Add(new Vector3(
-                lot.Center.x,
-                Ground(lot.Center.x, roadEdgeZ + 2.4f),
-                roadEdgeZ + 2.4f));
+                shopRect.Center.x,
+                Ground(shopRect.Center.x, entranceZ),
+                entranceZ));
         }
 
         void Meadow(RectF lot)
@@ -556,7 +560,7 @@ namespace NeonCity
                                 break;
 
                             case LotType.Shop:
-                                ShopLot(lot, z1);
+                                ShopLot(lot);
                                 break;
                         }
                     }
