@@ -18,6 +18,7 @@ namespace NeonCity
         [Header("Магазины")]
         [Min(1f)] public float shopInteractionDistance = 7f;
         [Min(0f)] public float shopExitHysteresis = 1.5f;
+        [Min(0.1f)] public float shopMaxInteractionSpeed = 1.25f;
         [Range(0.05f, 1f)] public float shopScanInterval = 0.15f;
 
         void OnValidate()
@@ -31,8 +32,12 @@ namespace NeonCity
             if (float.IsNaN(shopExitHysteresis) || float.IsInfinity(shopExitHysteresis))
                 shopExitHysteresis = 1.5f;
 
+            if (float.IsNaN(shopMaxInteractionSpeed) || float.IsInfinity(shopMaxInteractionSpeed))
+                shopMaxInteractionSpeed = 1.25f;
+
             shopInteractionDistance = Mathf.Clamp(shopInteractionDistance, 1f, 20f);
             shopExitHysteresis = Mathf.Clamp(shopExitHysteresis, 0f, 5f);
+            shopMaxInteractionSpeed = Mathf.Clamp(shopMaxInteractionSpeed, 0.1f, 8f);
             shopScanInterval = Mathf.Clamp(shopScanInterval, 0.05f, 1f);
         }
     }
