@@ -108,31 +108,11 @@ Prefer Unity's built-in Progressive Lightmapper, lightmaps, baked Ambient Occlus
 - Do not add a custom global illumination system.
 - Validate visual seams, shadowing, probe transitions, memory use, and Android performance before enabling the system for the full world.
 
-## 7. FBX Asset Pipeline
+## 7. External Source Asset Library
 
-The production mesh format for the Japanese asset library is **FBX**. Use Blender's pinned FBX exporter and Unity's built-in ModelImporter. Do not add glTFast or another importer for this pipeline unless a separately approved format requirement appears. The `.neoncity.json` sidecar is authoritative for units, bounds, pivots, collider contracts, material-slot mapping, and PBR values that FBX cannot preserve reliably.
+The separately stored source asset library is preserved for future art integration. It is not part of the current runtime dependency chain and must not be modified, converted, or imported as part of ordinary gameplay/world-code work.
 
-Keep procedural source geometry and source definitions immutable during export. Generate FBX + matching sidecar pairs into a deterministic output directory; never commit transient CI staging files or overwrite source files.
-
-### Candidate tools
-- **Blender FBX exporter:** primary deterministic export implementation; pin the Blender version in CI and validate exact exporter settings.
-- **Unity ModelImporter / Editor scripts:** use for native FBX import, prefab creation, shared URP material conversion, collider generation, and bake integration.
-- **meshoptimizer:** evaluate only where a post-import mesh optimization step has a measurable benefit and preserves required material slots, normals, UVs, and collider geometry.
-
-Do not add glTF-specific tools such as gltfpack or glTF Transform to the production pipeline. Verify tool versions, CLI options, licenses, and output compatibility before use. Do not silently overwrite source geometry.
-
-### Required validation stages
-The pipeline should be designed to check:
-- Invalid, degenerate, or non-finite geometry.
-- Mesh and triangle counts, duplicate vertices, and unused data where safe to remove.
-- UV presence, bounds, and expected channel usage.
-- Normals, tangents, and triangle winding.
-- Material count, unused materials, texture references, alpha modes, and texture dimensions/formats.
-- Duplicate or nearly coplanar surfaces that may cause Z-fighting.
-- Mesh bounds, pivots, scale, and prefab hierarchy.
-- Generated collider suitability and LOD availability where required.
-
-Do not automatically delete surfaces solely because they overlap or are near-coplanar. Distinguish exact accidental duplicates from intentional layered geometry, decals, transparent sorting issues, and depth-buffer precision artifacts. Report uncertain cases for inspection.
+The former custom GLB-to-FBX generation/import toolchain has been removed. Do not recreate, restore, or add dependencies for that toolchain. Until a separate asset-integration task is explicitly scheduled, continue using the project's current scene content and placeholders. Do not block gameplay, streaming, or code work on importing the source asset library.
 
 ## 8. Mesh Decimation and LOD
 
