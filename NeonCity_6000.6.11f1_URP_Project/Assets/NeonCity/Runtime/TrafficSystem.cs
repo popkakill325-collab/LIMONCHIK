@@ -80,6 +80,16 @@ namespace NeonCity
             }
         }
 
+        float RoadCruiseFactor(int roadIndex)
+        {
+            switch (RoadType(roadIndex))
+            {
+                case RoadClass.Highway: return highwayBoost;
+                case RoadClass.Avenue: return 1.08f;
+                default: return 0.9f;
+            }
+        }
+
         void UpdateDistrictSpeed(TrafficCar car)
         {
             Vector2 position = UPos(car);
@@ -88,7 +98,7 @@ namespace NeonCity
                 car.district = district;
 
             car.cruise = car.baseCruise * DistrictCruiseFactor(car.district) *
-                         (IsHw(car.roadIdx) ? highwayBoost : 1f);
+                         RoadCruiseFactor(car.roadIdx);
         }
 
         static Vector3 GetVel(Rigidbody r)

@@ -8,6 +8,8 @@ namespace NeonCity
 
     public enum DistrictType { Downtown, Residential, Commercial, Industrial, GreenBelt, Suburban }
 
+    public enum RoadClass { Local, Avenue, Highway }
+
     public enum PropKind { Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter }
 
     /// <summary>Поверхности земли — каждая получает свой материал.</summary>

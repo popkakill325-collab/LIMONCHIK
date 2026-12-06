@@ -13,16 +13,26 @@ namespace NeonCity
         public static float LnX(int i) => i * S + Jt(i);
         public static float LnZ(int j) => j * S + Jt(j + 500);
         // Four-road rhythm: highway, local street, avenue, local street.
-        // Width is derived only from the global road index, so every chunk shares
-        // exactly the same geometry at its borders.
-        public static float Rw(int i)
+        // The global index is the only input, keeping classes identical at chunk seams.
+        public static RoadClass RoadType(int i)
         {
             int roadClass = ((i % 4) + 4) % 4;
-            if (roadClass == 0) return 8f;
-            if (roadClass == 2) return 6f;
-            return 4.4f;
+            if (roadClass == 0) return RoadClass.Highway;
+            if (roadClass == 2) return RoadClass.Avenue;
+            return RoadClass.Local;
         }
-        public static bool IsHw(int i) => (((i % 4) + 4) % 4) == 0;
+
+        public static float Rw(int i)
+        {
+            switch (RoadType(i))
+            {
+                case RoadClass.Highway: return 8f;
+                case RoadClass.Avenue: return 6f;
+                default: return 4.4f;
+            }
+        }
+
+        public static bool IsHw(int i) => RoadType(i) == RoadClass.Highway;
         static int Near(float v, bool z)
         {
             int i = Mathf.RoundToInt(v / S), best = i;
