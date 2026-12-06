@@ -1064,6 +1064,67 @@ namespace NeonCity
             }
         }
 
+        void BuildPhoneBooth(PropData prop)
+        {
+            Vector3 p = prop.pos;
+            float yaw = prop.yaw;
+            const float halfW = .42f;
+            const float halfD = .36f;
+            const float height = 2.08f;
+
+            MeshBuilder frame = L(
+                "phone_booth_frame",
+                () => cfg.Flat("phone_booth_frame", "#2f6398")).mb;
+            MeshBuilder glass = L(
+                "phone_booth_glass",
+                () => cfg.Flat("phone_booth_glass", "#83c6da")).mb;
+            MeshBuilder roof = L(
+                "phone_booth_roof",
+                () => cfg.Flat("phone_booth_roof", "#dce5ed")).mb;
+            MeshBuilder interior = L(
+                "phone_booth_interior",
+                () => cfg.Flat("phone_booth_interior", "#27384a")).mb;
+
+            // Four structural corner posts and a reinforced roof frame.
+            foreach (float x in new[] { -halfW, halfW })
+            {
+                foreach (float z in new[] { -halfD, halfD })
+                    frame.Box(p.x + x, p.y, p.z + z, .085f, height, .085f, yaw);
+            }
+
+            // Transparent rear and side panels leave the entrance readable.
+            glass.Box(p.x, p.y + .2f, p.z + halfD,
+                halfW * 2f - .16f, 1.68f, .035f, yaw);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                glass.Box(p.x + side * (halfW - .02f), p.y + .2f, p.z,
+                    .035f, 1.68f, halfD * 2f - .12f, yaw);
+            }
+
+            // Split front glazing around the hinged door.
+            glass.Box(p.x - .245f, p.y + .2f, p.z - halfD,
+                .27f, 1.68f, .035f, yaw);
+            glass.Box(p.x + .245f, p.y + .2f, p.z - halfD,
+                .27f, 1.68f, .035f, yaw);
+            frame.Box(p.x, p.y + 1.02f, p.z - halfD,
+                .055f, 1.72f, .07f, yaw);
+            frame.Box(p.x, p.y + .2f, p.z - halfD,
+                .48f, .055f, .08f, yaw);
+            frame.Box(p.x, p.y + 1.88f, p.z - halfD,
+                .82f, .09f, .08f, yaw);
+
+            roof.Box(p.x, p.y + height, p.z, 1.02f, .16f, .92f, yaw);
+            roof.Box(p.x, p.y + height + .12f, p.z, .72f, .1f, .78f, yaw);
+
+            // Internal phone panel, keypad and handset.
+            interior.Box(p.x + .25f, p.y + 1.08f, p.z + .16f,
+                .12f, .82f, .12f, yaw);
+            interior.Box(p.x + .25f, p.y + 1.48f, p.z + .095f,
+                .16f, .2f, .055f, yaw);
+            frame.Box(p.x + .25f, p.y + .98f, p.z + .08f,
+                .12f, .16f, .06f, yaw);
+        }
+
         void BuildProp(PropData prop)
         {
             int kindIndex = (int)prop.kind;
@@ -1113,7 +1174,7 @@ namespace NeonCity
                     break;
 
                 case PropKind.PhoneBox:
-                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 0.6f, 1.6f, 0.6f, prop.yaw);
+                    BuildPhoneBooth(prop);
                     break;
 
                 case PropKind.Bench:
