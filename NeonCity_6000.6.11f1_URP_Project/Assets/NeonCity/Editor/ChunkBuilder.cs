@@ -798,13 +798,6 @@ namespace NeonCity
 
         void BuildTree(TreeData tree)
         {
-            GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species);
-            if (treePrefab != null)
-            {
-                Spawn(treePrefab, tree.pos, tree.yaw, Vector3.one * tree.scale, root);
-                return;
-            }
-
             float scale = tree.scale;
             H("trees", () => cfg.Flat("hlod_trees", "#487d43")).mb.Box(
                 tree.pos.x,
@@ -813,6 +806,13 @@ namespace NeonCity
                 2.3f * scale,
                 3.8f * scale,
                 2.3f * scale);
+
+            GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species);
+            if (treePrefab != null)
+            {
+                Spawn(treePrefab, tree.pos, tree.yaw, Vector3.one * scale, root);
+                return;
+            }
 
             MeshBuilder trunk = L("trunk", () => cfg.Flat("trunk", "#6a4a2a")).mb;
             MeshBuilder crown = L(
