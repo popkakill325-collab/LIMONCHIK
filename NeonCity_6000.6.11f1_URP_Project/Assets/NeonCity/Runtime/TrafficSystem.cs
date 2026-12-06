@@ -398,6 +398,18 @@ namespace NeonCity
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             car.rb = rb;
 
+            // Traffic uses one root body. Nested vehicle bodies would otherwise
+            // simulate independently and detach from the kinematic traffic controller.
+            foreach (Rigidbody nestedBody in go.GetComponentsInChildren<Rigidbody>(true))
+            {
+                if (nestedBody == rb)
+                    continue;
+
+                nestedBody.isKinematic = true;
+                nestedBody.detectCollisions = false;
+                nestedBody.interpolation = RigidbodyInterpolation.None;
+            }
+
             Bounds bounds = default;
             bool hasBounds = false;
             foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>(true))
@@ -423,13 +435,22 @@ namespace NeonCity
             bool hasSolidCollider = false;
             foreach (Collider collider in go.GetComponentsInChildren<Collider>(true))
             {
-                if (collider is WheelCollider)
+                if (collider is WheelCollider || collider.isTrigger)
                 {
                     collider.enabled = false;
                     continue;
                 }
 
-                if (collider.enabled)
+                MeshCollider meshCollider = collider as MeshCollider;
+                if (meshCollider != null && !meshCollider.convex)
+                {
+                    // A non-convex mesh cannot safely become the dynamic crash body.
+                    collider.enabled = false;
+                    continue;
+                }
+
+                Rigidbody attachedBody = collider.attachedRigidbody;
+                if (collider.enabled && (attachedBody == null || attachedBody == rb))
                     hasSolidCollider = true;
             }
 
@@ -547,15 +568,44 @@ namespace NeonCity
                 if (!match) continue;
                 n++;
                 t.SetParent(null, true);
-                var prb = t.gameObject.AddComponent<Rigidbody>();
+                Rigidbody prb = t.GetComponent<Rigidbody>();
+                if (prb == null)
+                    prb = t.gameObject.AddComponent<Rigidbody>();
+                prb.isKinematic = false;
+                prb.detectCollisions = true;
                 prb.mass = 25f;
+
                 var rr = t.GetComponentInChildren<Renderer>();
                 if (rr != null)
                 {
-                    Bounds b = rr.bounds; Vector3 ls = t.lossyScale;
-                    var bc = t.gameObject.AddComponent<BoxCollider>();
-                    bc.center = t.InverseTransformPoint(b.center);
-                    bc.size = new Vector3(b.size.x / Mathf.Max(.001f, ls.x), b.size.y / Mathf.Max(.001f, ls.y), b.size.z / Mathf.Max(.001f, ls.z));
+                    bool hasDetachedCollider = false;
+                    foreach (Collider partCollider in t.GetComponents<Collider>())
+                    {
+                        if (partCollider.enabled && !partCollider.isTrigger &&
+                            !(partCollider is WheelCollider))
+                        {
+                            MeshCollider mesh = partCollider as MeshCollider;
+                            if (mesh == null || mesh.convex)
+                            {
+                                hasDetachedCollider = true;
+                                break;
+                            }
+
+                            partCollider.enabled = false;
+                        }
+                    }
+
+                    if (!hasDetachedCollider)
+                    {
+                        Bounds b = rr.bounds;
+                        Vector3 ls = t.lossyScale;
+                        var bc = t.gameObject.AddComponent<BoxCollider>();
+                        bc.center = t.InverseTransformPoint(b.center);
+                        bc.size = new Vector3(
+                            b.size.x / Mathf.Max(.001f, ls.x),
+                            b.size.y / Mathf.Max(.001f, ls.y),
+                            b.size.z / Mathf.Max(.001f, ls.z));
+                    }
                 }
                 SetVel(prb, vel + Random.insideUnitSphere * 3f + Vector3.up * 2f);
                 prb.angularVelocity = Random.insideUnitSphere * 6f;
