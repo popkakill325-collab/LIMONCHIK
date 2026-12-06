@@ -6,6 +6,8 @@ namespace NeonCity
 {
     public enum LotType { Building, House, Park, Plaza, Parking, Industrial, Shop, Forest, Meadow }
 
+    public enum DistrictType { Downtown, Residential, Commercial, Industrial, GreenBelt, Suburban }
+
     public enum PropKind { Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter }
 
     /// <summary>Поверхности земли — каждая получает свой материал.</summary>
@@ -20,7 +22,7 @@ namespace NeonCity
         public float Top => z + d;
     }
 
-    public class BlockData { public RectF rect; public bool forest; public float density; }
+    public class BlockData { public RectF rect; public bool forest; public float density; public DistrictType district; }
 
     public class LotData { public LotType type; public RectF rect; }
 

@@ -366,10 +366,41 @@ namespace NeonCity
                     float middleX = (x0 + x1) * .5f;
                     float middleZ = (z0 + z1) * .5f;
 
-                    float density = NoiseUtil.Fbm(middleX * .0055f, middleZ * .0055f);
+                    // Large-scale fields define a persistent district identity. Their
+                    // frequency is lower than block-level variation so neighboring blocks
+                    // form coherent urban areas instead of switching style independently.
+                    float densityField = NoiseUtil.Fbm(middleX * .0055f, middleZ * .0055f);
                     float green = NoiseUtil.Vn(middleX * .008f + 3f, middleZ * .008f + 8f);
                     float industrial = NoiseUtil.Vn(middleX * .0065f + 5f, middleZ * .0065f + 1f);
                     float forest = NoiseUtil.Vn(middleX * .007f + 21f, middleZ * .007f + 17f);
+                    float districtField = NoiseUtil.Fbm(middleX * .0018f + 41f, middleZ * .0018f - 19f);
+                    float districtDetail = NoiseUtil.Vn(middleX * .0032f - 7f, middleZ * .0032f + 53f);
+
+                    DistrictType district;
+                    if (green > .79f || forest > .76f)
+                        district = DistrictType.GreenBelt;
+                    else if (industrial > .77f && densityField < .58f)
+                        district = DistrictType.Industrial;
+                    else if (districtField > .69f && densityField > .48f)
+                        district = DistrictType.Downtown;
+                    else if (districtDetail > .62f && densityField > .34f)
+                        district = DistrictType.Commercial;
+                    else if (densityField < .38f)
+                        district = DistrictType.Suburban;
+                    else
+                        district = DistrictType.Residential;
+
+                    // District identity controls the baseline intensity; local fields
+                    // retain variation inside each district.
+                    float density = densityField;
+                    switch (district)
+                    {
+                        case DistrictType.Downtown: density = Mathf.Max(density, .64f); break;
+                        case DistrictType.Commercial: density = Mathf.Max(density, .48f); break;
+                        case DistrictType.Industrial: density = Mathf.Min(density, .49f); break;
+                        case DistrictType.Suburban: density = Mathf.Min(density, .43f); break;
+                        case DistrictType.GreenBelt: density = Mathf.Min(density, .36f); break;
+                    }
 
                     bool forestBlock =
                         (density < .5f && forest > .5f) ||
@@ -382,7 +413,8 @@ namespace NeonCity
                     {
                         rect = block,
                         forest = forestBlock,
-                        density = density
+                        density = density,
+                        district = district
                     });
 
                     var lots = new List<RectF>();
