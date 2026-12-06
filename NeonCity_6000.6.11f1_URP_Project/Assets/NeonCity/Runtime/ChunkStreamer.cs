@@ -104,6 +104,17 @@ namespace NeonCity
                 return;
             }
 
+            if (config.bakedCity.seed != config.seed)
+            {
+                Debug.LogError(
+                    "ChunkStreamer: WorldConfig seed (" + config.seed +
+                    ") does not match the baked manifest seed (" + config.bakedCity.seed +
+                    "). Bake the city again before starting gameplay.",
+                    config.bakedCity);
+                enabled = false;
+                return;
+            }
+
             if (!config.bakedCity.TryValidate(out string manifestError))
             {
                 Debug.LogError(
