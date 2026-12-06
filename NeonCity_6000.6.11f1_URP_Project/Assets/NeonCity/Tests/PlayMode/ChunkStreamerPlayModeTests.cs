@@ -5,6 +5,8 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace NeonCity.Tests
 {
@@ -57,6 +59,31 @@ namespace NeonCity.Tests
                 "The player vehicle must activate its camera after the explorer camera is disabled.");
             Assert.That(playerCamera.transform.IsChildOf(gameplay.Car.transform), Is.True,
                 "The active main camera must belong to the spawned player vehicle.");
+
+            PlayerInput playerInput = gameplay.Car.GetComponent<PlayerInput>();
+            Assert.That(playerInput, Is.Not.Null, "The player car must have its Input System PlayerInput component.");
+            Assert.That(playerInput.actions, Is.Not.Null, "The player car must have its input action asset.");
+            Assert.That(playerInput.currentActionMap, Is.Not.Null, "The player car must enable its default action map.");
+            InputAction accelerate = playerInput.currentActionMap.FindAction("Accelerate", false);
+            Assert.That(accelerate, Is.Not.Null, "The active Car action map must expose Accelerate.");
+
+            yield return new WaitForSecondsRealtime(0.75f);
+            Vector3 settledPosition = gameplay.Car.transform.position;
+            Vector3 startForward = gameplay.Car.transform.forward;
+            Keyboard testKeyboard = InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.W));
+            yield return null;
+            Assert.That(accelerate.ReadValue<float>(), Is.GreaterThan(0.5f),
+                "The W key must reach the active Accelerate action.");
+            yield return new WaitForSecondsRealtime(1.5f);
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
+            yield return new WaitForFixedUpdate();
+            float forwardDistance = Vector3.Dot(
+                gameplay.Car.transform.position - settledPosition,
+                startForward);
+            InputSystem.RemoveDevice(testKeyboard);
+            Assert.That(forwardDistance, Is.GreaterThan(0.5f),
+                "Holding W must move the player vehicle forward through its PlayerInput action map.");
 
             TrafficSystem traffic = gameplay.GetComponent<TrafficSystem>();
             Assert.That(traffic, Is.Not.Null,
