@@ -295,7 +295,7 @@ namespace NeonCity
             // Highways do not receive pedestrian crossings. The crossing road must
             // also be local/arterial, otherwise the junction remains grade-separated
             // in appearance and pedestrians are not routed across it.
-            if (roadLine.highway) return;
+            if (roadLine.roadClass == RoadClass.Highway) return;
 
             int first = Mathf.FloorToInt(roadLine.from / S) - 1;
             int last = Mathf.CeilToInt(roadLine.to / S) + 1;

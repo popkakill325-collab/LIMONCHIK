@@ -490,7 +490,7 @@ namespace NeonCity
                         alongZ = true,
                         pos = x,
                         halfW = Rw(k),
-                        highway = IsHw(k),
+                        roadClass = RoadType(k),
                         index = k,
                         from = cz * CH,
                         to = (cz + 1) * CH
@@ -508,7 +508,7 @@ namespace NeonCity
                         alongZ = false,
                         pos = z,
                         halfW = Rw(k),
-                        highway = IsHw(k),
+                        roadClass = RoadType(k),
                         index = k,
                         from = cx * CH,
                         to = (cx + 1) * CH

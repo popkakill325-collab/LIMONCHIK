@@ -43,7 +43,9 @@ namespace NeonCity
             {
                 RoadLine road = roadSegments[i];
                 if (road == null || !IsFinite(road.pos) || !IsFinite(road.halfW) ||
-                    !IsFinite(road.from) || !IsFinite(road.to) || road.halfW <= 0f)
+                    !IsFinite(road.from) || !IsFinite(road.to) || road.halfW <= 0f ||
+                    road.roadClass != WorldMath.RoadType(road.index) ||
+                    Mathf.Abs(road.halfW - WorldMath.Rw(road.index)) > 0.01f)
                 {
                     error = "Road segment " + i + " contains invalid geometry values.";
                     return false;

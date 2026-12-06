@@ -52,7 +52,7 @@ namespace NeonCity
     {
         public bool alongZ;
         public float pos, halfW, from, to;
-        public bool highway;
+        public RoadClass roadClass;
         public int index;
     }
 
