@@ -79,12 +79,14 @@ namespace NeonCity
 
             long width = (long)maxChunkX - minChunkX + 1L;
             long depth = (long)maxChunkZ - minChunkZ + 1L;
-            long expectedChunkCount = width * depth;
-            if (expectedChunkCount > 4096L)
+            if (width <= 0L || depth <= 0L ||
+                width > 4096L || depth > 4096L || width > 4096L / depth)
             {
                 error = "The manifest region exceeds the supported 4096-chunk limit.";
                 return false;
             }
+
+            long expectedChunkCount = width * depth;
 
             if (chunks.Length != expectedChunkCount)
             {
@@ -132,11 +134,11 @@ namespace NeonCity
                 }
             }
 
-            for (int x = minChunkX; x <= maxChunkX; x++)
+            for (long x = minChunkX; x <= maxChunkX; x++)
             {
-                for (int z = minChunkZ; z <= maxChunkZ; z++)
+                for (long z = minChunkZ; z <= maxChunkZ; z++)
                 {
-                    if (!coordinates.Contains(new Vector2Int(x, z)))
+                    if (!coordinates.Contains(new Vector2Int((int)x, (int)z)))
                     {
                         error = "The manifest is missing chunk (" + x + ", " + z + ").";
                         return false;

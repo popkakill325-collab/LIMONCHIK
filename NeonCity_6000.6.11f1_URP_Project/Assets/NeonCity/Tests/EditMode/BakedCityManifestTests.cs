@@ -69,6 +69,19 @@ namespace NeonCity.Tests
             Assert.That(error, Does.Contain("4096-chunk limit"));
         }
 
+        [Test]
+        public void IntegerBoundsCannotOverflowCoverageCalculation()
+        {
+            manifest.minChunkX = int.MinValue;
+            manifest.maxChunkX = int.MaxValue;
+            manifest.minChunkZ = int.MinValue;
+            manifest.maxChunkZ = int.MaxValue;
+            manifest.chunks = new[] { Entry(0, 0, "chunk_0_0") };
+
+            Assert.That(manifest.TryValidate(out string error), Is.False);
+            Assert.That(error, Does.Contain("4096-chunk limit"));
+        }
+
         static BakedChunkEntry Entry(int x, int z, string address)
         {
             return new BakedChunkEntry
