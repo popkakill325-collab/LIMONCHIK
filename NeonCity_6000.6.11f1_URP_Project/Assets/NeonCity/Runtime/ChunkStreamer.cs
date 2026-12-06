@@ -378,6 +378,18 @@ namespace NeonCity
                 yield break;
             }
 
+            if (!view.TryValidate(coordinate.x, coordinate.y, out string chunkError))
+            {
+                Debug.LogError(
+                    "ChunkStreamer: loaded prefab for chunk " + coordinate +
+                    " failed road/metadata validation: " + chunkError,
+                    view);
+                ReleaseHandle(completedHandle);
+                busy = false;
+                enabled = false;
+                yield break;
+            }
+
             hasLoadRetry = false;
             retryDelay = InitialRetryDelay;
             chunks[coordinate] = view;

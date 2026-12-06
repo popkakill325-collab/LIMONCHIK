@@ -183,6 +183,14 @@ namespace NeonCity.Tests
                 Assert.That(streamer.Chunks.ContainsKey(coordinate), Is.True,
                     "Initial preload is missing chunk " + coordinate + ".");
 
+            foreach (KeyValuePair<Vector2Int, ChunkView> pair in streamer.Chunks)
+            {
+                Assert.That(
+                    pair.Value.TryValidate(pair.Key.x, pair.Key.y, out string chunkError),
+                    Is.True,
+                    "Loaded chunk metadata/road topology is invalid: " + chunkError);
+            }
+
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 2A/6: changing the streaming target without moving the player.");
             GameObject handoffTarget = new GameObject("Streaming Target Handoff Test");
             handoffTarget.transform.position = streamer.transform.TransformPoint(

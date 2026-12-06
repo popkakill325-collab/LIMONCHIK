@@ -403,9 +403,13 @@ namespace NeonCity.Editor
                         prefabPath);
                 }
 
-                if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) == null)
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
+                if (view == null ||
+                    !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
                     throw new InvalidOperationException(
-                        "Bake cache prefab could not be loaded by AssetDatabase: " + prefabPath);
+                        "Bake cache prefab is missing or has invalid road metadata for " + chunk.address +
+                        ": " + chunkError);
             }
 
             Debug.Log("[NeonCity CI][1/4] Cache validation passed: " +

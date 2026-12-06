@@ -156,8 +156,12 @@ namespace NeonCity.Editor
                             return false;
 
                         string assetPath = AssetDatabase.GUIDToAssetPath(entry.guid);
-                        if (string.IsNullOrEmpty(assetPath) ||
-                            AssetDatabase.LoadAssetAtPath<GameObject>(assetPath) == null)
+                        GameObject prefab = string.IsNullOrEmpty(assetPath)
+                            ? null
+                            : AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+                        ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
+                        if (view == null ||
+                            !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out _))
                             return false;
 
                         registered = true;
@@ -305,6 +309,34 @@ namespace NeonCity.Editor
             if (registeredAddresses.Count != expectedChunks)
                 throw new InvalidOperationException(
                     "Expected exactly 225 chunk Addressables entries, found " + registeredAddresses.Count + ".");
+
+            foreach (BakedChunkEntry chunk in manifest.chunks)
+            {
+                AddressableAssetEntry addressable = null;
+                foreach (AddressableAssetEntry entry in chunkGroup.entries)
+                {
+                    if (entry != null && string.Equals(entry.address, chunk.address, StringComparison.Ordinal))
+                    {
+                        addressable = entry;
+                        break;
+                    }
+                }
+
+                string prefabPath = addressable != null
+                    ? AssetDatabase.GUIDToAssetPath(addressable.guid)
+                    : null;
+                GameObject prefab = string.IsNullOrEmpty(prefabPath)
+                    ? null
+                    : AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
+                if (view == null ||
+                    !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
+                {
+                    throw new InvalidOperationException(
+                        "Newly baked chunk prefab is missing or invalid for address " + chunk.address +
+                        ": " + chunkError);
+                }
+            }
 
             foreach (string address in addresses)
                 if (!registeredAddresses.Contains(address))

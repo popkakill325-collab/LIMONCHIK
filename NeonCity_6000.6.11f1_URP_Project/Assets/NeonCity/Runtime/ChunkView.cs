@@ -15,6 +15,97 @@ namespace NeonCity
         public RoadLine[] roadSegments = new RoadLine[0];
         public Vector3[] shopPoints = new Vector3[0];
 
+        public bool TryValidate(int expectedCx, int expectedCz, out string error)
+        {
+            if (cx != expectedCx || cz != expectedCz)
+            {
+                error = "ChunkView coordinates (" + cx + ", " + cz +
+                        ") do not match the manifest coordinate (" + expectedCx + ", " + expectedCz + ").";
+                return false;
+            }
+
+            if (roadSegments == null || roadSegments.Length != 4)
+            {
+                error = "Expected exactly four road segments, found " +
+                        (roadSegments == null ? "null" : roadSegments.Length.ToString()) + ".";
+                return false;
+            }
+
+            float minX = expectedCx * WorldMath.CH;
+            float maxX = (expectedCx + 1) * WorldMath.CH;
+            float minZ = expectedCz * WorldMath.CH;
+            float maxZ = (expectedCz + 1) * WorldMath.CH;
+            int verticalRoads = 0;
+            int horizontalRoads = 0;
+
+            for (int i = 0; i < roadSegments.Length; i++)
+            {
+                RoadLine road = roadSegments[i];
+                if (road == null || !IsFinite(road.pos) || !IsFinite(road.halfW) ||
+                    !IsFinite(road.from) || !IsFinite(road.to) || road.halfW <= 0f)
+                {
+                    error = "Road segment " + i + " contains invalid geometry values.";
+                    return false;
+                }
+
+                if (road.alongZ)
+                {
+                    verticalRoads++;
+                    if (Mathf.Abs(road.from - minZ) > 0.01f ||
+                        Mathf.Abs(road.to - maxZ) > 0.01f ||
+                        road.pos < minX - 0.1f || road.pos >= maxX - 0.1f)
+                    {
+                        error = "Vertical road segment " + i + " does not span the expected chunk boundaries.";
+                        return false;
+                    }
+                }
+                else
+                {
+                    horizontalRoads++;
+                    if (Mathf.Abs(road.from - minX) > 0.01f ||
+                        Mathf.Abs(road.to - maxX) > 0.01f ||
+                        road.pos < minZ - 0.1f || road.pos >= maxZ - 0.1f)
+                    {
+                        error = "Horizontal road segment " + i + " does not span the expected chunk boundaries.";
+                        return false;
+                    }
+                }
+            }
+
+            if (verticalRoads != 2 || horizontalRoads != 2)
+            {
+                error = "Expected two vertical and two horizontal road segments, found " +
+                        verticalRoads + " vertical and " + horizontalRoads + " horizontal.";
+                return false;
+            }
+
+            if (shopPoints == null)
+            {
+                error = "Shop point metadata is null.";
+                return false;
+            }
+
+            for (int i = 0; i < shopPoints.Length; i++)
+            {
+                Vector3 point = shopPoints[i];
+                if (!IsFinite(point.x) || !IsFinite(point.y) || !IsFinite(point.z) ||
+                    point.x < minX - 1f || point.x > maxX + 1f ||
+                    point.z < minZ - 1f || point.z > maxZ + 1f)
+                {
+                    error = "Shop point " + i + " is non-finite or outside the chunk bounds.";
+                    return false;
+                }
+            }
+
+            error = null;
+            return true;
+        }
+
+        static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
         [NonSerialized] public ChunkData data;
         [NonSerialized] public readonly List<Mesh> meshes = new List<Mesh>();
 
