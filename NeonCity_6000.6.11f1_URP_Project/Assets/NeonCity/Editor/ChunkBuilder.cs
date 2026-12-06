@@ -208,10 +208,18 @@ namespace NeonCity
                     Line(yellow, roadLine, -0.2f, 0.4f, p, 2f);
                 }
 
-                if (roadLine.halfW > 6f)
+                if (roadLine.highway)
                 {
+                    // Highways: lane separators and outer carriageway edges.
                     foreach (float offset in new[] { -4f, 4f, -(roadLine.halfW - 0.8f), roadLine.halfW - 0.8f })
                         Line(white, roadLine, offset - 0.1f, 0.2f, p, 2f);
+                }
+                else if (roadLine.halfW >= 5.9f)
+                {
+                    // Avenues: continuous visual edge definition without highway lane splits.
+                    float edge = roadLine.halfW - 0.8f;
+                    Line(white, roadLine, -edge - 0.1f, 0.2f, p, 2f);
+                    Line(white, roadLine, edge - 0.1f, 0.2f, p, 2f);
                 }
             }
 
