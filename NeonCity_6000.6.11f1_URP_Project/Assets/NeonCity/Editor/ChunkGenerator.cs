@@ -290,9 +290,9 @@ namespace NeonCity
             }
         }
 
-        void Split(RectF lot, int depth, List<RectF> output)
+        void Split(RectF lot, int depth, int maxDepth, List<RectF> output)
         {
-            if (depth >= 3 || (lot.w < 20f && lot.d < 20f) ||
+            if (depth >= maxDepth || (lot.w < 20f && lot.d < 20f) ||
                 (depth > 0 && random.Next() < .12f))
             {
                 output.Add(lot);
@@ -308,8 +308,8 @@ namespace NeonCity
                     return;
                 }
 
-                Split(new RectF(lot.x, lot.z, split, lot.d), depth + 1, output);
-                Split(new RectF(lot.x + split + 1.2f, lot.z, lot.w - split - 1.2f, lot.d), depth + 1, output);
+                Split(new RectF(lot.x, lot.z, split, lot.d), depth + 1, maxDepth, output);
+                Split(new RectF(lot.x + split + 1.2f, lot.z, lot.w - split - 1.2f, lot.d), depth + 1, maxDepth, output);
             }
             else
             {
@@ -320,8 +320,8 @@ namespace NeonCity
                     return;
                 }
 
-                Split(new RectF(lot.x, lot.z, lot.w, split), depth + 1, output);
-                Split(new RectF(lot.x, lot.z + split + 1.2f, lot.w, lot.d - split - 1.2f), depth + 1, output);
+                Split(new RectF(lot.x, lot.z, lot.w, split), depth + 1, maxDepth, output);
+                Split(new RectF(lot.x, lot.z + split + 1.2f, lot.w, lot.d - split - 1.2f), depth + 1, maxDepth, output);
             }
         }
 
@@ -437,7 +437,14 @@ namespace NeonCity
                     });
 
                     var lots = new List<RectF>();
-                    Split(new RectF(x0 + 3.2f, z0 + 3.2f, blockWidth - 6.4f, blockDepth - 6.4f), 0, lots);
+                    int subdivisionDepth = district == DistrictType.Downtown ? 4
+                        : district == DistrictType.Commercial || district == DistrictType.Residential ? 3
+                        : 2;
+                    Split(
+                        new RectF(x0 + 3.2f, z0 + 3.2f, blockWidth - 6.4f, blockDepth - 6.4f),
+                        0,
+                        subdivisionDepth,
+                        lots);
 
                     foreach (RectF lot in lots)
                     {
