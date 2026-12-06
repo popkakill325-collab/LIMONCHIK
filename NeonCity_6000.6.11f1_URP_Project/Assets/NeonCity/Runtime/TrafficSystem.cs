@@ -431,14 +431,60 @@ namespace NeonCity
             car.length = Mathf.Max(bounds.size.x, bounds.size.z);
 
             List<Transform> wheelMeshes = new List<Transform>();
+            float detectedWheelRadius = 0f;
             foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
             {
-                if (child != go.transform && child.name.ToLowerInvariant().Contains("wheel mesh"))
-                    wheelMeshes.Add(child);
+                if (child == go.transform ||
+                    !HasWheelVisualName(child.name) ||
+                    HasWheelVisualAncestor(child, go.transform))
+                    continue;
+
+                Renderer[] wheelRenderers = child.GetComponentsInChildren<Renderer>(true);
+                if (wheelRenderers.Length == 0 || wheelRenderers.Length > 3)
+                    continue;
+
+                Bounds wheelBounds = wheelRenderers[0].bounds;
+                for (int i = 1; i < wheelRenderers.Length; i++)
+                    wheelBounds.Encapsulate(wheelRenderers[i].bounds);
+
+                wheelMeshes.Add(child);
+                float radius = Mathf.Max(wheelBounds.extents.y, wheelBounds.extents.z);
+                if (radius > 0.05f && radius < 1.5f)
+                    detectedWheelRadius = Mathf.Max(detectedWheelRadius, radius);
             }
 
             car.wheels = wheelMeshes.ToArray();
+            if (detectedWheelRadius > 0f)
+                car.wheelRadius = detectedWheelRadius;
+
             return car;
+        }
+
+        static bool HasWheelVisualName(string objectName)
+        {
+            string name = objectName.ToLowerInvariant()
+                .Replace(" ", string.Empty)
+                .Replace("_", string.Empty)
+                .Replace("-", string.Empty);
+
+            if (name.Contains("steering") || name.Contains("collider") ||
+                name.Contains("arch") || name.Contains("well") || name.EndsWith("s"))
+                return false;
+
+            return name.Contains("wheel") || name.Contains("tire") || name.Contains("tyre");
+        }
+
+        static bool HasWheelVisualAncestor(Transform candidate, Transform rootTransform)
+        {
+            for (Transform parent = candidate.parent;
+                 parent != null && parent != rootTransform;
+                 parent = parent.parent)
+            {
+                if (HasWheelVisualName(parent.name))
+                    return true;
+            }
+
+            return false;
         }
 
         void WarnMissingPrefabs()
@@ -503,6 +549,16 @@ namespace NeonCity
                 prb.angularVelocity = Random.insideUnitSphere * 6f;
                 Destroy(t.gameObject, 6f);
             }
+        }
+
+        void OnDestroy()
+        {
+            if (root != null)
+                Destroy(root.gameObject);
+
+            root = null;
+            cars.Clear();
+            pool.Clear();
         }
     }
 }
