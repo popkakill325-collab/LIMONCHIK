@@ -1,3 +1,4 @@
+using UnityEditor;
 using NeonCity;
 using NUnit.Framework;
 using UnityEngine;
@@ -152,6 +153,46 @@ namespace NeonCity.Tests
 
             Assert.That(parsed, Is.False);
             Assert.That(error, Does.Contain("Duplicate part"));
+        }
+
+        [Test]
+        public void VehicleDashboardDefaultTmpFontIsInstalled()
+        {
+            const string liberationSansGuid = "8f586378b4e144a9851e7b34d9b748ee";
+            string assetPath = AssetDatabase.GUIDToAssetPath(liberationSansGuid);
+
+            Assert.That(assetPath, Is.Not.Null.And.Not.Empty,
+                "Import TMP Essential Resources before using vehicle prefabs with serialized TMP font references.");
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(assetPath), Is.Not.Null,
+                "The LiberationSans SDF GUID must resolve to a real imported font asset.");
+        }
+
+        [Test]
+        public void PlayerVehiclePrefabHasNoMissingMonoBehaviours()
+        {
+            const string prefabPath =
+                "Assets/Ezereal Assets/Ezereal Car Controller/Prefabs/Electric Truck - Ready To Drive.prefab";
+
+            GameObject prefab = PrefabUtility.LoadPrefabContents(prefabPath);
+            Assert.That(prefab, Is.Not.Null, "The player vehicle prefab must be loadable.");
+
+            try
+            {
+                MonoBehaviour[] behaviours = prefab.GetComponentsInChildren<MonoBehaviour>(true);
+                int missingCount = 0;
+                foreach (MonoBehaviour behaviour in behaviours)
+                {
+                    if (behaviour == null)
+                        missingCount++;
+                }
+
+                Assert.That(missingCount, Is.Zero,
+                    "The player vehicle prefab contains missing MonoBehaviour scripts. Check package references and script GUIDs.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(prefab);
+            }
         }
     }
 }
