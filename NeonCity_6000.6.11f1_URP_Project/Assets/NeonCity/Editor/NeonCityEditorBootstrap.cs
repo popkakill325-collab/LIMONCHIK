@@ -55,7 +55,7 @@ namespace NeonCity.Editor
 
             try
             {
-                AssetDatabase.ImportPackage(packagePath, false);
+                UnityEditor.AssetPackage.Package.Import(packagePath, false);
                 Debug.Log("Neon City: importing TMP Essential Resources required by the vehicle dashboard.");
             }
             catch (Exception exception)
