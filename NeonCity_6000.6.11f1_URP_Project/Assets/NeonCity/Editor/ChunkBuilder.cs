@@ -21,7 +21,9 @@ namespace NeonCity
 
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
+        Dictionary<string, Layer> lodLayers;
         Transform root;
+        Transform lodRoot;
         MeshBuilder buildingCollider;
 
         public ChunkBuilder(WorldConfig config) { cfg = config; }
@@ -42,6 +44,20 @@ namespace NeonCity
 
         Layer Surf(SurfaceKind kind) => L("surf_" + kind, () => cfg.Surface(kind));
 
+        Layer H(string key, Func<Material> material)
+        {
+            if (!lodLayers.TryGetValue(key, out var layer))
+            {
+                layer = new Layer
+                {
+                    mb = new MeshBuilder { UvScale = cfg.uvScale },
+                    mat = material()
+                };
+                lodLayers[key] = layer;
+            }
+            return layer;
+        }
+
         static void Flat(MeshBuilder mb, float x0, float z0, float x1, float z1, float yOffset)
         {
             Vector3 a = new Vector3(x0, Ground(x0, z0) + yOffset, z0);
@@ -54,6 +70,7 @@ namespace NeonCity
         public IEnumerator Build(ChunkData data, ChunkView view)
         {
             layers = new Dictionary<string, Layer>();
+            lodLayers = new Dictionary<string, Layer>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
@@ -166,8 +183,60 @@ namespace NeonCity
                 collisionObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
             }
 
+            BuildHlod(view);
+
             layers = null;
+            lodLayers = null;
+            lodRoot = null;
             buildingCollider = null;
+        }
+
+        void BuildHlod(ChunkView view)
+        {
+            if (lodLayers == null || lodLayers.Count == 0)
+                return;
+
+            lodRoot = new GameObject("LOD1_HLOD").transform;
+            lodRoot.SetParent(root, false);
+
+            var simplifiedRenderers = new List<Renderer>(lodLayers.Count);
+            foreach (var pair in lodLayers)
+            {
+                if (pair.Value.mb.VertexCount == 0) continue;
+
+                Mesh mesh = pair.Value.mb.ToMesh("hlod_" + pair.Key);
+                view.meshes.Add(mesh);
+
+                GameObject go = new GameObject(pair.Key);
+                go.transform.SetParent(lodRoot, false);
+                go.isStatic = true;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                simplifiedRenderers.Add(go.AddComponent<MeshRenderer>());
+                go.GetComponent<MeshRenderer>().sharedMaterial = pair.Value.mat;
+            }
+
+            if (simplifiedRenderers.Count == 0)
+                return;
+
+            Renderer[] allRenderers = root.GetComponentsInChildren<Renderer>(true);
+            var detailedRenderers = new List<Renderer>(allRenderers.Length);
+            for (int i = 0; i < allRenderers.Length; i++)
+            {
+                Renderer renderer = allRenderers[i];
+                if (renderer != null && !renderer.transform.IsChildOf(lodRoot))
+                    detailedRenderers.Add(renderer);
+            }
+
+            LODGroup group = root.gameObject.AddComponent<LODGroup>();
+            group.SetLODs(new[]
+            {
+                new LOD(0.28f, detailedRenderers.ToArray()),
+                new LOD(0.055f, simplifiedRenderers.ToArray()),
+                new LOD(0.008f, Array.Empty<Renderer>())
+            });
+            group.fadeMode = LODFadeMode.None;
+            group.animateCrossFading = false;
+            group.RecalculateBounds();
         }
 
         static int LotSurface(LotType type)
@@ -380,6 +449,16 @@ namespace NeonCity
                 building.rect.w,
                 building.height + 0.6f,
                 building.rect.d);
+
+            // Coarse city silhouette is built independently from near-field geometry.
+            H("buildings_" + building.district,
+                () => cfg.Building(building.tall, 0, building.district)).mb.Box(
+                    center.x,
+                    building.baseY + building.height * 0.5f,
+                    center.y,
+                    building.rect.w,
+                    building.height,
+                    building.rect.d);
 
             if (building.house)
             {
@@ -727,6 +806,14 @@ namespace NeonCity
             }
 
             float scale = tree.scale;
+            H("trees", () => cfg.Flat("hlod_trees", "#487d43")).mb.Box(
+                tree.pos.x,
+                tree.pos.y + 2.0f * scale,
+                tree.pos.z,
+                2.3f * scale,
+                3.8f * scale,
+                2.3f * scale);
+
             MeshBuilder trunk = L("trunk", () => cfg.Flat("trunk", "#6a4a2a")).mb;
             MeshBuilder crown = L(
                 "crown" + tree.species,
