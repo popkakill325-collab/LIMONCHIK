@@ -14,6 +14,7 @@ namespace NeonCity
         public int dir = 1;          // +1 / -1 по оси движения
         public int roadIdx;
         public bool outerLane;       // внешняя полоса магистрали; на обычных улицах не используется
+        public DistrictType district = DistrictType.Residential;
         public float roadPos;        // ось дороги
         public float along, lateral; // позиция вдоль и поперёк дороги
         public float speed, cruise, baseCruise;

@@ -66,6 +66,31 @@ namespace NeonCity
                 : c.roadPos - laneOffset * c.dir; // правостороннее движение
         }
 
+        static float DistrictCruiseFactor(DistrictType district)
+        {
+            switch (district)
+            {
+                case DistrictType.Downtown: return 0.72f;
+                case DistrictType.Residential: return 0.80f;
+                case DistrictType.Commercial: return 0.88f;
+                case DistrictType.Industrial: return 0.78f;
+                case DistrictType.GreenBelt: return 0.94f;
+                case DistrictType.Suburban: return 1f;
+                default: return 0.80f;
+            }
+        }
+
+        void UpdateDistrictSpeed(TrafficCar car)
+        {
+            Vector2 position = UPos(car);
+            Vector3 worldPosition = streamer.WorldPosition(position.x, position.y);
+            if (streamer.TryGetDistrictAt(worldPosition, out DistrictType district))
+                car.district = district;
+
+            car.cruise = car.baseCruise * DistrictCruiseFactor(car.district) *
+                         (IsHw(car.roadIdx) ? highwayBoost : 1f);
+        }
+
         static Vector3 GetVel(Rigidbody r)
         {
 #if UNITY_6000_0_OR_NEWER
@@ -218,7 +243,7 @@ namespace NeonCity
             c.alongZ = !c.alongZ; c.roadIdx = k; c.roadPos = cc; c.dir = newDir;
             c.outerLane = false; // поворот выполняется через внутреннюю полосу перекрёстка
             c.along = oldLat; c.lateral = oldAlong;    // продолжаем с той же точки, плавно перестраиваясь на новую полосу
-            c.cruise = c.baseCruise * (IsHw(k) ? highwayBoost : 1f);
+            UpdateDistrictSpeed(c);
             c.speed = Mathf.Min(c.speed, c.cruise * .6f);
         }
 
@@ -251,7 +276,8 @@ namespace NeonCity
                 if (car == null) return;
                 car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.outerLane = outerLane; car.along = along; car.lateral = lat;
                 car.baseCruise = Random.Range(cruiseMin, cruiseMax);
-                car.cruise = car.baseCruise * (IsHw(idx) ? highwayBoost : 1f);
+                car.district = DistrictType.Residential;
+                UpdateDistrictSpeed(car);
                 car.speed = car.cruise * .6f; car.ignore = false; car.crashed = false; car.crashT = 0f; car.uid = ++uidCounter;
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
