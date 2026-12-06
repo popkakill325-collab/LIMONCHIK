@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
 using static NeonCity.WorldMath;
 using Object = UnityEngine.Object;
 
@@ -19,9 +21,16 @@ namespace NeonCity
             public Material mat;
         }
 
+        sealed class PrefabBatchPart
+        {
+            public readonly List<CombineInstance> instances = new List<CombineInstance>();
+            public int vertexCount;
+        }
+
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
         Dictionary<string, Layer> lodLayers;
+        Dictionary<Material, List<PrefabBatchPart>> prefabBatches;
         Transform root;
         Transform lodRoot;
         MeshBuilder buildingCollider;
@@ -78,6 +87,7 @@ namespace NeonCity
         {
             layers = new Dictionary<string, Layer>();
             lodLayers = new Dictionary<string, Layer>();
+            prefabBatches = new Dictionary<Material, List<PrefabBatchPart>>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
@@ -190,10 +200,12 @@ namespace NeonCity
                 collisionObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
             }
 
+            BuildPrefabBatches(view);
             BuildHlod(view);
 
             layers = null;
             lodLayers = null;
+            prefabBatches = null;
             lodRoot = null;
             buildingCollider = null;
         }
@@ -440,12 +452,163 @@ namespace NeonCity
 
         // ---------------------------------------------------------------- buildings
 
-        static GameObject Spawn(GameObject prefab, Vector3 position, float yaw, Vector3 scale, Transform parent)
+        GameObject Spawn(GameObject prefab, Vector3 position, float yaw, Vector3 scale, Transform parent)
         {
+            if (TryBatchPrefab(prefab, position, yaw, scale))
+                return null;
+
             GameObject instance = Object.Instantiate(
                 prefab, position, Quaternion.Euler(0f, yaw, 0f), parent);
             instance.transform.localScale = scale;
             return instance;
+        }
+
+        bool TryBatchPrefab(GameObject prefab, Vector3 position, float yaw, Vector3 scale)
+        {
+            if (prefab == null || prefabBatches == null ||
+                prefab.GetComponentInChildren<MonoBehaviour>(true) != null ||
+                prefab.GetComponentInChildren<Collider>(true) != null ||
+                prefab.GetComponentInChildren<LODGroup>(true) != null ||
+                prefab.GetComponentInChildren<Animator>(true) != null ||
+                prefab.GetComponentInChildren<Animation>(true) != null ||
+                prefab.GetComponentInChildren<ParticleSystem>(true) != null ||
+                prefab.GetComponentInChildren<Light>(true) != null ||
+                prefab.GetComponentInChildren<AudioSource>(true) != null)
+                return false;
+
+            Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+                return false;
+
+            // Only merge plain static MeshRenderers. Anything using lightmaps,
+            // property blocks, custom sorting, probes or non-default shadow settings
+            // keeps its original prefab instance and renderer configuration.
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                MeshRenderer meshRenderer = renderer as MeshRenderer;
+                if (meshRenderer == null ||
+                    !renderer.enabled ||
+                    !renderer.gameObject.activeInHierarchy ||
+                    renderer.lightmapIndex >= 0 ||
+                    renderer.realtimeLightmapIndex >= 0 ||
+                    renderer.HasPropertyBlock() ||
+                    renderer.shadowCastingMode != ShadowCastingMode.On ||
+                    !renderer.receiveShadows ||
+                    renderer.lightProbeUsage != LightProbeUsage.BlendProbes ||
+                    renderer.reflectionProbeUsage != ReflectionProbeUsage.BlendProbes ||
+                    renderer.motionVectorGenerationMode != MotionVectorGenerationMode.Object ||
+                    renderer.renderingLayerMask != 1 ||
+                    renderer.probeAnchor != null ||
+                    renderer.lightProbeProxyVolumeOverride != null ||
+                    renderer.forceRenderingOff ||
+                    renderer.rendererPriority != 0 ||
+                    renderer.sortingLayerID != 0 ||
+                    renderer.sortingOrder != 0 ||
+                    renderer.gameObject.layer != 0 ||
+                    meshRenderer.additionalVertexStreams != null)
+                    return false;
+
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                Mesh mesh = filter != null ? filter.sharedMesh : null;
+                Material[] materials = renderer.sharedMaterials;
+                if (mesh == null || !mesh.isReadable || mesh.vertexCount == 0 ||
+                    mesh.vertexCount > 60000 || materials == null ||
+                    materials.Length < mesh.subMeshCount)
+                    return false;
+
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                    if (materials[subMesh] == null)
+                        return false;
+            }
+
+            Matrix4x4 prefabToChunk =
+                root.worldToLocalMatrix *
+                Matrix4x4.TRS(position, Quaternion.Euler(0f, yaw, 0f), scale) *
+                prefab.transform.worldToLocalMatrix;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                Mesh mesh = filter.sharedMesh;
+                Material[] materials = renderer.sharedMaterials;
+                Matrix4x4 relativeTransform =
+                    prefabToChunk * filter.transform.localToWorldMatrix;
+
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                {
+                    Material material = materials[subMesh];
+                    if (!prefabBatches.TryGetValue(material, out List<PrefabBatchPart> parts))
+                    {
+                        parts = new List<PrefabBatchPart>();
+                        prefabBatches.Add(material, parts);
+                    }
+
+                    PrefabBatchPart part = parts.Count > 0 ? parts[parts.Count - 1] : null;
+                    if (part == null || part.vertexCount + mesh.vertexCount > 60000)
+                    {
+                        part = new PrefabBatchPart();
+                        parts.Add(part);
+                    }
+
+                    part.instances.Add(new CombineInstance
+                    {
+                        mesh = mesh,
+                        subMeshIndex = subMesh,
+                        transform = relativeTransform
+                    });
+                    part.vertexCount += mesh.vertexCount;
+                }
+            }
+
+            return true;
+        }
+
+        void BuildPrefabBatches(ChunkView view)
+        {
+            if (prefabBatches == null || prefabBatches.Count == 0)
+                return;
+
+            foreach (KeyValuePair<Material, List<PrefabBatchPart>> entry in prefabBatches)
+            {
+                List<PrefabBatchPart> parts = entry.Value;
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    PrefabBatchPart part = parts[i];
+                    if (part.instances.Count == 0)
+                        continue;
+
+                    Mesh mesh = new Mesh
+                    {
+                        name = "prefab_batch_" + SafeMeshName(entry.Key.name) + "_" + i,
+                        indexFormat = IndexFormat.UInt16
+                    };
+                    mesh.CombineMeshes(part.instances.ToArray(), true, true, false);
+                    mesh.RecalculateBounds();
+
+                    if (mesh.vertexCount == 0)
+                    {
+                        Object.DestroyImmediate(mesh);
+                        continue;
+                    }
+
+                    view.meshes.Add(mesh);
+                    GameObject batch = new GameObject(mesh.name);
+                    batch.transform.SetParent(root, false);
+                    batch.isStatic = true;
+                    batch.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    batch.AddComponent<MeshRenderer>().sharedMaterial = entry.Key;
+                }
+            }
+        }
+
+        static string SafeMeshName(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "material";
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                value = value.Replace(invalid, '_');
+            return value;
         }
 
         static readonly float[] SideYaw = { 180f, 0f, 270f, 90f };
@@ -484,12 +647,12 @@ namespace NeonCity
                 GameObject housePrefab = cfg.HousePrefabFor(building.district, building.colorIdx);
                 if (housePrefab != null)
                 {
-                    GameObject houseInstance = Object.Instantiate(
+                    Spawn(
                         housePrefab,
                         new Vector3(center.x, building.baseY, center.y),
-                        Quaternion.Euler(0f, 90f * (building.colorIdx % 4), 0f),
+                        90f * (building.colorIdx % 4),
+                        housePrefab.transform.localScale,
                         root);
-                    houseInstance.transform.localScale = housePrefab.transform.localScale;
                     return;
                 }
             }
@@ -1147,12 +1310,7 @@ namespace NeonCity
             GameObject propPrefab = cfg.PropPrefabFor(prop.district, kindIndex);
             if (propPrefab != null)
             {
-                GameObject propInstance = Object.Instantiate(
-                    propPrefab,
-                    prop.pos,
-                    Quaternion.Euler(0f, prop.yaw, 0f),
-                    root);
-                propInstance.transform.localScale = propPrefab.transform.localScale;
+                Spawn(propPrefab, prop.pos, prop.yaw, propPrefab.transform.localScale, root);
                 return;
             }
 
