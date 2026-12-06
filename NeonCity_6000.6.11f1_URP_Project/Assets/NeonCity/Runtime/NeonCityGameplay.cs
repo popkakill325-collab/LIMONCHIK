@@ -181,15 +181,37 @@ namespace NeonCity
         {
             if (!CanInteractWithNearbyShop ||
                 string.IsNullOrWhiteSpace(NearbyShopId) ||
-                ShopInteractionRequested == null)
+                ShopInteractionRequested == null ||
+                streamer == null || Car == null)
                 return false;
+
+            // Revalidate at the moment of input: the owning chunk may have been
+            // unloaded after the last throttled HUD proximity scan.
+            float detectionDistance = config.shopInteractionDistance + config.shopExitHysteresis;
+            bool stillAvailable = streamer.TryGetNearestShop(
+                Car.transform.position,
+                detectionDistance,
+                out _,
+                out _,
+                out string currentShopId,
+                out int currentStorefrontType,
+                out DistrictType currentDistrict,
+                out _);
+
+            if (!stillAvailable ||
+                !string.Equals(currentShopId, NearbyShopId, StringComparison.Ordinal))
+            {
+                UpdateShopProximity();
+                UpdateShopInteractionReadiness();
+                return false;
+            }
 
             try
             {
                 ShopInteractionRequested.Invoke(
-                    NearbyShopId,
-                    NearbyShopType,
-                    NearbyShopDistrict);
+                    currentShopId,
+                    currentStorefrontType,
+                    currentDistrict);
                 return true;
             }
             catch (Exception exception)
