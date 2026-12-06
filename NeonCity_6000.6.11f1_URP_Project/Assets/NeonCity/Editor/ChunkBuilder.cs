@@ -993,6 +993,21 @@ namespace NeonCity
         {
             int kindIndex = (int)prop.kind;
 
+            if (prop.kind == PropKind.Fountain)
+            {
+                float width = Mathf.Max(3.8f, prop.size.x);
+                float depth = Mathf.Max(3.8f, prop.size.z);
+                MeshBuilder distantFountain = H(
+                    "plaza_fountains",
+                    () => cfg.Flat("hlod_plaza_fountains", "#8795a3")).mb;
+                distantFountain.Box(
+                    prop.pos.x, prop.pos.y + .32f, prop.pos.z,
+                    width, .64f, depth);
+                distantFountain.Box(
+                    prop.pos.x, prop.pos.y + 1.15f, prop.pos.z,
+                    1.1f, 1.1f, 1.1f);
+            }
+
             GameObject propPrefab = cfg.PropPrefabFor(prop.district, kindIndex);
             if (propPrefab != null)
             {
