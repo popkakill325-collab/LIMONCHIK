@@ -51,6 +51,12 @@ namespace NeonCity.Tests
             Assert.That(streamer.target, Is.SameAs(gameplay.Car.transform),
                 "Streaming must follow the player vehicle after the gameplay handoff.");
 
+            Camera playerCamera = Camera.main;
+            Assert.That(playerCamera, Is.Not.Null,
+                "The player vehicle must activate its camera after the explorer camera is disabled.");
+            Assert.That(playerCamera.transform.IsChildOf(gameplay.Car.transform), Is.True,
+                "The active main camera must belong to the spawned player vehicle.");
+
             TrafficSystem traffic = gameplay.GetComponent<TrafficSystem>();
             Assert.That(traffic, Is.Not.Null,
                 "Gameplay configuration enables traffic, so TrafficSystem must be attached.");
