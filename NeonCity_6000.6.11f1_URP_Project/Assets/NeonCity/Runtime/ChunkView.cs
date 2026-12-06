@@ -131,24 +131,46 @@ namespace NeonCity
 
         public bool TryGetDistrict(float localX, float localZ, out DistrictType district)
         {
-            if (districtBlocks != null)
-            {
-                for (int i = 0; i < districtBlocks.Length; i++)
-                {
-                    BlockData block = districtBlocks[i];
-                    if (block == null) continue;
+            district = DistrictType.Residential;
+            if (districtBlocks == null || districtBlocks.Length == 0)
+                return false;
 
-                    RectF rect = block.rect;
-                    if (localX >= rect.x && localX < rect.Right &&
-                        localZ >= rect.z && localZ < rect.Top)
-                    {
-                        district = block.district;
-                        return true;
-                    }
+            float nearestDistanceSq = float.MaxValue;
+            DistrictType nearestDistrict = DistrictType.Residential;
+
+            for (int i = 0; i < districtBlocks.Length; i++)
+            {
+                BlockData block = districtBlocks[i];
+                if (block == null) continue;
+
+                RectF rect = block.rect;
+                float dx = localX < rect.x ? rect.x - localX
+                    : localX > rect.Right ? localX - rect.Right : 0f;
+                float dz = localZ < rect.z ? rect.z - localZ
+                    : localZ > rect.Top ? localZ - rect.Top : 0f;
+                float distanceSq = dx * dx + dz * dz;
+
+                if (distanceSq < nearestDistanceSq)
+                {
+                    nearestDistanceSq = distanceSq;
+                    nearestDistrict = block.district;
+                }
+
+                if (distanceSq <= 0.0001f)
+                {
+                    district = block.district;
+                    return true;
                 }
             }
 
-            district = DistrictType.Residential;
+            // Road lanes sit just outside parcel/block bounds. Resolve their district
+            // from the closest adjacent block, but reject unrelated positions.
+            if (nearestDistanceSq <= 12f * 12f)
+            {
+                district = nearestDistrict;
+                return true;
+            }
+
             return false;
         }
 
