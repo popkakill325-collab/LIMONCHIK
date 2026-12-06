@@ -242,10 +242,10 @@ namespace NeonCity
             const float tieDistanceSquaredEpsilon = 0.0001f;
             float maxDistanceSq = maxDistance * maxDistance;
             float nearestDistanceSq = float.MaxValue;
-            float selectedDistanceSq = float.MaxValue;
-            ShopPointData bestShop = default;
-            bool found = false;
+            bool foundNearest = false;
 
+            // First find the true nearest distance without applying stable-ID
+            // tie-breaking. This pass is independent of chunk dictionary order.
             foreach (KeyValuePair<Vector2Int, ChunkView> entry in chunks)
             {
                 ChunkView view = entry.Value;
@@ -264,35 +264,49 @@ namespace NeonCity
                     if (!IsFinite(distanceSq) || distanceSq > maxDistanceSq)
                         continue;
 
-                    if (!found)
+                    if (distanceSq < nearestDistanceSq)
                     {
                         nearestDistanceSq = distanceSq;
-                        selectedDistanceSq = distanceSq;
-                        bestShop = candidate;
-                        owner = view;
-                        found = true;
-                        continue;
+                        foundNearest = true;
                     }
+                }
+            }
 
-                    if (distanceSq < nearestDistanceSq)
-                        nearestDistanceSq = distanceSq;
+            if (!foundNearest)
+                return false;
 
-                    // Tie-breaking is relative to the true nearest distance,
-                    // never to the previously selected (possibly farther) shop.
-                    bool candidateWithinTie =
-                        distanceSq <= nearestDistanceSq + tieDistanceSquaredEpsilon;
-                    if (!candidateWithinTie)
+            // Then choose a deterministic ID only among shops genuinely close
+            // to that exact nearest distance. A farther chain can never drift
+            // the selected result outside this fixed band.
+            float tieDistanceLimit = nearestDistanceSq + tieDistanceSquaredEpsilon;
+            ShopPointData bestShop = default;
+            bool found = false;
+
+            foreach (KeyValuePair<Vector2Int, ChunkView> entry in chunks)
+            {
+                ChunkView view = entry.Value;
+                if (view == null || view.shops == null)
+                    continue;
+
+                for (int i = 0; i < view.shops.Length; i++)
+                {
+                    ShopPointData candidate = view.shops[i];
+                    float dx = candidate.position.x - localPosition.x;
+                    float dz = candidate.position.z - localPosition.z;
+                    if (!IsFinite(dx) || !IsFinite(dz))
                         continue;
 
-                    bool selectedOutsideTie =
-                        selectedDistanceSq > nearestDistanceSq + tieDistanceSquaredEpsilon;
-                    if (!selectedOutsideTie &&
-                        string.CompareOrdinal(candidate.shopId, bestShop.shopId) >= 0)
+                    float distanceSq = dx * dx + dz * dz;
+                    if (!IsFinite(distanceSq) || distanceSq > maxDistanceSq ||
+                        distanceSq > tieDistanceLimit)
+                        continue;
+
+                    if (found && string.CompareOrdinal(candidate.shopId, bestShop.shopId) >= 0)
                         continue;
 
                     bestShop = candidate;
-                    selectedDistanceSq = distanceSq;
                     owner = view;
+                    found = true;
                 }
             }
 

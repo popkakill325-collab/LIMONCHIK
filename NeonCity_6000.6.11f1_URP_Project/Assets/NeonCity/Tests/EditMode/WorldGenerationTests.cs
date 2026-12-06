@@ -139,8 +139,8 @@ namespace NeonCity.Tests
                 {
                     new ShopPointData
                     {
-                        shopId = "z-nearest",
-                        position = Vector3.right,
+                        shopId = "a-outside-tie",
+                        position = Vector3.right * 1.00009f,
                         approachDirection = Vector3.forward,
                         storefrontType = 1,
                         district = DistrictType.Residential
@@ -155,8 +155,8 @@ namespace NeonCity.Tests
                     },
                     new ShopPointData
                     {
-                        shopId = "a-outside-tie",
-                        position = Vector3.right * 1.00009f,
+                        shopId = "z-nearest",
+                        position = Vector3.right,
                         approachDirection = Vector3.forward,
                         storefrontType = 1,
                         district = DistrictType.Residential
