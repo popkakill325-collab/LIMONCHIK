@@ -411,6 +411,19 @@ namespace NeonCity
                 yield break;
             }
 
+            if (!config.bakedCity.TryGetChunk(coordinate.x, coordinate.y, out BakedChunkEntry manifestEntry) ||
+                !string.Equals(view.contentHash, manifestEntry.contentHash, StringComparison.Ordinal))
+            {
+                Debug.LogError(
+                    "ChunkStreamer: loaded prefab content hash does not match the baked manifest for chunk " +
+                    coordinate + " (" + address + ").",
+                    view);
+                ReleaseHandle(completedHandle);
+                busy = false;
+                enabled = false;
+                yield break;
+            }
+
             if (!view.TryValidate(coordinate.x, coordinate.y, out string chunkError))
             {
                 Debug.LogError(

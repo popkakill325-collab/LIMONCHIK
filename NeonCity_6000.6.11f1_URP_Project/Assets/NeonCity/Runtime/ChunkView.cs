@@ -15,6 +15,7 @@ namespace NeonCity
         public RoadLine[] roadSegments = new RoadLine[0];
         public Vector3[] shopPoints = new Vector3[0];
         public BlockData[] districtBlocks = new BlockData[0];
+        public string contentHash;
 
         public bool TryValidate(int expectedCx, int expectedCz, out string error)
         {
@@ -22,6 +23,12 @@ namespace NeonCity
             {
                 error = "ChunkView coordinates (" + cx + ", " + cz +
                         ") do not match the manifest coordinate (" + expectedCx + ", " + expectedCz + ").";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(contentHash))
+            {
+                error = "Baked chunk has no content hash.";
                 return false;
             }
 

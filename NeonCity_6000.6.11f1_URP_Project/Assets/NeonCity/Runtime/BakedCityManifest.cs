@@ -9,6 +9,7 @@ namespace NeonCity
     {
         public Vector2Int coordinate;
         public string address;
+        public string contentHash;
     }
 
     [CreateAssetMenu(menuName = "Neon City/Baked City Manifest", fileName = "CityManifest")]
@@ -22,11 +23,11 @@ namespace NeonCity
         public int maxChunkZ;
         public BakedChunkEntry[] chunks = new BakedChunkEntry[0];
 
-        [NonSerialized] Dictionary<Vector2Int, string> addressLookup;
+        [NonSerialized] Dictionary<Vector2Int, BakedChunkEntry> entryLookup;
 
         void OnEnable()
         {
-            addressLookup = null;
+            entryLookup = null;
         }
 
         void OnValidate()
@@ -42,24 +43,24 @@ namespace NeonCity
                 return;
 
             int capacity = chunks != null ? chunks.Length : 0;
-            var lookup = new Dictionary<Vector2Int, string>(capacity);
+            var lookup = new Dictionary<Vector2Int, BakedChunkEntry>(capacity);
 
             if (chunks != null)
             {
                 for (int i = 0; i < chunks.Length; i++)
                 {
                     BakedChunkEntry entry = chunks[i];
-                    if (entry == null || string.IsNullOrWhiteSpace(entry.address))
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.address) || string.IsNullOrWhiteSpace(entry.contentHash))
                         continue;
 
                     // Preserve the original array lookup behavior: the first valid
                     // entry for a coordinate wins if a malformed manifest has duplicates.
                     if (!lookup.ContainsKey(entry.coordinate))
-                        lookup.Add(entry.coordinate, entry.address);
+                        lookup.Add(entry.coordinate, entry);
                 }
             }
 
-            addressLookup = lookup;
+            entryLookup = lookup;
         }
 
         /// <summary>Checks serialized manifest data before the runtime streamer starts loading content.</summary>
@@ -113,6 +114,12 @@ namespace NeonCity
                     return false;
                 }
 
+                if (string.IsNullOrWhiteSpace(entry.contentHash))
+                {
+                    error = "Chunk entry " + i + " has no content hash.";
+                    return false;
+                }
+
                 Vector2Int coordinate = entry.coordinate;
                 if (coordinate.x < minChunkX || coordinate.x > maxChunkX ||
                     coordinate.y < minChunkZ || coordinate.y > maxChunkZ)
@@ -156,10 +163,22 @@ namespace NeonCity
                    chunkZ >= minChunkZ && chunkZ <= maxChunkZ;
         }
 
-        public bool TryGetAddress(int chunkX, int chunkZ, out string address)
+        public bool TryGetChunk(int chunkX, int chunkZ, out BakedChunkEntry entry)
         {
             EnsureAddressLookup();
-            return addressLookup.TryGetValue(new Vector2Int(chunkX, chunkZ), out address);
+            return entryLookup.TryGetValue(new Vector2Int(chunkX, chunkZ), out entry);
+        }
+
+        public bool TryGetAddress(int chunkX, int chunkZ, out string address)
+        {
+            if (TryGetChunk(chunkX, chunkZ, out BakedChunkEntry entry))
+            {
+                address = entry.address;
+                return true;
+            }
+
+            address = null;
+            return false;
         }
     }
 }
