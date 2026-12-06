@@ -27,6 +27,7 @@ namespace NeonCity
             new ProfilerMarker("GBC.ChunkStreamer.StartAddressablesInstantiate");
 
         const int MaxUnloadChecksPerFrame = 32;
+        const float TeleportDisplacement = CH * 0.75f;
 
         public WorldConfig config;
         public Transform target;
@@ -97,7 +98,8 @@ namespace NeonCity
         public bool TryGetDistrictAtLocal(float localX, float localZ, out DistrictType district)
         {
             district = DistrictType.Residential;
-            if (!initialized) return false;
+            if (!initialized || !IsFinite(localX) || !IsFinite(localZ))
+                return false;
 
             var coordinate = new Vector2Int(
                 Mathf.FloorToInt(localX / CH),
@@ -180,7 +182,9 @@ namespace NeonCity
         {
             shopWorldPosition = Vector3.zero;
             owner = null;
-            if (!initialized || maxDistance < 0f || float.IsNaN(maxDistance))
+            if (!initialized || maxDistance < 0f || float.IsNaN(maxDistance) ||
+                !IsFinite(worldPosition.x) || !IsFinite(worldPosition.y) ||
+                !IsFinite(worldPosition.z))
                 return false;
 
             Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
@@ -316,6 +320,20 @@ namespace NeonCity
             previousTargetLocalPosition = localPosition;
             hasPreviousTargetPosition = true;
 
+            // Respawns, teleports and long-distance handoffs must not look like
+            // extreme vehicle velocity and bias directional prefetch in a false direction.
+            Vector2 planarDisplacement = new Vector2(displacement.x, displacement.z);
+            bool teleported = planarDisplacement.sqrMagnitude >
+                              TeleportDisplacement * TeleportDisplacement;
+            if (teleported)
+            {
+                displacement = Vector3.zero;
+                previousMovingFast = false;
+                previousPrefetchRings = 0;
+                hasPreviousDirection = false;
+                needsSchedule = true;
+            }
+
             if (targetChanged)
             {
                 // A gameplay handoff (explorer camera -> player car) is not movement.
@@ -329,7 +347,7 @@ namespace NeonCity
             float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
             // Chunk offsets are expressed in the streamer's local X/Z grid. Keep
             // prefetch direction in that same space even if the world root is rotated.
-            Vector2 planarDisplacement = new Vector2(displacement.x, displacement.z);
+            planarDisplacement = new Vector2(displacement.x, displacement.z);
             float minimumPrefetchDisplacement = prefetchSpeedThreshold * deltaTime;
             bool movingFast = planarDisplacement.sqrMagnitude >=
                               minimumPrefetchDisplacement * minimumPrefetchDisplacement;
@@ -668,6 +686,11 @@ namespace NeonCity
         static void ReleaseCancelledHandle(AsyncOperationHandle<GameObject> handle)
         {
             ReleaseHandle(handle);
+        }
+
+        static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         void ReleaseAllLoadedChunks()
