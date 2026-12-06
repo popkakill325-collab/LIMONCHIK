@@ -70,6 +70,7 @@ namespace NeonCity
     public class ChunkData
     {
         public int cx, cz;
+        public int worldSeed;
         public List<BlockData> blocks = new List<BlockData>();
         public List<LotData> lots = new List<LotData>();
         public List<BuildingData> buildings = new List<BuildingData>();
@@ -91,6 +92,7 @@ namespace NeonCity
                 approachDirection.Normalize();
 
             string stableId = Hash128.Compute(
+                worldSeed.ToString(CultureInfo.InvariantCulture) + "|" +
                 cx.ToString(CultureInfo.InvariantCulture) + "|" +
                 cz.ToString(CultureInfo.InvariantCulture) + "|" +
                 position.x.ToString("R", CultureInfo.InvariantCulture) + "|" +
@@ -106,6 +108,11 @@ namespace NeonCity
             });
         }
 
-        public ChunkData(int cx, int cz) { this.cx = cx; this.cz = cz; }
+        public ChunkData(int cx, int cz, int worldSeed = 0)
+        {
+            this.cx = cx;
+            this.cz = cz;
+            this.worldSeed = worldSeed;
+        }
     }
 }

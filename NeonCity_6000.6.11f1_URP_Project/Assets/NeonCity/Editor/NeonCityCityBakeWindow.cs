@@ -604,7 +604,7 @@ namespace NeonCity.Editor
                         status = "Generating chunk " + cx + ", " + cz;
                         progress = completed / (float)total;
 
-                        ChunkData data = new ChunkData(cx, cz);
+                        ChunkData data = new ChunkData(cx, cz, seed);
                         IEnumerator generation = new ChunkGenerator(data).Run();
                         while (generation.MoveNext())
                             yield return null;
