@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
 using NeonCity;
 using NUnit.Framework;
@@ -194,5 +197,151 @@ namespace NeonCity.Tests
                 PrefabUtility.UnloadPrefabContents(prefab);
             }
         }
+        [Test]
+        public void SharedDependencyCollectionOnlyPromotesExternalAssetsUsedByMultipleChunks()
+        {
+            const string root = "Assets/__NeonCitySharedDependencyTest";
+            AssetDatabase.DeleteAsset(root);
+
+            try
+            {
+                string contentRoot = root + "/Content";
+                string chunkA = contentRoot + "/Chunk_0_0_hashA";
+                string chunkB = contentRoot + "/Chunk_1_0_hashB";
+                EnsureTestFolder(root + "/Shared");
+                EnsureTestFolder(root + "/Unique");
+                EnsureTestFolder(chunkA + "/Meshes");
+                EnsureTestFolder(chunkA + "/Materials");
+                EnsureTestFolder(chunkB + "/Meshes");
+                EnsureTestFolder(chunkB + "/Materials");
+
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                Assert.That(shader, Is.Not.Null, "A render pipeline shader is required to create dependency test materials.");
+
+                Material sharedMaterial = CreateTestMaterial(shader, root + "/Shared/Common.mat");
+                Material uniqueMaterial = CreateTestMaterial(shader, root + "/Unique/OnlyChunkA.mat");
+                Material localMaterialA = CreateTestMaterial(shader, chunkA + "/Materials/GeneratedA.mat");
+                Material localMaterialB = CreateTestMaterial(shader, chunkB + "/Materials/GeneratedB.mat");
+                Mesh localMeshA = CreateTestMesh(chunkA + "/Meshes/GeneratedA.asset");
+                Mesh localMeshB = CreateTestMesh(chunkB + "/Meshes/GeneratedB.asset");
+
+                string prefabAPath = chunkA + "/Chunk.prefab";
+                string prefabBPath = chunkB + "/Chunk.prefab";
+                CreateDependencyTestPrefab("Chunk A", prefabAPath, localMeshA, sharedMaterial, localMaterialA, uniqueMaterial);
+                CreateDependencyTestPrefab("Chunk B", prefabBPath, localMeshB, sharedMaterial, localMaterialB, null);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+
+                Type bakeWindowType = null;
+                foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    bakeWindowType = assembly.GetType("NeonCity.Editor.NeonCityCityBakeWindow", false);
+                    if (bakeWindowType != null)
+                        break;
+                }
+
+                Assert.That(bakeWindowType, Is.Not.Null,
+                    "The Neon City bake editor assembly must be loaded for dependency classification tests.");
+                MethodInfo collectMethod = bakeWindowType.GetMethod(
+                    "CollectSharedDependencyGuids",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(collectMethod, Is.Not.Null,
+                    "The bake pipeline must expose its shared-dependency collector to this regression test.");
+
+                var prefabPaths = new List<string> { prefabAPath, prefabBPath };
+                var collected = collectMethod.Invoke(null, new object[] { prefabPaths, contentRoot }) as HashSet<string>;
+                Assert.That(collected, Is.Not.Null, "Dependency collection must return a GUID set.");
+
+                string sharedGuid = AssetDatabase.AssetPathToGUID(root + "/Shared/Common.mat");
+                string uniqueGuid = AssetDatabase.AssetPathToGUID(root + "/Unique/OnlyChunkA.mat");
+                string localMeshGuidA = AssetDatabase.AssetPathToGUID(chunkA + "/Meshes/GeneratedA.asset");
+                string localMaterialGuidA = AssetDatabase.AssetPathToGUID(chunkA + "/Materials/GeneratedA.mat");
+
+                Assert.That(collected, Does.Contain(sharedGuid),
+                    "An external material referenced by multiple chunk prefabs must be shared.");
+                Assert.That(collected, Does.Not.Contain(uniqueGuid),
+                    "An external dependency used by only one chunk must stay with that chunk.");
+                Assert.That(collected, Does.Not.Contain(localMeshGuidA),
+                    "Generated mesh assets under Content/Chunk_* must not enter the shared group.");
+                Assert.That(collected, Does.Not.Contain(localMaterialGuidA),
+                    "Generated material assets under Content/Chunk_* must not enter the shared group.");
+                Assert.That(collected, Has.Count.EqualTo(1),
+                    "Only the one external dependency used by both test chunks should be promoted.");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(root);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        static void EnsureTestFolder(string folderPath)
+        {
+            if (AssetDatabase.IsValidFolder(folderPath))
+                return;
+
+            int separator = folderPath.LastIndexOf('/');
+            string parent = folderPath.Substring(0, separator);
+            string name = folderPath.Substring(separator + 1);
+            EnsureTestFolder(parent);
+            AssetDatabase.CreateFolder(parent, name);
+        }
+
+        static Material CreateTestMaterial(Shader shader, string path)
+        {
+            var material = new Material(shader);
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        static Mesh CreateTestMesh(string path)
+        {
+            var mesh = new Mesh
+            {
+                name = "GeneratedDependencyTestMesh",
+                vertices = new[] { Vector3.zero, Vector3.right, Vector3.up },
+                triangles = new[] { 0, 1, 2 }
+            };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        static void CreateDependencyTestPrefab(
+            string objectName,
+            string prefabPath,
+            Mesh localMesh,
+            Material sharedMaterial,
+            Material localMaterial,
+            Material oneOffExternalMaterial)
+        {
+            GameObject root = new GameObject(objectName);
+            try
+            {
+                root.AddComponent<MeshFilter>().sharedMesh = localMesh;
+                root.AddComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
+
+                var generatedNode = new GameObject("Generated Local Material");
+                generatedNode.transform.SetParent(root.transform, false);
+                generatedNode.AddComponent<MeshFilter>().sharedMesh = localMesh;
+                generatedNode.AddComponent<MeshRenderer>().sharedMaterial = localMaterial;
+
+                if (oneOffExternalMaterial != null)
+                {
+                    var oneOffNode = new GameObject("Single Chunk External Material");
+                    oneOffNode.transform.SetParent(root.transform, false);
+                    oneOffNode.AddComponent<MeshFilter>().sharedMesh = localMesh;
+                    oneOffNode.AddComponent<MeshRenderer>().sharedMaterial = oneOffExternalMaterial;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
     }
 }

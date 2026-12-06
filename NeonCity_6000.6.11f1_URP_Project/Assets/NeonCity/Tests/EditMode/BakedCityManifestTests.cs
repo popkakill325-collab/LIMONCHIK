@@ -92,5 +92,35 @@ namespace NeonCity.Tests
                 contentHash = "hash_" + address
             };
         }
+        [TestCase("expected", "expected", true)]
+        [TestCase("expected", "stale", false)]
+        [TestCase("", "expected", false)]
+        [TestCase(null, "expected", false)]
+        public void ChunkViewHashMustExactlyMatchManifestEntry(
+            string expectedHash,
+            string actualHash,
+            bool expectedMatch)
+        {
+            GameObject chunkObject = new GameObject("Chunk Hash Validation Test");
+            try
+            {
+                ChunkView view = chunkObject.AddComponent<ChunkView>();
+                view.contentHash = actualHash;
+
+                System.Reflection.MethodInfo method = typeof(ChunkView).GetMethod(
+                    "HasMatchingContentHash",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+                Assert.That(method, Is.Not.Null,
+                    "ChunkView must expose the manifest content-hash comparison used by CI cache validation.");
+
+                bool matches = (bool)method.Invoke(view, new object[] { expectedHash });
+                Assert.That(matches, Is.EqualTo(expectedMatch));
+            }
+            finally
+            {
+                Object.DestroyImmediate(chunkObject);
+            }
+        }
+
     }
 }
