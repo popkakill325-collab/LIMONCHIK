@@ -14,6 +14,8 @@ namespace NeonCity
         public int cz;
         public RoadLine[] roadSegments = new RoadLine[0];
         public Vector3[] shopPoints = new Vector3[0];
+        public int[] shopTypes = new int[0];
+        public DistrictType[] shopDistricts = new DistrictType[0];
         public BlockData[] districtBlocks = new BlockData[0];
         public string contentHash;
 
@@ -122,6 +124,13 @@ namespace NeonCity
                 return false;
             }
 
+            if (shopTypes == null || shopTypes.Length != shopPoints.Length ||
+                shopDistricts == null || shopDistricts.Length != shopPoints.Length)
+            {
+                error = "Shop positions, storefront types and districts must have matching lengths.";
+                return false;
+            }
+
             for (int i = 0; i < shopPoints.Length; i++)
             {
                 Vector3 point = shopPoints[i];
@@ -130,6 +139,13 @@ namespace NeonCity
                     point.z < minZ - 1f || point.z > maxZ + 1f)
                 {
                     error = "Shop point " + i + " is non-finite or outside the chunk bounds.";
+                    return false;
+                }
+
+                if (shopTypes[i] < 0 || shopTypes[i] > 7 ||
+                    !Enum.IsDefined(typeof(DistrictType), shopDistricts[i]))
+                {
+                    error = "Shop point " + i + " contains an invalid storefront type or district.";
                     return false;
                 }
             }

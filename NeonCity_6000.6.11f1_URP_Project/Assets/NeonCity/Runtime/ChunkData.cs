@@ -66,6 +66,8 @@ namespace NeonCity
         public List<PropData> props = new List<PropData>();
         public List<RoadLine> roads = new List<RoadLine>();
         public List<Vector3> shopPoints = new List<Vector3>();
+        public List<int> shopTypes = new List<int>();
+        public List<DistrictType> shopDistricts = new List<DistrictType>();
 
         public ChunkData(int cx, int cz) { this.cx = cx; this.cz = cz; }
     }

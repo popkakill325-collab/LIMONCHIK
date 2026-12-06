@@ -399,6 +399,8 @@ namespace NeonCity
                 entranceX,
                 Ground(entranceX, entranceZ),
                 entranceZ));
+            data.shopTypes.Add(shop.storefrontType);
+            data.shopDistricts.Add(shop.district);
         }
 
         void Meadow(RectF lot)
