@@ -12,8 +12,9 @@ namespace NeonCity.Tests
             // sample / 2^32 directly to float rounds it up to exactly 1.0.
             Rng rng = new Rng(52078625);
 
-            Assert.That(rng.Next(), Is.GreaterThanOrEqualTo(0f));
-            Assert.That(rng.Next(), Is.LessThan(1f));
+            float sample = rng.Next();
+            Assert.That(sample, Is.GreaterThanOrEqualTo(0f));
+            Assert.That(sample, Is.LessThan(1f));
         }
 
         [Test]
