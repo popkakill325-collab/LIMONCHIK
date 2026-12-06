@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
+using System.Text;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
@@ -191,6 +193,7 @@ namespace NeonCity.Editor
                             : AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
                         ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
                         if (view == null ||
+                            !string.Equals(view.contentHash, chunk.contentHash, StringComparison.Ordinal) ||
                             !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out _) ||
                             !TryValidatePrebakedCollisionMeshes(prefab, out _))
                             return false;
@@ -363,6 +366,10 @@ namespace NeonCity.Editor
                 if (view == null)
                     throw new InvalidOperationException(
                         "Newly baked chunk prefab has no ChunkView for address " + chunk.address + ".");
+
+                if (!string.Equals(view.contentHash, chunk.contentHash, StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        "Newly baked chunk content hash does not match its manifest entry: " + chunk.address);
 
                 if (!view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
                     throw new InvalidOperationException(
@@ -555,14 +562,14 @@ namespace NeonCity.Editor
 
             string buildId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff");
             string buildRoot = BakedRoot + "/Builds/" + buildId;
-            string chunksFolder = buildRoot + "/Chunks";
-            string meshesFolder = buildRoot + "/Meshes";
-            string materialsFolder = buildRoot + "/Materials";
+            string contentRoot = BakedRoot + "/Content";
             string manifestPath = buildRoot + "/CityManifest.asset";
 
             List<BakedChunkEntry> manifestEntries = new List<BakedChunkEntry>();
             List<string> prefabPaths = new List<string>();
             List<string> prefabAddresses = new List<string>();
+            List<string> newContentFolders = new List<string>();
+            List<string> newlyAddedChunkGuids = new List<string>();
             AddressableAssetSettings settings = null;
             AddressableAssetGroup sharedGroup = null;
             HashSet<string> desiredSharedGuids = null;
@@ -575,9 +582,8 @@ namespace NeonCity.Editor
 
             try
             {
-                EnsureAssetFolder(chunksFolder);
-                EnsureAssetFolder(meshesFolder);
-                EnsureAssetFolder(materialsFolder);
+                EnsureAssetFolder(buildRoot);
+                EnsureAssetFolder(contentRoot);
 
                 NoiseUtil.Seed = seed;
                 bakeScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
@@ -600,43 +606,66 @@ namespace NeonCity.Editor
                         while (generation.MoveNext())
                             yield return null;
 
-                        temporaryRoot = new GameObject("Baked Chunk " + cx + "," + cz);
-                        SceneManager.MoveGameObjectToScene(temporaryRoot, bakeScene);
+                        string contentHash = ComputeChunkContentHash(data, config, seed);
+                        string contentFolderName = "Chunk_" + cx + "_" + cz + "_" + contentHash;
+                        string contentFolder = contentRoot + "/" + contentFolderName;
+                        string prefabPath = contentFolder + "/Chunk.prefab";
 
-                        ChunkView view = temporaryRoot.AddComponent<ChunkView>();
-                        view.cx = cx;
-                        view.cz = cz;
-                        view.roadSegments = data.roads.ToArray();
-                        view.shopPoints = data.shopPoints.ToArray();
+                        bool reused = CanReuseChunk(prefabPath, cx, cz, contentHash);
+                        if (AssetDatabase.IsValidFolder(contentFolder) && !reused)
+                        {
+                            // Preserve old immutable content until the new Manifest is committed.
+                            contentFolderName += "_repair_" + buildId;
+                            contentFolder = contentRoot + "/" + contentFolderName;
+                            prefabPath = contentFolder + "/Chunk.prefab";
+                        }
 
-                        status = "Building meshes for chunk " + cx + ", " + cz;
-                        IEnumerator build = new ChunkBuilder(config).Build(data, view);
-                        while (build.MoveNext())
-                            yield return null;
+                        if (!reused)
+                        {
+                            EnsureAssetFolder(contentFolder);
+                            newContentFolders.Add(contentFolder);
 
-                        string chunkMeshFolder = meshesFolder + "/Chunk_" + cx + "_" + cz;
-                        EnsureAssetFolder(chunkMeshFolder);
-                        PersistMeshesAndMaterials(
-                            temporaryRoot,
-                            view,
-                            chunkMeshFolder,
-                            materialsFolder);
+                            temporaryRoot = new GameObject("Baked Chunk " + cx + "," + cz);
+                            SceneManager.MoveGameObjectToScene(temporaryRoot, bakeScene);
 
-                        string prefabPath = chunksFolder + "/Chunk_" + cx + "_" + cz + ".prefab";
-                        PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out bool saved);
-                        if (!saved)
-                            throw new InvalidOperationException("Failed to save baked prefab: " + prefabPath);
+                            ChunkView view = temporaryRoot.AddComponent<ChunkView>();
+                            view.cx = cx;
+                            view.cz = cz;
+                            view.contentHash = contentHash;
+                            view.roadSegments = data.roads.ToArray();
+                            view.shopPoints = data.shopPoints.ToArray();
 
-                        string address = "NeonCity/" + buildId + "/Chunk_" + cx + "_" + cz;
+                            status = "Building meshes for chunk " + cx + ", " + cz;
+                            IEnumerator build = new ChunkBuilder(config).Build(data, view);
+                            while (build.MoveNext())
+                                yield return null;
+
+                            string chunkMeshFolder = contentFolder + "/Meshes";
+                            string chunkMaterialsFolder = contentFolder + "/Materials";
+                            EnsureAssetFolder(chunkMeshFolder);
+                            EnsureAssetFolder(chunkMaterialsFolder);
+                            PersistMeshesAndMaterials(
+                                temporaryRoot,
+                                view,
+                                chunkMeshFolder,
+                                chunkMaterialsFolder);
+
+                            PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out bool saved);
+                            if (!saved)
+                                throw new InvalidOperationException("Failed to save baked prefab: " + prefabPath);
+
+                            DestroyTemporaryRoot();
+                        }
+
+                        string address = "NeonCity/Content/" + contentFolderName;
                         manifestEntries.Add(new BakedChunkEntry
                         {
                             coordinate = new Vector2Int(cx, cz),
-                            address = address
+                            address = address,
+                            contentHash = contentHash
                         });
                         prefabPaths.Add(prefabPath);
                         prefabAddresses.Add(address);
-
-                        DestroyTemporaryRoot();
                         completed++;
                         progress = completed / (float)total;
                         yield return null;
@@ -647,7 +676,7 @@ namespace NeonCity.Editor
                 settings = GetOrCreateAddressablesSettings();
                 AddressableAssetGroup group = GetOrCreateChunkGroup(settings);
                 sharedGroup = GetOrCreateSharedAssetGroup(settings);
-                desiredSharedGuids = CollectSharedDependencyGuids(prefabPaths, buildRoot);
+                desiredSharedGuids = CollectSharedDependencyGuids(prefabPaths, contentRoot);
                 RegisterSharedDependencies(
                     settings, sharedGroup, desiredSharedGuids, newlyAddedSharedGuids);
 
@@ -657,7 +686,10 @@ namespace NeonCity.Editor
                     if (string.IsNullOrEmpty(guid))
                         throw new InvalidOperationException("Could not obtain asset GUID: " + prefabPaths[i]);
 
+                    bool wasRegistered = settings.FindAssetEntry(guid) != null;
                     AddressableAssetEntry entry = settings.CreateOrMoveEntry(guid, group);
+                    if (!wasRegistered)
+                        newlyAddedChunkGuids.Add(guid);
                     entry.address = prefabAddresses[i];
                     settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, entry, true);
                     progress = 0.95f + 0.04f * ((i + 1f) / prefabPaths.Count);
@@ -687,7 +719,9 @@ namespace NeonCity.Editor
                 // This prevents repeated test bakes from accumulating obsolete Addressables bundles.
                 try
                 {
-                    CleanupPreviousBuilds(settings, buildRoot, sharedGroup, desiredSharedGuids);
+                    CleanupPreviousBuilds(
+                        settings, buildRoot, sharedGroup, desiredSharedGuids, prefabPaths);
+                    CleanupUnusedContentFolders(settings, contentRoot, prefabPaths);
                     AssetDatabase.SaveAssets();
                     AssetDatabase.Refresh();
                 }
@@ -719,14 +753,19 @@ namespace NeonCity.Editor
                                 settings.RemoveAssetEntry(guid);
                         }
 
-                        foreach (string prefabPath in prefabPaths)
+                        foreach (string guid in newlyAddedChunkGuids)
                         {
-                            string guid = AssetDatabase.AssetPathToGUID(prefabPath);
-                            if (!string.IsNullOrEmpty(guid) && settings.FindAssetEntry(guid) != null)
+                            if (settings.FindAssetEntry(guid) != null)
                                 settings.RemoveAssetEntry(guid);
                         }
 
                         EditorUtility.SetDirty(settings);
+                    }
+
+                    for (int i = 0; i < newContentFolders.Count; i++)
+                    {
+                        if (AssetDatabase.IsValidFolder(newContentFolders[i]))
+                            AssetDatabase.DeleteAsset(newContentFolders[i]);
                     }
 
                     if (AssetDatabase.IsValidFolder(buildRoot))
@@ -760,52 +799,34 @@ namespace NeonCity.Editor
             AddressableAssetSettings settings,
             string activeBuildRoot,
             AddressableAssetGroup sharedGroup,
-            HashSet<string> desiredSharedGuids)
+            HashSet<string> desiredSharedGuids,
+            List<string> activePrefabPaths)
         {
             string buildsRoot = BakedRoot + "/Builds";
-            if (!AssetDatabase.IsValidFolder(buildsRoot))
-                return;
-
-            string[] buildFolders = AssetDatabase.GetSubFolders(buildsRoot);
-            foreach (string buildFolder in buildFolders)
+            if (AssetDatabase.IsValidFolder(buildsRoot))
             {
-                if (string.Equals(buildFolder, activeBuildRoot, StringComparison.Ordinal))
-                    continue;
-
-                string chunksFolder = buildFolder + "/Chunks";
-                if (AssetDatabase.IsValidFolder(chunksFolder))
+                string[] buildFolders = AssetDatabase.GetSubFolders(buildsRoot);
+                foreach (string buildFolder in buildFolders)
                 {
-                    string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { chunksFolder });
-                    foreach (string guid in prefabGuids)
-                    {
-                        if (settings.FindAssetEntry(guid) != null)
-                            settings.RemoveAssetEntry(guid);
-                    }
+                    if (!string.Equals(buildFolder, activeBuildRoot, StringComparison.Ordinal))
+                        AssetDatabase.DeleteAsset(buildFolder);
                 }
-
-                AssetDatabase.DeleteAsset(buildFolder);
             }
 
-            // The chunk group is dedicated to the active bake. Reconcile it against the
-            // actual chunk prefabs instead of assuming every historical entry was removed
-            // with its old build folder. This prevents orphaned Addressables entries from
-            // accumulating across repeated bakes or restored caches.
             AddressableAssetGroup chunkGroup = settings.FindGroup(AddressableGroupName);
             if (chunkGroup != null)
             {
-                string activeChunksFolder = activeBuildRoot + "/Chunks";
-                HashSet<string> activeChunkGuids = new HashSet<string>();
-                if (AssetDatabase.IsValidFolder(activeChunksFolder))
+                var activeChunkGuids = new HashSet<string>();
+                foreach (string prefabPath in activePrefabPaths)
                 {
-                    string[] activePrefabGuids =
-                        AssetDatabase.FindAssets("t:Prefab", new[] { activeChunksFolder });
-                    foreach (string guid in activePrefabGuids)
+                    string guid = AssetDatabase.AssetPathToGUID(prefabPath);
+                    if (!string.IsNullOrEmpty(guid))
                         activeChunkGuids.Add(guid);
                 }
 
-                List<AddressableAssetEntry> existingChunkEntries =
+                List<AddressableAssetEntry> existingEntries =
                     new List<AddressableAssetEntry>(chunkGroup.entries);
-                foreach (AddressableAssetEntry entry in existingChunkEntries)
+                foreach (AddressableAssetEntry entry in existingEntries)
                 {
                     if (entry != null && !activeChunkGuids.Contains(entry.guid))
                         settings.RemoveAssetEntry(entry.guid);
@@ -820,9 +841,9 @@ namespace NeonCity.Editor
 
             if (sharedGroup != null && desiredSharedGuids != null)
             {
-                List<AddressableAssetEntry> existingEntries =
+                List<AddressableAssetEntry> existingSharedEntries =
                     new List<AddressableAssetEntry>(sharedGroup.entries);
-                foreach (AddressableAssetEntry entry in existingEntries)
+                foreach (AddressableAssetEntry entry in existingSharedEntries)
                 {
                     if (entry != null && !desiredSharedGuids.Contains(entry.guid))
                         settings.RemoveAssetEntry(entry.guid);
@@ -832,6 +853,268 @@ namespace NeonCity.Editor
             }
 
             EditorUtility.SetDirty(settings);
+        }
+
+        static void CleanupUnusedContentFolders(
+            AddressableAssetSettings settings,
+            string contentRoot,
+            List<string> activePrefabPaths)
+        {
+            if (!AssetDatabase.IsValidFolder(contentRoot))
+                return;
+
+            var activeFolders = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string prefabPath in activePrefabPaths)
+            {
+                string folder = Path.GetDirectoryName(prefabPath);
+                if (!string.IsNullOrEmpty(folder))
+                    activeFolders.Add(folder.Replace('\\', '/'));
+            }
+
+            string[] contentFolders = AssetDatabase.GetSubFolders(contentRoot);
+            foreach (string folder in contentFolders)
+            {
+                if (activeFolders.Contains(folder))
+                    continue;
+
+                string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { folder });
+                foreach (string guid in prefabGuids)
+                {
+                    if (settings.FindAssetEntry(guid) != null)
+                        settings.RemoveAssetEntry(guid);
+                }
+
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        static bool CanReuseChunk(string prefabPath, int chunkX, int chunkZ, string contentHash)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
+            return view != null &&
+                   string.Equals(view.contentHash, contentHash, StringComparison.Ordinal) &&
+                   view.TryValidate(chunkX, chunkZ, out _) &&
+                   TryValidatePrebakedCollisionMeshes(prefab, out _);
+        }
+
+        static string ComputeChunkContentHash(ChunkData data, WorldConfig config, int resolvedSeed)
+        {
+            var builder = new StringBuilder(16384);
+            builder.Append("city-chunk-schema:4|");
+            builder.Append(data.cx).Append('|').Append(data.cz).Append('|');
+            builder.Append(resolvedSeed).Append('|');
+            AppendFloat(builder, config.uvScale);
+            builder.Append(config.terrainCollider).Append('|');
+
+            foreach (BlockData block in data.blocks)
+            {
+                AppendRect(builder, block.rect);
+                builder.Append(block.forest).Append('|').Append(block.district).Append('|');
+                AppendFloat(builder, block.density);
+            }
+
+            foreach (LotData lot in data.lots)
+            {
+                builder.Append(lot.type).Append('|').Append(lot.district).Append('|');
+                AppendRect(builder, lot.rect);
+            }
+
+            foreach (BuildingData building in data.buildings)
+            {
+                AppendRect(builder, building.rect);
+                AppendFloat(builder, building.height);
+                AppendFloat(builder, building.baseY);
+                builder.Append(building.floors).Append('|')
+                    .Append(building.district).Append('|')
+                    .Append(building.tall).Append('|')
+                    .Append(building.house).Append('|')
+                    .Append(building.industrial).Append('|')
+                    .Append(building.shop).Append('|')
+                    .Append(building.colorIdx).Append('|')
+                    .Append(building.storefrontSide).Append('|')
+                    .Append(building.storefrontType).Append('|');
+            }
+
+            foreach (TreeData tree in data.trees)
+            {
+                AppendVector3(builder, tree.pos);
+                AppendFloat(builder, tree.scale);
+                AppendFloat(builder, tree.yaw);
+                builder.Append(tree.species).Append('|').Append(tree.district).Append('|');
+            }
+
+            foreach (PropData prop in data.props)
+            {
+                AppendVector3(builder, prop.pos);
+                AppendVector3(builder, prop.size);
+                AppendFloat(builder, prop.yaw);
+                builder.Append(prop.kind).Append('|').Append(prop.colorIdx).Append('|')
+                    .Append(prop.district).Append('|');
+            }
+
+            foreach (RoadLine road in data.roads)
+            {
+                builder.Append(road.alongZ).Append('|').Append(road.roadClass).Append('|')
+                    .Append(road.index).Append('|');
+                AppendFloat(builder, road.pos);
+                AppendFloat(builder, road.halfW);
+                AppendFloat(builder, road.from);
+                AppendFloat(builder, road.to);
+            }
+
+            foreach (Vector3 shopPoint in data.shopPoints)
+                AppendVector3(builder, shopPoint);
+
+            AppendWorldConfigAssets(builder, config, data);
+            AppendBakeSourceHashes(builder);
+            return Hash128.Compute(builder.ToString()).ToString();
+        }
+
+        static void AppendFloat(StringBuilder builder, float value)
+        {
+            builder.Append(value.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+        }
+
+        static void AppendRect(StringBuilder builder, RectF rect)
+        {
+            AppendFloat(builder, rect.x);
+            AppendFloat(builder, rect.z);
+            AppendFloat(builder, rect.w);
+            AppendFloat(builder, rect.d);
+        }
+
+        static void AppendVector3(StringBuilder builder, Vector3 value)
+        {
+            AppendFloat(builder, value.x);
+            AppendFloat(builder, value.y);
+            AppendFloat(builder, value.z);
+        }
+
+        static void AppendAsset(StringBuilder builder, UnityEngine.Object asset)
+        {
+            if (asset == null)
+            {
+                builder.Append("null|");
+                return;
+            }
+
+            string path = AssetDatabase.GetAssetPath(asset);
+            if (string.IsNullOrEmpty(path))
+            {
+                builder.Append(asset.name).Append('|');
+                return;
+            }
+
+            builder.Append(AssetDatabase.AssetPathToGUID(path)).Append('|')
+                .Append(AssetDatabase.GetAssetDependencyHash(path).ToString()).Append('|');
+        }
+
+        static void AppendAssets(StringBuilder builder, UnityEngine.Object[] assets)
+        {
+            if (assets == null)
+            {
+                builder.Append("null-array|");
+                return;
+            }
+
+            builder.Append(assets.Length).Append('|');
+            for (int i = 0; i < assets.Length; i++)
+                AppendAsset(builder, assets[i]);
+        }
+
+        static void AppendModules(StringBuilder builder, ModularBuilding[] modules)
+        {
+            if (modules == null)
+            {
+                builder.Append("null-modules|");
+                return;
+            }
+
+            builder.Append(modules.Length).Append('|');
+            for (int i = 0; i < modules.Length; i++)
+            {
+                ModularBuilding module = modules[i];
+                if (module == null)
+                {
+                    builder.Append("null-module|");
+                    continue;
+                }
+
+                AppendAsset(builder, module.ground);
+                AppendAsset(builder, module.middle);
+                AppendAsset(builder, module.roof);
+            }
+        }
+
+        static void AppendWorldConfigAssets(StringBuilder builder, WorldConfig config, ChunkData data)
+        {
+            AppendAssets(builder, config.surfaces);
+            AppendAssets(builder, config.tallBuildingMaterials);
+            AppendAssets(builder, config.lowBuildingMaterials);
+            AppendAsset(builder, config.houseRoofMaterial);
+            AppendAsset(builder, config.storefrontGlassMaterial);
+            AppendAssets(builder, config.storefrontSignMaterials);
+            AppendModules(builder, config.modularLow);
+            AppendModules(builder, config.modularTall);
+            AppendAssets(builder, config.housePrefabs);
+            AppendAssets(builder, config.storefrontPrefabs);
+            AppendAssets(builder, config.treePrefabs);
+            AppendAssets(builder, config.propPrefabs);
+
+            var usedDistricts = new HashSet<DistrictType>();
+            foreach (BlockData block in data.blocks)
+                usedDistricts.Add(block.district);
+
+            if (config.districtAssetSets == null)
+            {
+                builder.Append("null-district-assets|");
+                return;
+            }
+
+            foreach (DistrictAssetSet district in config.districtAssetSets)
+            {
+                if (district == null || !usedDistricts.Contains(district.district))
+                    continue;
+
+                builder.Append(district.district).Append('|');
+                AppendAssets(builder, district.buildingMaterials);
+                AppendAssets(builder, district.surfaceMaterials);
+                AppendModules(builder, district.modularLow);
+                AppendModules(builder, district.modularTall);
+                AppendAssets(builder, district.housePrefabs);
+                AppendAssets(builder, district.storefrontPrefabs);
+                AppendAssets(builder, district.treePrefabs);
+                AppendAssets(builder, district.propPrefabs);
+            }
+        }
+
+        static void AppendBakeSourceHashes(StringBuilder builder)
+        {
+            string[] sourcePaths =
+            {
+                "Assets/NeonCity/Editor/ChunkGenerator.cs",
+                "Assets/NeonCity/Editor/ChunkBuilder.cs",
+                "Assets/NeonCity/Editor/MeshBuilder.cs",
+                "Assets/NeonCity/Runtime/WorldMath.cs",
+                "Assets/NeonCity/Runtime/NoiseUtil.cs",
+                "Assets/NeonCity/Runtime/WorldConfig.cs",
+                "Assets/NeonCity/Runtime/ChunkData.cs",
+                "Assets/NeonCity/Runtime/ChunkView.cs"
+            };
+
+            for (int i = 0; i < sourcePaths.Length; i++)
+            {
+                string relativePath = sourcePaths[i];
+                string absolutePath = Path.Combine(
+                    Application.dataPath,
+                    relativePath.Substring("Assets/".Length));
+                if (!File.Exists(absolutePath))
+                    throw new InvalidOperationException("Bake source file is missing: " + relativePath);
+
+                builder.Append(relativePath).Append('|')
+                    .Append(Hash128.Compute(File.ReadAllText(absolutePath)).ToString()).Append('|');
+            }
         }
 
         void PersistMeshesAndMaterials(

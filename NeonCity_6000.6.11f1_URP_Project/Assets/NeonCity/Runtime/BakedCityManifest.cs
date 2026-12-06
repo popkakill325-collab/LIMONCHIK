@@ -34,12 +34,12 @@ namespace NeonCity
         {
             // The manifest is edited as a serialized array in the Inspector.
             // Rebuild lazily after validation so the runtime index never goes stale.
-            addressLookup = null;
+            entryLookup = null;
         }
 
         void EnsureAddressLookup()
         {
-            if (addressLookup != null)
+            if (entryLookup != null)
                 return;
 
             int capacity = chunks != null ? chunks.Length : 0;
