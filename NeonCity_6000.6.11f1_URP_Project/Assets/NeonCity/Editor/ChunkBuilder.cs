@@ -214,6 +214,60 @@ namespace NeonCity
                         Line(white, roadLine, offset - 0.1f, 0.2f, p, 2f);
                 }
             }
+
+            BuildCrosswalks(white, roadLine);
+        }
+
+        void BuildCrosswalks(MeshBuilder markings, RoadLine roadLine)
+        {
+            // Highways do not receive pedestrian crossings. The crossing road must
+            // also be local/arterial, otherwise the junction remains grade-separated
+            // in appearance and pedestrians are not routed across it.
+            if (roadLine.highway) return;
+
+            int first = Mathf.FloorToInt(roadLine.from / S) - 1;
+            int last = Mathf.CeilToInt(roadLine.to / S) + 1;
+            float acrossStart = roadLine.pos - roadLine.halfW + 0.7f;
+            float acrossEnd = roadLine.pos + roadLine.halfW - 0.7f;
+
+            for (int index = first; index <= last; index++)
+            {
+                float intersection = roadLine.alongZ ? LnZ(index) : LnX(index);
+
+                // One segment owns each intersection. It may draw the full crossing
+                // past a chunk edge, avoiding a seam or a missing half-crosswalk.
+                if (intersection < roadLine.from - 0.1f ||
+                    intersection >= roadLine.to - 0.1f ||
+                    IsHw(index))
+                    continue;
+
+                float approachOffset = Rw(index) + 2f;
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float center = intersection + side * approachOffset;
+                    for (int stripe = 0; stripe < 6; stripe++)
+                    {
+                        float stripeCenter = center + (stripe - 2.5f) * 0.48f;
+
+                        if (roadLine.alongZ)
+                            Flat(markings, acrossStart, stripeCenter - 0.14f,
+                                acrossEnd, stripeCenter + 0.14f, 0.05f);
+                        else
+                            Flat(markings, stripeCenter - 0.14f, acrossStart,
+                                stripeCenter + 0.14f, acrossEnd, 0.05f);
+                    }
+
+                    // Stop bar sits one car-length before the zebra crossing.
+                    float stopLine = center + side * 2.1f;
+                    if (roadLine.alongZ)
+                        Flat(markings, acrossStart, stopLine - 0.12f,
+                            acrossEnd, stopLine + 0.12f, 0.05f);
+                    else
+                        Flat(markings, stopLine - 0.12f, acrossStart,
+                            stopLine + 0.12f, acrossEnd, 0.05f);
+                }
+            }
         }
 
         static void Line(MeshBuilder mb, RoadLine road, float offset, float width, float start, float length)
