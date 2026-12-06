@@ -316,37 +316,60 @@ namespace NeonCity
 
         static bool HasItems<T>(T[] items) => items != null && items.Length > 0;
 
-        public ModularBuilding[] ModularBuildingsFor(DistrictType district, bool tall)
+        static GameObject PickPrefab(GameObject[] districtItems, GameObject[] sharedItems, int index)
+        {
+            if (districtItems != null && index >= 0 && index < districtItems.Length &&
+                districtItems[index] != null)
+                return districtItems[index];
+
+            if (sharedItems != null && index >= 0 && index < sharedItems.Length)
+                return sharedItems[index];
+
+            return null;
+        }
+
+        public ModularBuilding ModularBuildingFor(DistrictType district, bool tall, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            ModularBuilding[] districtModules = set != null
+            ModularBuilding[] districtItems = set != null
                 ? (tall ? set.modularTall : set.modularLow)
                 : null;
-            return HasItems(districtModules) ? districtModules : (tall ? modularTall : modularLow);
+            ModularBuilding[] sharedItems = tall ? modularTall : modularLow;
+
+            if (districtItems != null && index >= 0 && index < districtItems.Length)
+            {
+                ModularBuilding candidate = districtItems[index];
+                if (candidate != null && candidate.middle != null)
+                    return candidate;
+            }
+
+            return sharedItems != null && index >= 0 && index < sharedItems.Length
+                ? sharedItems[index]
+                : null;
         }
 
-        public GameObject[] HousePrefabsFor(DistrictType district)
+        public GameObject HousePrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return set != null && HasItems(set.housePrefabs) ? set.housePrefabs : housePrefabs;
+            return PickPrefab(set != null ? set.housePrefabs : null, housePrefabs, index);
         }
 
-        public GameObject[] StorefrontPrefabsFor(DistrictType district)
+        public GameObject StorefrontPrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return set != null && HasItems(set.storefrontPrefabs) ? set.storefrontPrefabs : storefrontPrefabs;
+            return PickPrefab(set != null ? set.storefrontPrefabs : null, storefrontPrefabs, index);
         }
 
-        public GameObject[] TreePrefabsFor(DistrictType district)
+        public GameObject TreePrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return set != null && HasItems(set.treePrefabs) ? set.treePrefabs : treePrefabs;
+            return PickPrefab(set != null ? set.treePrefabs : null, treePrefabs, index);
         }
 
-        public GameObject[] PropPrefabsFor(DistrictType district)
+        public GameObject PropPrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return set != null && HasItems(set.propPrefabs) ? set.propPrefabs : propPrefabs;
+            return PickPrefab(set != null ? set.propPrefabs : null, propPrefabs, index);
         }
 
         public Material HouseRoof()
