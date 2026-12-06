@@ -413,6 +413,11 @@ namespace NeonCity.Editor
                     throw new InvalidOperationException(
                         "Bake cache prefab has invalid road metadata for " + chunk.address +
                         ": " + chunkError);
+
+                if (!NeonCityCityBakeWindow.TryValidatePrebakedCollisionMeshes(prefab, out string collisionError))
+                    throw new InvalidOperationException(
+                        "Bake cache prefab has invalid collision pre-bake data for " + chunk.address +
+                        ": " + collisionError);
             }
 
             Debug.Log("[NeonCity CI][1/4] Cache validation passed: " +

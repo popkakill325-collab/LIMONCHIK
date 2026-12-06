@@ -120,6 +120,36 @@ namespace NeonCity.Editor
             }
         }
 
+        public static bool TryValidatePrebakedCollisionMeshes(GameObject prefab, out string error)
+        {
+            if (prefab == null)
+            {
+                error = "Chunk prefab is null.";
+                return false;
+            }
+
+            MeshCollider[] colliders = prefab.GetComponentsInChildren<MeshCollider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                MeshCollider collider = colliders[i];
+                if (collider.sharedMesh == null)
+                {
+                    error = "MeshCollider '" + collider.name + "' has no shared mesh.";
+                    return false;
+                }
+
+                if (!collider.sharedMesh.HasPreBakeCollisionMesh(collider.convex))
+                {
+                    error = "Mesh '" + collider.sharedMesh.name +
+                            "' has no pre-baked collision data for this MeshCollider.";
+                    return false;
+                }
+            }
+
+            error = null;
+            return true;
+        }
+
         static bool IsBakedWorldReady(WorldConfig candidate)
         {
             try
@@ -161,7 +191,8 @@ namespace NeonCity.Editor
                             : AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
                         ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
                         if (view == null ||
-                            !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out _))
+                            !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out _) ||
+                            !TryValidatePrebakedCollisionMeshes(prefab, out _))
                             return false;
 
                         registered = true;
@@ -337,6 +368,11 @@ namespace NeonCity.Editor
                     throw new InvalidOperationException(
                         "Newly baked chunk prefab has invalid road metadata for address " + chunk.address +
                         ": " + chunkError);
+
+                if (!TryValidatePrebakedCollisionMeshes(prefab, out string collisionError))
+                    throw new InvalidOperationException(
+                        "Newly baked chunk prefab has invalid collision pre-bake data for address " +
+                        chunk.address + ": " + collisionError);
             }
 
             foreach (string address in addresses)
@@ -811,8 +847,14 @@ namespace NeonCity.Editor
             for (int i = 0; i < colliders.Length; i++)
             {
                 Mesh source = colliders[i].sharedMesh;
-                if (source != null)
-                    colliders[i].sharedMesh = GetOrCreateMeshAsset(source, chunkMeshFolder, meshAssets);
+                if (source == null)
+                    continue;
+
+                Mesh persistentMesh = GetOrCreateMeshAsset(source, chunkMeshFolder, meshAssets);
+                persistentMesh.SetPreBakeCollisionMesh(colliders[i].convex, true);
+                EditorUtility.SetDirty(persistentMesh);
+                AssetDatabase.SaveAssetIfDirty(persistentMesh);
+                colliders[i].sharedMesh = persistentMesh;
             }
 
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
