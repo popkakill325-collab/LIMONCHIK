@@ -586,6 +586,7 @@ namespace NeonCity.Editor
                 EnsureAssetFolder(contentRoot);
 
                 NoiseUtil.Seed = seed;
+                string bakeSourceHash = ComputeBakeSourceHash();
                 bakeScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 hasBakeScene = bakeScene.IsValid();
                 if (hasBakeScene)
@@ -606,7 +607,7 @@ namespace NeonCity.Editor
                         while (generation.MoveNext())
                             yield return null;
 
-                        string contentHash = ComputeChunkContentHash(data, config, seed);
+                        string contentHash = ComputeChunkContentHash(data, config, seed, bakeSourceHash);
                         string contentFolderName = "Chunk_" + cx + "_" + cz + "_" + contentHash;
                         string contentFolder = contentRoot + "/" + contentFolderName;
                         string prefabPath = contentFolder + "/Chunk.prefab";
@@ -898,7 +899,7 @@ namespace NeonCity.Editor
                    TryValidatePrebakedCollisionMeshes(prefab, out _);
         }
 
-        static string ComputeChunkContentHash(ChunkData data, WorldConfig config, int resolvedSeed)
+        static string ComputeChunkContentHash(ChunkData data, WorldConfig config, int resolvedSeed, string bakeSourceHash)
         {
             var builder = new StringBuilder(16384);
             builder.Append("city-chunk-schema:4|");
@@ -967,7 +968,7 @@ namespace NeonCity.Editor
                 AppendVector3(builder, shopPoint);
 
             AppendWorldConfigAssets(builder, config, data);
-            AppendBakeSourceHashes(builder);
+            builder.Append(bakeSourceHash).Append('|');
             return Hash128.Compute(builder.ToString()).ToString();
         }
 
@@ -1089,13 +1090,14 @@ namespace NeonCity.Editor
             }
         }
 
-        static void AppendBakeSourceHashes(StringBuilder builder)
+        static string ComputeBakeSourceHash()
         {
             string[] sourcePaths =
             {
                 "Assets/NeonCity/Editor/ChunkGenerator.cs",
                 "Assets/NeonCity/Editor/ChunkBuilder.cs",
                 "Assets/NeonCity/Editor/MeshBuilder.cs",
+                "Assets/NeonCity/Editor/NeonCityCityBakeWindow.cs",
                 "Assets/NeonCity/Runtime/WorldMath.cs",
                 "Assets/NeonCity/Runtime/NoiseUtil.cs",
                 "Assets/NeonCity/Runtime/WorldConfig.cs",
@@ -1103,6 +1105,7 @@ namespace NeonCity.Editor
                 "Assets/NeonCity/Runtime/ChunkView.cs"
             };
 
+            var sourceBuilder = new StringBuilder(8192);
             for (int i = 0; i < sourcePaths.Length; i++)
             {
                 string relativePath = sourcePaths[i];
@@ -1112,9 +1115,11 @@ namespace NeonCity.Editor
                 if (!File.Exists(absolutePath))
                     throw new InvalidOperationException("Bake source file is missing: " + relativePath);
 
-                builder.Append(relativePath).Append('|')
+                sourceBuilder.Append(relativePath).Append('|')
                     .Append(Hash128.Compute(File.ReadAllText(absolutePath)).ToString()).Append('|');
             }
+
+            return Hash128.Compute(sourceBuilder.ToString()).ToString();
         }
 
         void PersistMeshesAndMaterials(
