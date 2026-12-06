@@ -27,6 +27,9 @@ namespace NeonCity
 
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            if (scene.name != "NeonCity")
+                return;
+
             Boot();
         }
 
