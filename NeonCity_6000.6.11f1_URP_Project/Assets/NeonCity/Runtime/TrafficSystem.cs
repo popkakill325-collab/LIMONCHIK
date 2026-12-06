@@ -107,8 +107,7 @@ namespace NeonCity
         void UpdateDistrictSpeed(TrafficCar car)
         {
             Vector2 position = UPos(car);
-            Vector3 worldPosition = streamer.WorldPosition(position.x, position.y);
-            if (streamer.TryGetDistrictAt(worldPosition, out DistrictType district))
+            if (streamer.TryGetDistrictAtLocal(position.x, position.y, out DistrictType district))
                 car.district = district;
 
             car.cruise = car.baseCruise * DistrictCruiseFactor(car.district) *
@@ -162,6 +161,10 @@ namespace NeonCity
 
         void Step(TrafficCar c, float dt, Vector2 pl)
         {
+            // District limits change as a vehicle crosses block boundaries, even
+            // when it remains on the same road segment.
+            UpdateDistrictSpeed(c);
+
             float tgt = c.cruise;
             float gap = GapAhead(c, pl);
             if (gap < float.MaxValue) tgt = Mathf.Min(tgt, Mathf.Max(0f, (gap - 1.6f) * 2.5f));
@@ -295,7 +298,7 @@ namespace NeonCity
 
                 Vector3 spawnWorldPosition = streamer.WorldPosition(u.x, u.y);
                 DistrictType spawnDistrict = DistrictType.Residential;
-                streamer.TryGetDistrictAt(spawnWorldPosition, out spawnDistrict);
+                streamer.TryGetDistrictAtLocal(u.x, u.y, out spawnDistrict);
                 if (Random.value > DistrictTrafficChance(spawnDistrict))
                     continue;
 

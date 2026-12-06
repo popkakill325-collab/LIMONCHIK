@@ -89,17 +89,23 @@ namespace NeonCity
         /// <summary>Resolves the baked district for a world-space position.</summary>
         public bool TryGetDistrictAt(Vector3 worldPosition, out DistrictType district)
         {
+            Vector3 local = transform.InverseTransformPoint(worldPosition);
+            return TryGetDistrictAtLocal(local.x, local.z, out district);
+        }
+
+        /// <summary>Resolves a district directly from generator-space X/Z coordinates.</summary>
+        public bool TryGetDistrictAtLocal(float localX, float localZ, out DistrictType district)
+        {
             district = DistrictType.Residential;
             if (!initialized) return false;
 
-            Vector3 local = transform.InverseTransformPoint(worldPosition);
             var coordinate = new Vector2Int(
-                Mathf.FloorToInt(local.x / CH),
-                Mathf.FloorToInt(local.z / CH));
+                Mathf.FloorToInt(localX / CH),
+                Mathf.FloorToInt(localZ / CH));
 
             return chunks.TryGetValue(coordinate, out ChunkView view) &&
                    view != null &&
-                   view.TryGetDistrict(local.x, local.z, out district);
+                   view.TryGetDistrict(localX, localZ, out district);
         }
 
         void Awake()
