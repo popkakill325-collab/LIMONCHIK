@@ -17,9 +17,10 @@ namespace NeonCity.Tests
         }
 
         [TearDown]
-        public void RestoreGameplayAutoStart()
+        public void KeepGameplayAutoStartDisabled()
         {
-            NeonCityGameplay.AutoStart = true;
+            // Prevent the sceneLoaded bootstrap from starting gameplay between test cases.
+            NeonCityGameplay.AutoStart = false;
         }
 
         [UnityTest]
