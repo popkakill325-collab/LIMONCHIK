@@ -428,29 +428,62 @@ namespace NeonCity
                         float roll = random.Next();
                         LotType type;
 
-                        if (green > .78f)
-                            type = roll < .7f ? LotType.Park : LotType.Plaza;
-                        else if (forestBlock)
-                            type = roll < .82f ? LotType.Forest : roll < .92f ? LotType.Meadow : LotType.Park;
-                        else if (density < .34f && roll < .45f)
-                            type = LotType.Meadow;
-                        else if (industrial > .75f && density < .5f)
-                            type = roll < .6f ? LotType.Industrial : LotType.Parking;
-                        else if (nearRoad && lot.w >= 20f && density > .3f &&
-                                 data.shopPoints.Count < 2 && roll < .2f)
-                            type = LotType.Shop;
-                        else if (density > .6f)
-                            type = roll < .86f ? LotType.Building : roll < .93f ? LotType.Plaza : LotType.Park;
-                        else if (density > .42f)
-                            type = roll < .55f ? LotType.Building :
-                                   roll < .68f ? LotType.Park :
-                                   roll < .76f ? LotType.Plaza :
-                                   roll < .88f ? LotType.Parking : LotType.Industrial;
-                        else
-                            type = lot.w >= 14f && lot.d >= 12f && roll < .65f
-                                ? LotType.House
-                                : roll < .78f ? LotType.Park :
-                                  roll < .88f ? LotType.Parking : LotType.Building;
+                        // District rules choose land use first; local randomness only
+                        // varies parcels inside the district.
+                        switch (district)
+                        {
+                            case DistrictType.Downtown:
+                                type = nearRoad && lot.w >= 18f && lot.d >= 14f &&
+                                       data.shopPoints.Count < 3 && roll < .16f
+                                    ? LotType.Shop
+                                    : roll < .78f ? LotType.Building
+                                    : roll < .88f ? LotType.Plaza
+                                    : roll < .95f ? LotType.Parking
+                                    : LotType.Park;
+                                break;
+
+                            case DistrictType.Commercial:
+                                type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
+                                       data.shopPoints.Count < 4 && roll < .34f
+                                    ? LotType.Shop
+                                    : roll < .66f ? LotType.Building
+                                    : roll < .78f ? LotType.Parking
+                                    : roll < .89f ? LotType.Plaza
+                                    : LotType.Park;
+                                break;
+
+                            case DistrictType.Industrial:
+                                type = roll < .68f ? LotType.Industrial
+                                    : roll < .9f ? LotType.Parking
+                                    : LotType.Meadow;
+                                break;
+
+                            case DistrictType.GreenBelt:
+                                type = forestBlock
+                                    ? (roll < .62f ? LotType.Forest : roll < .82f ? LotType.Meadow : LotType.Park)
+                                    : (roll < .62f ? LotType.Park : roll < .82f ? LotType.Meadow : LotType.Plaza);
+                                break;
+
+                            case DistrictType.Suburban:
+                                type = lot.w >= 14f && lot.d >= 12f && roll < .72f
+                                    ? LotType.House
+                                    : roll < .58f ? LotType.Park
+                                    : roll < .78f ? LotType.Meadow
+                                    : roll < .9f ? LotType.Parking
+                                    : LotType.Building;
+                                break;
+
+                            default: // Residential
+                                type = nearRoad && lot.w >= 18f && lot.d >= 14f &&
+                                       data.shopPoints.Count < 2 && roll < .09f
+                                    ? LotType.Shop
+                                    : roll < .66f ? LotType.Building
+                                    : roll < .78f ? LotType.House
+                                    : roll < .88f ? LotType.Park
+                                    : roll < .95f ? LotType.Plaza
+                                    : LotType.Parking;
+                                break;
+                        }
 
                         if (type == LotType.House && (lot.w < 14f || lot.d < 12f))
                             type = LotType.Park;
@@ -514,26 +547,30 @@ namespace NeonCity
 
                     if (!forestBlock)
                     {
-                        for (int n = 0; n < 3; n++)
+                        int streetTrees = district == DistrictType.GreenBelt ? 5
+                            : district == DistrictType.Residential || district == DistrictType.Suburban ? 4
+                            : district == DistrictType.Industrial ? 1 : 2;
+                        float treeChance = district == DistrictType.Industrial ? .18f : .45f;
+
+                        for (int n = 0; n < streetTrees; n++)
                         {
-                            if (random.Next() < .45f)
+                            if (random.Next() < treeChance)
                             {
                                 float x = x0 + Ri(5, Mathf.Max(6, (int)blockWidth - 5));
-                                float z = n == 2 ? z1 - Ri(1, 2) : z0 + Ri(1, 2);
+                                float z = n % 2 == 0 ? z0 + Ri(1, 2) : z1 - Ri(1, 2);
                                 Tree(x, z, random.Next() < .6f ? 0 : 2);
                             }
                         }
 
-                        if (random.Next() < .35f)
+                        float benchChance = district == DistrictType.GreenBelt ? .8f
+                            : district == DistrictType.Residential || district == DistrictType.Suburban ? .48f : .2f;
+                        if (random.Next() < benchChance)
                             Prop(PropKind.Bench, x0 + Ri(4, Mathf.Max(5, (int)blockWidth - 4)), z1 - 0.8f);
 
-                        if (random.Next() < .4f)
+                        if (random.Next() < (district == DistrictType.Commercial ? .65f : .4f))
                             Prop(PropKind.Bin, x1 - 0.8f, z0 + Ri(4, Mathf.Max(5, (int)blockDepth - 4)));
 
-                        if (random.Next() < .25f)
-                            Prop(PropKind.Bin, x0 + 0.8f, z1 - Ri(4, Mathf.Max(5, (int)blockDepth - 4)));
-
-                        if (blockWidth > 24f && random.Next() < .15f)
+                        if (district == DistrictType.Commercial && blockWidth > 24f && random.Next() < .32f)
                         {
                             float stopX = x0 + Ri(8, Mathf.Max(9, (int)blockWidth - 12));
                             Prop(PropKind.BusStop, stopX, z0 + 0.8f);
