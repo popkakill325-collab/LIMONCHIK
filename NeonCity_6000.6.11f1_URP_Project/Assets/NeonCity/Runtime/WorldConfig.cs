@@ -14,6 +14,19 @@ namespace NeonCity
         public GameObject roof;
     }
 
+    /// <summary>Optional district-specific asset overrides. Empty slots fall back to WorldConfig defaults.</summary>
+    [Serializable]
+    public sealed class DistrictAssetSet
+    {
+        public DistrictType district;
+        public ModularBuilding[] modularLow;
+        public ModularBuilding[] modularTall;
+        public GameObject[] housePrefabs;
+        public GameObject[] storefrontPrefabs;
+        public GameObject[] treePrefabs;
+        public GameObject[] propPrefabs;
+    }
+
     /// <summary>
     /// Материалы и необязательные модели города.
     /// При пустых слотах используется встроенный процедурный low-poly набор.
@@ -66,6 +79,10 @@ namespace NeonCity
 
         [Tooltip("8 типов вывесок: продуктовые магазины, салон, аптека, пекарня, шаурма, кофе.")]
         public Material[] storefrontSignMaterials;
+
+        [Header("Наборы ассетов районов")]
+        [Tooltip("Необязательные переопределения зданий, витрин, деревьев и объектов для каждого типа района.")]
+        public DistrictAssetSet[] districtAssetSets;
 
         [Header("Необязательные модели")]
         [Tooltip("Модульные здания: ground, middle, roof. Части рассчитаны на размер 1x1x1.")]
@@ -283,6 +300,53 @@ namespace NeonCity
             return Make(
                 "district_" + district + "_" + (tall ? "tall_" : "low_") + fallbackIndex,
                 ParseColor(defaults[fallbackIndex]));
+        }
+
+        DistrictAssetSet FindDistrictAssets(DistrictType district)
+        {
+            if (districtAssetSets == null) return null;
+            for (int i = 0; i < districtAssetSets.Length; i++)
+            {
+                DistrictAssetSet set = districtAssetSets[i];
+                if (set != null && set.district == district)
+                    return set;
+            }
+            return null;
+        }
+
+        static bool HasItems<T>(T[] items) => items != null && items.Length > 0;
+
+        public ModularBuilding[] ModularBuildingsFor(DistrictType district, bool tall)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            ModularBuilding[] districtModules = set != null
+                ? (tall ? set.modularTall : set.modularLow)
+                : null;
+            return HasItems(districtModules) ? districtModules : (tall ? modularTall : modularLow);
+        }
+
+        public GameObject[] HousePrefabsFor(DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            return set != null && HasItems(set.housePrefabs) ? set.housePrefabs : housePrefabs;
+        }
+
+        public GameObject[] StorefrontPrefabsFor(DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            return set != null && HasItems(set.storefrontPrefabs) ? set.storefrontPrefabs : storefrontPrefabs;
+        }
+
+        public GameObject[] TreePrefabsFor(DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            return set != null && HasItems(set.treePrefabs) ? set.treePrefabs : treePrefabs;
+        }
+
+        public GameObject[] PropPrefabsFor(DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            return set != null && HasItems(set.propPrefabs) ? set.propPrefabs : propPrefabs;
         }
 
         public Material HouseRoof()

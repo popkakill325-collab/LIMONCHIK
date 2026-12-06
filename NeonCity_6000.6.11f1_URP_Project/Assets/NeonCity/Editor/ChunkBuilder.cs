@@ -362,11 +362,12 @@ namespace NeonCity
 
         bool HasStorefrontPrefab(BuildingData building)
         {
+            GameObject[] prefabs = cfg.StorefrontPrefabsFor(building.district);
             return building.storefrontSide >= 0 &&
-                   cfg.storefrontPrefabs != null &&
+                   prefabs != null &&
                    building.storefrontType >= 0 &&
-                   building.storefrontType < cfg.storefrontPrefabs.Length &&
-                   cfg.storefrontPrefabs[building.storefrontType] != null;
+                   building.storefrontType < prefabs.Length &&
+                   prefabs[building.storefrontType] != null;
         }
 
         void BuildBuilding(BuildingData building)
@@ -382,9 +383,10 @@ namespace NeonCity
                 building.height + 0.6f,
                 building.rect.d);
 
-            if (building.house && cfg.housePrefabs != null && cfg.housePrefabs.Length > 0)
+            GameObject[] housePrefabs = cfg.HousePrefabsFor(building.district);
+            if (building.house && housePrefabs != null && housePrefabs.Length > 0)
             {
-                GameObject housePrefab = cfg.housePrefabs[building.colorIdx % cfg.housePrefabs.Length];
+                GameObject housePrefab = housePrefabs[building.colorIdx % housePrefabs.Length];
                 if (housePrefab != null)
                 {
                     GameObject houseInstance = Object.Instantiate(
@@ -397,7 +399,7 @@ namespace NeonCity
                 }
             }
 
-            ModularBuilding[] modules = building.tall ? cfg.modularTall : cfg.modularLow;
+            ModularBuilding[] modules = cfg.ModularBuildingsFor(building.district, building.tall);
             if (!building.house && modules != null && modules.Length > 0)
             {
                 ModularBuilding module = modules[building.colorIdx % modules.Length];
@@ -411,7 +413,7 @@ namespace NeonCity
                         {
                             bool alongX = building.storefrontSide < 2;
                             Spawn(
-                                cfg.storefrontPrefabs[building.storefrontType],
+                                cfg.StorefrontPrefabsFor(building.district)[building.storefrontType],
                                 new Vector3(center.x, y, center.y),
                                 SideYaw[building.storefrontSide],
                                 new Vector3(
@@ -615,12 +617,13 @@ namespace NeonCity
 
         void BuildTree(TreeData tree)
         {
-            if (cfg.treePrefabs != null &&
+            GameObject[] treePrefabs = cfg.TreePrefabsFor(tree.district);
+            if (treePrefabs != null &&
                 tree.species >= 0 &&
-                tree.species < cfg.treePrefabs.Length &&
-                cfg.treePrefabs[tree.species] != null)
+                tree.species < treePrefabs.Length &&
+                treePrefabs[tree.species] != null)
             {
-                Spawn(cfg.treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale, root);
+                Spawn(treePrefabs[tree.species], tree.pos, tree.yaw, Vector3.one * tree.scale, root);
                 return;
             }
 
@@ -661,17 +664,18 @@ namespace NeonCity
         {
             int kindIndex = (int)prop.kind;
 
-            if (cfg.propPrefabs != null &&
+            GameObject[] propPrefabs = cfg.PropPrefabsFor(prop.district);
+            if (propPrefabs != null &&
                 kindIndex >= 0 &&
-                kindIndex < cfg.propPrefabs.Length &&
-                cfg.propPrefabs[kindIndex] != null)
+                kindIndex < propPrefabs.Length &&
+                propPrefabs[kindIndex] != null)
             {
                 GameObject propInstance = Object.Instantiate(
-                    cfg.propPrefabs[kindIndex],
+                    propPrefabs[kindIndex],
                     prop.pos,
                     Quaternion.Euler(0f, prop.yaw, 0f),
                     root);
-                propInstance.transform.localScale = cfg.propPrefabs[kindIndex].transform.localScale;
+                propInstance.transform.localScale = propPrefabs[kindIndex].transform.localScale;
                 return;
             }
 
