@@ -480,7 +480,7 @@ namespace NeonCity
 
         bool TryBatchPrefab(GameObject prefab, Vector3 position, float yaw, Vector3 scale)
         {
-            if (prefab == null || prefabBatches == null || prefabBatchTemplates == null)
+            if (prefab == null || prefabBatches == null)
                 return false;
 
             PrefabBatchTemplate template = GetPrefabBatchTemplate(prefab);
