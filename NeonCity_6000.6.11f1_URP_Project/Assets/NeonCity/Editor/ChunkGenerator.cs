@@ -80,6 +80,28 @@ namespace NeonCity
             return building;
         }
 
+        int FrontageSide(RectF lot, RectF block)
+        {
+            // 0/1 = south/north, 2/3 = west/east. The 3.6 m threshold
+            // matches the street setback used by the parcel subdivision.
+            float nearest = 3.6f;
+            int side = -1;
+
+            float distance = lot.z - block.z;
+            if (distance <= nearest) { nearest = distance; side = 0; }
+
+            distance = block.Top - lot.Top;
+            if (distance < nearest) { nearest = distance; side = 1; }
+
+            distance = lot.x - block.x;
+            if (distance < nearest) { nearest = distance; side = 2; }
+
+            distance = block.Right - lot.Right;
+            if (distance < nearest) { side = 3; }
+
+            return side;
+        }
+
         void Bld(RectF lot, float density, RectF block, DistrictType district)
         {
             bool tall = district == DistrictType.Downtown || density > .72f;
@@ -112,21 +134,12 @@ namespace NeonCity
                 tall,
                 tall ? Ri(0, 3) : Ri(0, 4));
 
-            // Магазин ориентируется на ближайшую к границе квартала сторону.
-            if (lot.w >= 8.8f && lot.d >= 8.8f && random.Next() < .6f)
+            int frontageSide = FrontageSide(lot, block);
+            if (lot.w >= 8.8f && lot.d >= 8.8f &&
+                frontageSide >= 0 && random.Next() < .6f)
             {
-                var candidates = new List<int>(4);
-
-                if (lot.z - block.z <= 3.6f) candidates.Add(0);
-                if (block.Top - lot.Top <= 3.6f) candidates.Add(1);
-                if (lot.x - block.x <= 3.6f) candidates.Add(2);
-                if (block.Right - lot.Right <= 3.6f) candidates.Add(3);
-
-                if (candidates.Count > 0)
-                {
-                    building.storefrontSide = candidates[Ri(0, candidates.Count - 1)];
-                    building.storefrontType = Ri(0, 7);
-                }
+                building.storefrontSide = frontageSide;
+                building.storefrontType = Ri(0, 7);
             }
         }
 
@@ -213,29 +226,52 @@ namespace NeonCity
             }
         }
 
-        void ShopLot(RectF lot)
+        void ShopLot(RectF lot, int frontageSide)
         {
-            float shopWidth = lot.w - 4.8f;
-            float shopDepth = Mathf.Min(11.2f, lot.d - 4f);
-            var shopRect = new RectF(lot.x + 2.4f, lot.z + 1.6f, shopWidth, shopDepth);
+            bool alongX = frontageSide < 2;
+            float streetWidth = alongX ? lot.w : lot.d;
+            float depthAcrossStreet = alongX ? lot.d : lot.w;
+            float shopWidth = streetWidth - 4.8f;
+            float shopDepth = Mathf.Min(11.2f, depthAcrossStreet - 4f);
 
-            BuildingData shop = Building(
-                shopRect,
-                2f * FL,
-                2,
-                false,
-                0);
+            RectF shopRect;
+            switch (frontageSide)
+            {
+                case 0: // South: entrance faces -Z.
+                    shopRect = new RectF(lot.x + 2.4f, lot.z + 1.6f, shopWidth, shopDepth);
+                    break;
+                case 1: // North: entrance faces +Z.
+                    shopRect = new RectF(lot.x + 2.4f, lot.Top - 1.6f - shopDepth, shopWidth, shopDepth);
+                    break;
+                case 2: // West: entrance faces -X.
+                    shopRect = new RectF(lot.x + 1.6f, lot.z + 2.4f, shopDepth, shopWidth);
+                    break;
+                default: // East: entrance faces +X.
+                    shopRect = new RectF(lot.Right - 1.6f - shopDepth, lot.z + 2.4f, shopDepth, shopWidth);
+                    break;
+            }
 
+            BuildingData shop = Building(shopRect, 2f * FL, 2, false, 0);
             shop.shop = true;
-            shop.storefrontSide = 1;
+            shop.storefrontSide = frontageSide;
             shop.storefrontType = Ri(0, 7);
 
-            // The interaction point belongs to the pedestrian forecourt, just
-            // outside the +Z storefront, not inside the adjacent road surface.
-            float entranceZ = shopRect.Top + 1.4f;
+            // Keep the interaction point just outside the active facade, on the
+            // lot's pedestrian surface rather than on the carriageway.
+            Vector2 center = shopRect.Center;
+            float entranceX = center.x;
+            float entranceZ = center.y;
+            switch (frontageSide)
+            {
+                case 0: entranceZ = shopRect.z - 1.4f; break;
+                case 1: entranceZ = shopRect.Top + 1.4f; break;
+                case 2: entranceX = shopRect.x - 1.4f; break;
+                case 3: entranceX = shopRect.Right + 1.4f; break;
+            }
+
             data.shopPoints.Add(new Vector3(
-                shopRect.Center.x,
-                Ground(shopRect.Center.x, entranceZ),
+                entranceX,
+                Ground(entranceX, entranceZ),
                 entranceZ));
         }
 
@@ -454,7 +490,8 @@ namespace NeonCity
                     {
                         yield return null;
 
-                        bool nearRoad = Mathf.Abs(lot.Top - (z1 - 3.2f)) < 1.2f;
+                        int frontageSide = FrontageSide(lot, block);
+                        bool nearRoad = frontageSide >= 0;
                         float roll = random.Next();
                         LotType type;
 
@@ -463,7 +500,7 @@ namespace NeonCity
                         switch (district)
                         {
                             case DistrictType.Downtown:
-                                type = nearRoad && lot.w >= 18f && lot.d >= 14f &&
+                                type = nearRoad && lot.w >= 16f && lot.d >= 16f &&
                                        data.shopPoints.Count < 3 && roll < .16f
                                     ? LotType.Shop
                                     : roll < .78f ? LotType.Building
@@ -518,7 +555,11 @@ namespace NeonCity
                         if (type == LotType.House && (lot.w < 14f || lot.d < 12f))
                             type = LotType.Park;
 
-                        if ((type == LotType.Industrial || type == LotType.Shop) && lot.d < 16f)
+                        if (type == LotType.Industrial && lot.d < 16f)
+                            type = LotType.Parking;
+
+                        if (type == LotType.Shop &&
+                            (frontageSide < 0 || (frontageSide < 2 ? lot.d : lot.w) < 16f))
                             type = LotType.Parking;
 
                         data.lots.Add(new LotData { type = type, rect = lot });
@@ -560,7 +601,7 @@ namespace NeonCity
                                 break;
 
                             case LotType.Shop:
-                                ShopLot(lot);
+                                ShopLot(lot, frontageSide);
                                 break;
                         }
                     }
