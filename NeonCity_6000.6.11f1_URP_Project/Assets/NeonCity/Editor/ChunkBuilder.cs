@@ -811,16 +811,57 @@ namespace NeonCity
             "#2a8a44", "#1f6b3a", "#7cbf4a", "#d9822b"
         };
 
+        static readonly string[] GreenBeltCrownHex =
+        {
+            "#26763d", "#1f6537", "#70a848", "#c18a43"
+        };
+
+        static readonly string[] IndustrialCrownHex =
+        {
+            "#657b53", "#526d4b", "#81905b", "#9d8b5a"
+        };
+
+        static readonly string[] UrbanCrownHex =
+        {
+            "#376f42", "#2e633d", "#5f8c4a", "#ad8548"
+        };
+
+        static string TreeCrownColor(DistrictType district, int species)
+        {
+            string[] palette;
+            switch (district)
+            {
+                case DistrictType.GreenBelt:
+                    palette = GreenBeltCrownHex;
+                    break;
+                case DistrictType.Industrial:
+                    palette = IndustrialCrownHex;
+                    break;
+                case DistrictType.Downtown:
+                case DistrictType.Commercial:
+                    palette = UrbanCrownHex;
+                    break;
+                default:
+                    palette = CrownHex;
+                    break;
+            }
+
+            return palette[Mathf.Abs(species) % palette.Length];
+        }
+
         void BuildTree(TreeData tree)
         {
             float scale = tree.scale;
-            H("trees", () => cfg.Flat("hlod_trees", "#487d43")).mb.Box(
-                tree.pos.x,
-                tree.pos.y + 2.0f * scale,
-                tree.pos.z,
-                2.3f * scale,
-                3.8f * scale,
-                2.3f * scale);
+            string crownColor = TreeCrownColor(tree.district, tree.species);
+            string distantTreeKey = "hlod_trees_" + tree.district;
+            H("trees_" + tree.district,
+                () => cfg.Flat(distantTreeKey, crownColor)).mb.Box(
+                    tree.pos.x,
+                    tree.pos.y + 2.0f * scale,
+                    tree.pos.z,
+                    2.3f * scale,
+                    3.8f * scale,
+                    2.3f * scale);
 
             GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species);
             if (treePrefab != null)
@@ -830,9 +871,10 @@ namespace NeonCity
             }
 
             MeshBuilder trunk = L("trunk", () => cfg.Flat("trunk", "#6a4a2a")).mb;
+            string crownKey = "crown_" + tree.district + "_" + tree.species;
             MeshBuilder crown = L(
-                "crown" + tree.species,
-                () => cfg.Flat("crown" + tree.species, CrownHex[Mathf.Abs(tree.species) % CrownHex.Length])).mb;
+                crownKey,
+                () => cfg.Flat(crownKey, crownColor)).mb;
 
             Vector3 position = tree.pos;
             trunk.Box(position.x, position.y, position.z, 0.64f * scale, 1.6f * scale, 0.64f * scale, tree.yaw);
