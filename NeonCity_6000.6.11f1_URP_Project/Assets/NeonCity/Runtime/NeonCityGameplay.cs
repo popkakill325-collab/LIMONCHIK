@@ -33,6 +33,8 @@ namespace NeonCity
 
         ChunkView nearbyShopOwner;
         float shopScanTimer;
+        GameObject spawnAnchor;
+        Transform previousStreamingTarget;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void RegisterSceneBootstrap()
@@ -169,9 +171,27 @@ namespace NeonCity
 
         IEnumerator Start()
         {
-            // Старт: правая полоса магистрали в одной из ближайших к началу координат дорог, сразу за перекрёстком, курс +Z
-            float x = LnX(0) + LANE, z = LnZ(0) + Rw(0) + 14f;
-            var chunk = new Vector2Int(Mathf.FloorToInt(x / CH), Mathf.FloorToInt(z / CH));
+            // Стартовая полоса: правая полоса магистрали, сразу за перекрёстком.
+            float x = LnX(0) + LANE;
+            float z = LnZ(0) + Rw(0) + 14f;
+            Vector2Int chunk = new Vector2Int(
+                Mathf.FloorToInt(x / CH),
+                Mathf.FloorToInt(z / CH));
+
+            if (streamer == null || !streamer.enabled || config == null || config.carPrefab == null)
+            {
+                Debug.LogError("[NeonCity] Gameplay startup aborted: streamer, config or player car prefab is unavailable.", this);
+                yield break;
+            }
+
+            // The explorer camera may be parked in a distant district. Anchor streaming
+            // to the actual spawn point so the required start chunk is guaranteed to load.
+            previousStreamingTarget = streamer.target;
+            spawnAnchor = new GameObject("Player Spawn Anchor");
+            spawnAnchor.transform.SetPositionAndRotation(
+                streamer.WorldPosition(x, z),
+                streamer.transform.rotation);
+            streamer.target = spawnAnchor.transform;
 
             float waited = 0f;
             while (streamer != null && streamer.enabled &&
@@ -184,24 +204,29 @@ namespace NeonCity
             if (streamer == null || !streamer.enabled)
             {
                 Debug.LogError("[NeonCity] ChunkStreamer был отключён во время стартовой загрузки. Машина не создана.");
+                ReleaseSpawnAnchor(true);
                 yield break;
             }
 
             if (!streamer.Chunks.ContainsKey(chunk))
             {
                 Debug.LogError("[NeonCity] Стартовый чанк " + chunk + " не загрузился за 60 секунд. Машина не создана.");
+                ReleaseSpawnAnchor(true);
                 yield break;
             }
 
             Vector3 pos = streamer.WorldPosition(x, z) +
-                           streamer.transform.up * 1.2f;
+                          streamer.transform.up * 1.2f;
             Quaternion startRotation = streamer.transform.rotation;
             Car = Instantiate(config.carPrefab, pos, startRotation);
             Car.name = "Player Car";
 
             var explorer = FindAnyObjectByType<NeonCityExplorer>();
-            if (explorer != null) explorer.gameObject.SetActive(false);   // у машины своя камера и AudioListener
+            if (explorer != null)
+                explorer.gameObject.SetActive(false);
+
             streamer.target = Car.transform;
+            ReleaseSpawnAnchor(false);
 
             if (config.enableTraffic)
             {
@@ -209,8 +234,27 @@ namespace NeonCity
                 traffic.streamer = streamer;
                 traffic.target = Car.transform;
                 traffic.maxCars = config.maxTraffic;
-                if (config.trafficPrefabs != null && config.trafficPrefabs.Length > 0) traffic.carPrefabs = config.trafficPrefabs;
+                if (config.trafficPrefabs != null && config.trafficPrefabs.Length > 0)
+                    traffic.carPrefabs = config.trafficPrefabs;
             }
         }
-    }
+
+        void ReleaseSpawnAnchor(bool restorePreviousTarget)
+        {
+            if (spawnAnchor == null)
+                return;
+
+            if (restorePreviousTarget && streamer != null &&
+                streamer.target == spawnAnchor.transform)
+                streamer.target = previousStreamingTarget;
+
+            Destroy(spawnAnchor);
+            spawnAnchor = null;
+            previousStreamingTarget = null;
+        }
+
+        void OnDestroy()
+        {
+            ReleaseSpawnAnchor(true);
+        }    }
 }
