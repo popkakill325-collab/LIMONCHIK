@@ -70,7 +70,41 @@ namespace NeonCity.Tests
             Assert.That(traffic.Cars.Count, Is.GreaterThan(0),
                 "At least one real traffic prefab must be active around the player.");
 
-            Debug.Log("[NeonCity Gameplay CI] PASS: player vehicle spawned, streaming target switched, and AI traffic is active.");
+            GameObject firstPlayerCar = gameplay.Car;
+            Debug.Log("[NeonCity Gameplay CI] Reloading the starter scene to verify the restart path.");
+            AsyncOperation reload = SceneManager.LoadSceneAsync("NeonCity", LoadSceneMode.Single);
+            Assert.That(reload, Is.Not.Null, "The starter scene must be reloadable.");
+            yield return reload;
+
+            gameplay = null;
+            yield return WaitUntil(
+                () => (gameplay = UnityEngine.Object.FindAnyObjectByType<NeonCityGameplay>()) != null &&
+                      gameplay.Car != null,
+                90f,
+                "Gameplay did not bootstrap a new player vehicle after reloading the starter scene.");
+
+            Assert.That(gameplay.Car, Is.Not.SameAs(firstPlayerCar),
+                "Scene reload must create a fresh player vehicle rather than leave gameplay uninitialized.");
+
+            streamer = UnityEngine.Object.FindAnyObjectByType<ChunkStreamer>();
+            Assert.That(streamer, Is.Not.Null);
+            Assert.That(streamer.target, Is.SameAs(gameplay.Car.transform),
+                "Streaming must be rebound to the new player vehicle after scene reload.");
+
+            traffic = gameplay.GetComponent<TrafficSystem>();
+            Assert.That(traffic, Is.Not.Null,
+                "TrafficSystem must be recreated after restarting the scene.");
+            yield return WaitUntil(
+                () => traffic.Cars.Count > 0,
+                30f,
+                () => "AI traffic did not restart after the scene reload. " + DescribeLoadedChunks(streamer));
+
+            Assert.That(Camera.main, Is.Not.Null,
+                "The vehicle camera must be active after the scene restart.");
+            Assert.That(Camera.main.transform.IsChildOf(gameplay.Car.transform), Is.True,
+                "The active camera after restart must belong to the new player vehicle.");
+
+            Debug.Log("[NeonCity Gameplay CI] PASS: player vehicle, camera, streaming and AI traffic survive a full scene restart.");
         }
 
         [UnityTest]
