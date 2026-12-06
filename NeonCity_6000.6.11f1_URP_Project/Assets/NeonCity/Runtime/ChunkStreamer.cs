@@ -108,6 +108,66 @@ namespace NeonCity
                    view.TryGetDistrict(localX, localZ, out district);
         }
 
+        /// <summary>Resolves the baked road surface under a world-space position.</summary>
+        public bool TryGetRoadAt(
+            Vector3 worldPosition,
+            out RoadLine road,
+            out float lateralOffset)
+        {
+            Vector3 local = transform.InverseTransformPoint(worldPosition);
+            return TryGetRoadAtLocal(local.x, local.z, out road, out lateralOffset);
+        }
+
+        /// <summary>
+        /// Resolves a road from the loaded chunk's baked road graph.
+        /// lateralOffset is signed from the road centre line (X for vertical roads, Z for horizontal roads).
+        /// </summary>
+        public bool TryGetRoadAtLocal(
+            float localX,
+            float localZ,
+            out RoadLine road,
+            out float lateralOffset)
+        {
+            road = null;
+            lateralOffset = 0f;
+            if (!initialized || float.IsNaN(localX) || float.IsInfinity(localX) ||
+                float.IsNaN(localZ) || float.IsInfinity(localZ))
+                return false;
+
+            Vector2Int coordinate = new Vector2Int(
+                Mathf.FloorToInt(localX / CH),
+                Mathf.FloorToInt(localZ / CH));
+
+            if (!chunks.TryGetValue(coordinate, out ChunkView view) ||
+                view == null || view.roadSegments == null)
+                return false;
+
+            float nearestDistance = float.MaxValue;
+            for (int i = 0; i < view.roadSegments.Length; i++)
+            {
+                RoadLine candidate = view.roadSegments[i];
+                if (candidate == null)
+                    continue;
+
+                float along = candidate.alongZ ? localZ : localX;
+                if (along < candidate.from - 0.01f || along > candidate.to + 0.01f)
+                    continue;
+
+                float offset = candidate.alongZ
+                    ? localX - candidate.pos
+                    : localZ - candidate.pos;
+                float distance = Mathf.Abs(offset);
+                if (distance > candidate.halfW || distance >= nearestDistance)
+                    continue;
+
+                nearestDistance = distance;
+                road = candidate;
+                lateralOffset = offset;
+            }
+
+            return road != null;
+        }
+
         /// <summary>
         /// Finds the nearest generated shop in currently loaded chunks.
         /// Distance is measured in world metres; unloaded chunks are intentionally ignored.

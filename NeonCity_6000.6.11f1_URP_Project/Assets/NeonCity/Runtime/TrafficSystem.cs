@@ -94,9 +94,9 @@ namespace NeonCity
             }
         }
 
-        static float RoadTrafficChance(int roadIndex)
+        static float RoadTrafficChance(RoadClass roadClass)
         {
-            switch (RoadType(roadIndex))
+            switch (roadClass)
             {
                 case RoadClass.Highway: return 1f;
                 case RoadClass.Avenue: return .74f;
@@ -304,13 +304,16 @@ namespace NeonCity
                 int kk = vert ? NearZ(along) : NearX(along);
                 float kc = vert ? LnZ(kk) : LnX(kk);
                 if (Mathf.Abs(along - kc) < Rw(kk) + 6f) continue;            // не на перекрёстке
-                if (!streamer.Chunks.ContainsKey(new Vector2Int(Mathf.FloorToInt(u.x / CH), Mathf.FloorToInt(u.y / CH)))) continue;   // чанк ещё не построен
+                if (!streamer.TryGetRoadAtLocal(
+                        u.x, u.y, out RoadLine spawnRoad, out _) ||
+                    spawnRoad.alongZ != vert || spawnRoad.index != idx)
+                    continue; // Traffic is spawned only on the baked road graph of a loaded chunk.
 
                 Vector3 spawnWorldPosition = streamer.WorldPosition(u.x, u.y);
                 DistrictType spawnDistrict = DistrictType.Residential;
                 streamer.TryGetDistrictAtLocal(u.x, u.y, out spawnDistrict);
                 if (Random.value > DistrictTrafficChance(spawnDistrict) ||
-                    Random.value > RoadTrafficChance(idx))
+                    Random.value > RoadTrafficChance(spawnRoad.roadClass))
                     continue;
 
                 bool busy = false;
