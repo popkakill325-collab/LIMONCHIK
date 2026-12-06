@@ -20,6 +20,8 @@ namespace NeonCity
     {
         public DistrictType district;
         public Material[] buildingMaterials;
+        [Tooltip("Optional surface overrides indexed by SurfaceKind.")]
+        public Material[] surfaceMaterials;
         public ModularBuilding[] modularLow;
         public ModularBuilding[] modularTall;
         public GameObject[] housePrefabs;
@@ -236,6 +238,27 @@ namespace NeonCity
                 return Make("surface_invalid", Color.magenta);
 
             return Make("surface_" + index, ParseColor(SurfaceDefaults[index]));
+        }
+
+        public bool HasSurfaceOverride(SurfaceKind kind, DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            int index = (int)kind;
+            return set != null && set.surfaceMaterials != null &&
+                   index >= 0 && index < set.surfaceMaterials.Length &&
+                   set.surfaceMaterials[index] != null;
+        }
+
+        public Material Surface(SurfaceKind kind, DistrictType district)
+        {
+            DistrictAssetSet set = FindDistrictAssets(district);
+            int index = (int)kind;
+            if (set != null && set.surfaceMaterials != null &&
+                index >= 0 && index < set.surfaceMaterials.Length &&
+                set.surfaceMaterials[index] != null)
+                return set.surfaceMaterials[index];
+
+            return Surface(kind);
         }
 
         static Material[] DistrictMaterials(WorldConfig config, DistrictType district)

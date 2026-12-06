@@ -44,6 +44,13 @@ namespace NeonCity
 
         Layer Surf(SurfaceKind kind) => L("surf_" + kind, () => cfg.Surface(kind));
 
+        Layer Surf(SurfaceKind kind, DistrictType district)
+        {
+            return cfg.HasSurfaceOverride(kind, district)
+                ? L("surf_" + kind + "_" + district, () => cfg.Surface(kind, district))
+                : Surf(kind);
+        }
+
         Layer H(string key, Func<Material> material)
         {
             if (!lodLayers.TryGetValue(key, out var layer))
@@ -111,7 +118,7 @@ namespace NeonCity
             // 3. Тротуары кварталов и поверхности участков.
             foreach (var block in data.blocks)
             {
-                Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk)
+                Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk, block.district)
                     .mb.Grid(Ground, block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
             }
             yield return null;
@@ -121,7 +128,7 @@ namespace NeonCity
                 int surface = LotSurface(lot.type);
                 if (surface >= 0)
                 {
-                    Surf((SurfaceKind)surface).mb.Grid(
+                    Surf((SurfaceKind)surface, lot.district).mb.Grid(
                         Ground, lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 4f, 0.03f);
                 }
 
