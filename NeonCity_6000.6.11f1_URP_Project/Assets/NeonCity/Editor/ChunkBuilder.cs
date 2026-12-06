@@ -1194,11 +1194,12 @@ namespace NeonCity
             green.Box(lens.x, head.y + .21f, lens.z, .22f, .18f, .07f, prop.yaw);
 
             // Small hoods keep the signal lenses readable under bright daylight.
-            trim.Box(lens.x, head.y + 1.02f, lens.z + forward.z * .035f,
+            Vector3 hoodPosition = lens + forward * .035f;
+            trim.Box(hoodPosition.x, head.y + 1.02f, hoodPosition.z,
                 .28f, .07f, .13f, prop.yaw);
-            trim.Box(lens.x, head.y + .67f, lens.z + forward.z * .035f,
+            trim.Box(hoodPosition.x, head.y + .67f, hoodPosition.z,
                 .28f, .07f, .13f, prop.yaw);
-            trim.Box(lens.x, head.y + .32f, lens.z + forward.z * .035f,
+            trim.Box(hoodPosition.x, head.y + .32f, hoodPosition.z,
                 .28f, .07f, .13f, prop.yaw);
         }
 
