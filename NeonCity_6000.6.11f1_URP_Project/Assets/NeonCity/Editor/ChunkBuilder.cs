@@ -44,7 +44,8 @@ namespace NeonCity
         Dictionary<string, Layer> layers;
         Dictionary<string, Layer> lodLayers;
         Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>> prefabBatches;
-        Dictionary<GameObject, PrefabBatchTemplate> prefabBatchTemplates;
+        static readonly Dictionary<GameObject, PrefabBatchTemplate> SharedPrefabBatchTemplates =
+            new Dictionary<GameObject, PrefabBatchTemplate>();
         Transform root;
         Transform lodRoot;
         MeshBuilder buildingCollider;
@@ -102,7 +103,6 @@ namespace NeonCity
             layers = new Dictionary<string, Layer>();
             lodLayers = new Dictionary<string, Layer>();
             prefabBatches = new Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>>();
-            prefabBatchTemplates = new Dictionary<GameObject, PrefabBatchTemplate>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
@@ -221,7 +221,6 @@ namespace NeonCity
             layers = null;
             lodLayers = null;
             prefabBatches = null;
-            prefabBatchTemplates = null;
             lodRoot = null;
             buildingCollider = null;
         }
@@ -541,13 +540,18 @@ namespace NeonCity
             return true;
         }
 
+        public static void ClearPrefabBatchTemplateCache()
+        {
+            SharedPrefabBatchTemplates.Clear();
+        }
+
         PrefabBatchTemplate GetPrefabBatchTemplate(GameObject prefab)
         {
-            if (prefabBatchTemplates.TryGetValue(prefab, out PrefabBatchTemplate cached))
+            if (SharedPrefabBatchTemplates.TryGetValue(prefab, out PrefabBatchTemplate cached))
                 return cached;
 
             var template = new PrefabBatchTemplate();
-            prefabBatchTemplates.Add(prefab, template);
+            SharedPrefabBatchTemplates.Add(prefab, template);
 
             if (prefab.GetComponentInChildren<MonoBehaviour>(true) != null ||
                 prefab.GetComponentInChildren<Collider>(true) != null ||

@@ -1450,6 +1450,7 @@ namespace NeonCity.Editor
         void FinishBake(bool completed, Exception exception)
         {
             EditorApplication.update -= EditorTick;
+            ChunkBuilder.ClearPrefabBatchTemplateCache();
 
             if (bakeRoutine is IDisposable disposable)
             {
