@@ -55,7 +55,7 @@ namespace NeonCity
         [Min(0f)] public float prefetchSpeedThreshold = 18f;
         [Range(0, 2)] public int directionalPrefetchRings = 1;
 
-        Vector3 previousTargetPosition;
+        Vector3 previousTargetLocalPosition;
         bool hasPreviousTargetPosition;
 
         // Candidate selection is only repeated when the streaming plan can have changed.
@@ -152,14 +152,17 @@ namespace NeonCity
                 return;
 
             Vector3 position = target.position;
+            Vector3 localPosition = transform.InverseTransformPoint(position);
             Vector3 displacement = hasPreviousTargetPosition
-                ? position - previousTargetPosition
+                ? localPosition - previousTargetLocalPosition
                 : Vector3.zero;
 
-            previousTargetPosition = position;
+            previousTargetLocalPosition = localPosition;
             hasPreviousTargetPosition = true;
 
             float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
+            // Chunk offsets are expressed in the streamer's local X/Z grid. Keep
+            // prefetch direction in that same space even if the world root is rotated.
             Vector2 planarDisplacement = new Vector2(displacement.x, displacement.z);
             float minimumPrefetchDisplacement = prefetchSpeedThreshold * deltaTime;
             bool movingFast = planarDisplacement.sqrMagnitude >=
