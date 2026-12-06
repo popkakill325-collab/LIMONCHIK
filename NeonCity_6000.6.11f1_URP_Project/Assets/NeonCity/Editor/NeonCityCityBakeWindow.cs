@@ -1055,6 +1055,9 @@ namespace NeonCity.Editor
         {
             var builder = new StringBuilder(8192);
             AppendAssets(builder, config.surfaces);
+            AppendAsset(builder, config.localRoadMaterial);
+            AppendAsset(builder, config.avenueRoadMaterial);
+            AppendAsset(builder, config.highwayRoadMaterial);
             AppendAssets(builder, config.tallBuildingMaterials);
             AppendAssets(builder, config.lowBuildingMaterials);
             AppendAsset(builder, config.houseRoofMaterial);
