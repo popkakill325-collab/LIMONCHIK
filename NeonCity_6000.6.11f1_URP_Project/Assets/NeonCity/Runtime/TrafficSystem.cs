@@ -59,11 +59,26 @@ namespace NeonCity
             {
                 for (int i = 0; i < carPrefabs.Length; i++)
                 {
-                    if (carPrefabs[i] == null)
+                    GameObject candidate = carPrefabs[i];
+                    if (candidate == null)
                         continue;
 
-                    hasValidCarPrefab = true;
-                    break;
+                    Renderer[] candidateRenderers =
+                        candidate.GetComponentsInChildren<Renderer>(true);
+                    for (int r = 0; r < candidateRenderers.Length; r++)
+                    {
+                        Renderer candidateRenderer = candidateRenderers[r];
+                        if (candidateRenderer != null &&
+                            candidateRenderer.enabled &&
+                            candidateRenderer.gameObject.activeSelf)
+                        {
+                            hasValidCarPrefab = true;
+                            break;
+                        }
+                    }
+
+                    if (hasValidCarPrefab)
+                        break;
                 }
             }
 
@@ -467,6 +482,9 @@ namespace NeonCity
             bool hasBounds = false;
             foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>(true))
             {
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeSelf)
+                    continue;
+
                 if (!hasBounds)
                 {
                     bounds = renderer.bounds;
