@@ -230,8 +230,16 @@ namespace NeonCity
             for (int i = 0; i < allRenderers.Length; i++)
             {
                 Renderer renderer = allRenderers[i];
-                if (renderer != null && !renderer.transform.IsChildOf(lodRoot))
-                    detailedRenderers.Add(renderer);
+                if (renderer == null || renderer.transform.IsChildOf(lodRoot))
+                    continue;
+
+                // Ground, road, sidewalk, lot and marking layers are part of the
+                // persistent city base. They must remain visible while buildings,
+                // trees and street props switch to their distant HLOD representation.
+                if (renderer.gameObject.name.StartsWith("surf_", StringComparison.Ordinal))
+                    continue;
+
+                detailedRenderers.Add(renderer);
             }
 
             LODGroup group = root.gameObject.AddComponent<LODGroup>();
