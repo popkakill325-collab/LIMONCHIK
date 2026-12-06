@@ -52,6 +52,15 @@ namespace NeonCity
         [Header("Материалы процедурных зданий")]
         public Material[] tallBuildingMaterials;
         public Material[] lowBuildingMaterials;
+
+        [Header("Дополнительные палитры районов (необязательно)")]
+        public Material[] downtownBuildingMaterials;
+        public Material[] residentialBuildingMaterials;
+        public Material[] commercialBuildingMaterials;
+        public Material[] industrialBuildingMaterials;
+        public Material[] greenBeltBuildingMaterials;
+        public Material[] suburbanBuildingMaterials;
+
         public Material houseRoofMaterial;
         public Material storefrontGlassMaterial;
 
@@ -93,6 +102,51 @@ namespace NeonCity
         static readonly string[] LowDefaults =
         {
             "#a08c7a", "#8c8fb0", "#b5654a", "#9aa0c0", "#7aa08c"
+        };
+
+        static readonly string[] DowntownTallDefaults =
+        {
+            "#52647a", "#657b93", "#3f5268", "#8294a8"
+        };
+        static readonly string[] DowntownLowDefaults =
+        {
+            "#777f8d", "#8b909b", "#6a7482", "#a0a5ad"
+        };
+        static readonly string[] ResidentialTallDefaults =
+        {
+            "#788a91", "#8c9a9d", "#6f8290", "#a29b8c"
+        };
+        static readonly string[] CommercialTallDefaults =
+        {
+            "#477582", "#5d8990", "#3d6175", "#9b8c80"
+        };
+        static readonly string[] CommercialLowDefaults =
+        {
+            "#b49a7b", "#8b9b9b", "#c4ab86", "#71868b", "#9e806e"
+        };
+        static readonly string[] IndustrialTallDefaults =
+        {
+            "#68757a", "#7c8079", "#59666c", "#898779"
+        };
+        static readonly string[] IndustrialLowDefaults =
+        {
+            "#77766f", "#8a8174", "#6a7377", "#9b927c", "#7d887f"
+        };
+        static readonly string[] GreenTallDefaults =
+        {
+            "#698078", "#7f9180", "#5c756f", "#9b9b80"
+        };
+        static readonly string[] GreenLowDefaults =
+        {
+            "#8a987b", "#a0a17e", "#6f8d72", "#b0a78d", "#7e9c85"
+        };
+        static readonly string[] SuburbanTallDefaults =
+        {
+            "#9b927f", "#a99c87", "#7f8e87", "#b2a78d"
+        };
+        static readonly string[] SuburbanLowDefaults =
+        {
+            "#b7a38b", "#9d8b73", "#c0aa8e", "#8f927b", "#a47d68"
         };
 
         public static readonly string[] SignColors =
@@ -174,20 +228,60 @@ namespace NeonCity
             return Make("surface_" + index, ParseColor(SurfaceDefaults[index]));
         }
 
+        static Material[] DistrictMaterials(WorldConfig config, DistrictType district)
+        {
+            switch (district)
+            {
+                case DistrictType.Downtown: return config.downtownBuildingMaterials;
+                case DistrictType.Residential: return config.residentialBuildingMaterials;
+                case DistrictType.Commercial: return config.commercialBuildingMaterials;
+                case DistrictType.Industrial: return config.industrialBuildingMaterials;
+                case DistrictType.GreenBelt: return config.greenBeltBuildingMaterials;
+                case DistrictType.Suburban: return config.suburbanBuildingMaterials;
+                default: return null;
+            }
+        }
+
+        static string[] DistrictDefaults(DistrictType district, bool tall)
+        {
+            switch (district)
+            {
+                case DistrictType.Downtown: return tall ? DowntownTallDefaults : DowntownLowDefaults;
+                case DistrictType.Residential: return tall ? ResidentialTallDefaults : LowDefaults;
+                case DistrictType.Commercial: return tall ? CommercialTallDefaults : CommercialLowDefaults;
+                case DistrictType.Industrial: return tall ? IndustrialTallDefaults : IndustrialLowDefaults;
+                case DistrictType.GreenBelt: return tall ? GreenTallDefaults : GreenLowDefaults;
+                case DistrictType.Suburban: return tall ? SuburbanTallDefaults : SuburbanLowDefaults;
+                default: return tall ? TallDefaults : LowDefaults;
+            }
+        }
+
         public Material Building(bool tall, int colorIndex)
         {
-            Material[] materials = tall ? tallBuildingMaterials : lowBuildingMaterials;
-            string[] defaults = tall ? TallDefaults : LowDefaults;
+            return Building(tall, colorIndex, DistrictType.Residential);
+        }
 
+        public Material Building(bool tall, int colorIndex, DistrictType district)
+        {
+            Material[] districtMaterials = DistrictMaterials(this, district);
+            if (districtMaterials != null && districtMaterials.Length > 0)
+            {
+                int districtIndex = SafeIndex(colorIndex, districtMaterials.Length);
+                if (districtMaterials[districtIndex] != null)
+                    return districtMaterials[districtIndex];
+            }
+
+            Material[] materials = tall ? tallBuildingMaterials : lowBuildingMaterials;
             if (materials != null && materials.Length > 0)
             {
                 int index = SafeIndex(colorIndex, materials.Length);
                 if (materials[index] != null) return materials[index];
             }
 
+            string[] defaults = DistrictDefaults(district, tall);
             int fallbackIndex = SafeIndex(colorIndex, defaults.Length);
             return Make(
-                (tall ? "tall_" : "low_") + fallbackIndex,
+                "district_" + district + "_" + (tall ? "tall_" : "low_") + fallbackIndex,
                 ParseColor(defaults[fallbackIndex]));
         }
 

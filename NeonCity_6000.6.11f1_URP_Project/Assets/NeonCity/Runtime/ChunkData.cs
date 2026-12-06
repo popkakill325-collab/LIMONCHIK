@@ -24,11 +24,12 @@ namespace NeonCity
 
     public class BlockData { public RectF rect; public bool forest; public float density; public DistrictType district; }
 
-    public class LotData { public LotType type; public RectF rect; }
+    public class LotData { public LotType type; public RectF rect; public DistrictType district; }
 
     public class BuildingData
     {
         public RectF rect;
+        public DistrictType district;
         public float height;
         public int floors;
         public bool tall, house, industrial, shop;
@@ -38,9 +39,9 @@ namespace NeonCity
         public int storefrontType;
     }
 
-    public class TreeData { public Vector3 pos; public int species; public float scale, yaw; }
+    public class TreeData { public Vector3 pos; public int species; public float scale, yaw; public DistrictType district; }
 
-    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public Vector3 size; }
+    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public Vector3 size; public DistrictType district; }
 
     [Serializable]
     public class RoadLine

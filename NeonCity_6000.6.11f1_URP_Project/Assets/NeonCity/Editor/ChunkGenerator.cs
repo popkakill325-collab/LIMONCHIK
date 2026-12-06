@@ -15,6 +15,7 @@ namespace NeonCity
 
         readonly ChunkData data;
         Rng random;
+        DistrictType currentDistrict;
 
         public ChunkGenerator(ChunkData chunkData)
         {
@@ -56,7 +57,8 @@ namespace NeonCity
                 pos = new Vector3(x, Ground(x, z), z),
                 species = species,
                 scale = .8f + random.Next() * .65f,
-                yaw = random.Next() * 360f
+                yaw = random.Next() * 360f,
+                district = currentDistrict
             });
         }
 
@@ -74,7 +76,8 @@ namespace NeonCity
                 pos = new Vector3(x, Ground(x, z), z),
                 yaw = yaw,
                 colorIdx = color,
-                size = size ?? Vector3.zero
+                size = size ?? Vector3.zero,
+                district = currentDistrict
             });
         }
 
@@ -87,7 +90,8 @@ namespace NeonCity
                 floors = floors,
                 tall = tall,
                 colorIdx = color,
-                baseY = Ground(rectangle.Center.x, rectangle.Center.y)
+                baseY = Ground(rectangle.Center.x, rectangle.Center.y),
+                district = currentDistrict
             };
 
             data.buildings.Add(building);
@@ -465,6 +469,8 @@ namespace NeonCity
                     else
                         district = DistrictType.Residential;
 
+                    currentDistrict = district;
+
                     // District identity controls the baseline intensity; local fields
                     // retain variation inside each district.
                     float density = densityField;
@@ -578,7 +584,7 @@ namespace NeonCity
                             (frontageSide < 0 || (frontageSide < 2 ? lot.d : lot.w) < 16f))
                             type = LotType.Parking;
 
-                        data.lots.Add(new LotData { type = type, rect = lot });
+                        data.lots.Add(new LotData { type = type, rect = lot, district = district });
 
                         switch (type)
                         {

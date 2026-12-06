@@ -391,8 +391,11 @@ namespace NeonCity
             }
 
             // Процедурный low-poly fallback: корпус, фасадное остекление и кровельный кант.
-            string key = (building.tall ? "bT" : "bL") + building.colorIdx;
-            Layer body = L(key, () => cfg.Building(building.tall, building.colorIdx));
+            string key = "b_" + building.district + "_" +
+                         (building.tall ? "T" : "L") + building.colorIdx;
+            Layer body = L(
+                key,
+                () => cfg.Building(building.tall, building.colorIdx, building.district));
             body.mb.Box(
                 center.x,
                 building.baseY - 0.6f,
