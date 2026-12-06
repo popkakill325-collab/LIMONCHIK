@@ -13,9 +13,7 @@ namespace NeonCity
         public int cx;
         public int cz;
         public RoadLine[] roadSegments = new RoadLine[0];
-        public Vector3[] shopPoints = new Vector3[0];
-        public int[] shopTypes = new int[0];
-        public DistrictType[] shopDistricts = new DistrictType[0];
+        public ShopPointData[] shops = new ShopPointData[0];
         public BlockData[] districtBlocks = new BlockData[0];
         public string contentHash;
 
@@ -118,22 +116,19 @@ namespace NeonCity
                 }
             }
 
-            if (shopPoints == null)
+            if (shops == null)
             {
-                error = "Shop point metadata is null.";
+                error = "Shop metadata is null.";
                 return false;
             }
 
-            if (shopTypes == null || shopTypes.Length != shopPoints.Length ||
-                shopDistricts == null || shopDistricts.Length != shopPoints.Length)
+            for (int i = 0; i < shops.Length; i++)
             {
-                error = "Shop positions, storefront types and districts must have matching lengths.";
-                return false;
-            }
+                ShopPointData shop = shops[i];
+                Vector3 point = shop.position;
+                Vector3 approach = shop.approachDirection;
+                float approachLengthSq = approach.x * approach.x + approach.z * approach.z;
 
-            for (int i = 0; i < shopPoints.Length; i++)
-            {
-                Vector3 point = shopPoints[i];
                 if (!IsFinite(point.x) || !IsFinite(point.y) || !IsFinite(point.z) ||
                     point.x < minX - 1f || point.x > maxX + 1f ||
                     point.z < minZ - 1f || point.z > maxZ + 1f)
@@ -142,10 +137,13 @@ namespace NeonCity
                     return false;
                 }
 
-                if (shopTypes[i] < 0 || shopTypes[i] > 7 ||
-                    !Enum.IsDefined(typeof(DistrictType), shopDistricts[i]))
+                if (shop.storefrontType < 0 || shop.storefrontType > 7 ||
+                    !Enum.IsDefined(typeof(DistrictType), shop.district) ||
+                    !IsFinite(approach.x) || !IsFinite(approach.y) || !IsFinite(approach.z) ||
+                    Mathf.Abs(approach.y) > 0.01f ||
+                    approachLengthSq < 0.81f || approachLengthSq > 1.21f)
                 {
-                    error = "Shop point " + i + " contains an invalid storefront type or district.";
+                    error = "Shop point " + i + " contains invalid type, district or approach direction.";
                     return false;
                 }
             }

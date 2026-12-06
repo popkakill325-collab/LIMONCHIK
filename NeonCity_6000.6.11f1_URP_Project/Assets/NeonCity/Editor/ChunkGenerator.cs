@@ -395,10 +395,20 @@ namespace NeonCity
                 case 3: entranceX = shopRect.Right + 1.4f; break;
             }
 
+            Vector3 approachDirection;
+            switch (frontageSide)
+            {
+                case 0: approachDirection = Vector3.forward; break; // South entrance.
+                case 1: approachDirection = Vector3.back; break;    // North entrance.
+                case 2: approachDirection = Vector3.right; break;  // West entrance.
+                default: approachDirection = Vector3.left; break;  // East entrance.
+            }
+
             data.AddShopPoint(
                 new Vector3(entranceX, Ground(entranceX, entranceZ), entranceZ),
                 shop.storefrontType,
-                shop.district);
+                shop.district,
+                approachDirection);
         }
 
         void Meadow(RectF lot)

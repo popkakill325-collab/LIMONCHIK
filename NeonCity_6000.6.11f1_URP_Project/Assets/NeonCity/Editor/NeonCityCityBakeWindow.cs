@@ -636,9 +636,7 @@ namespace NeonCity.Editor
                             view.cz = cz;
                             view.contentHash = contentHash;
                             view.roadSegments = data.roads.ToArray();
-                            view.shopPoints = data.shopPoints.ToArray();
-                            view.shopTypes = data.shopTypes.ToArray();
-                            view.shopDistricts = data.shopDistricts.ToArray();
+                            view.shops = data.shops.ToArray();
 
                             status = "Building meshes for chunk " + cx + ", " + cz;
                             IEnumerator build = new ChunkBuilder(config).Build(data, view);
@@ -968,12 +966,13 @@ namespace NeonCity.Editor
                 AppendFloat(builder, road.to);
             }
 
-            builder.Append("shops:").Append(data.shopPoints.Count).Append('|');
-            for (int i = 0; i < data.shopPoints.Count; i++)
+            builder.Append("shops:").Append(data.shops.Count).Append('|');
+            foreach (ShopPointData shop in data.shops)
             {
-                AppendVector3(builder, data.shopPoints[i]);
-                builder.Append(data.shopTypes[i]).Append('|')
-                    .Append(data.shopDistricts[i]).Append('|');
+                AppendVector3(builder, shop.position);
+                AppendVector3(builder, shop.approachDirection);
+                builder.Append(shop.storefrontType).Append('|')
+                    .Append(shop.district).Append('|');
             }
 
             builder.Append(sharedAssetHash).Append('|');

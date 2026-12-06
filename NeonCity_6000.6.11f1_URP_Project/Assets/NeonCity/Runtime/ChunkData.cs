@@ -48,6 +48,15 @@ namespace NeonCity
     public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public Vector3 size; public DistrictType district; }
 
     [Serializable]
+    public struct ShopPointData
+    {
+        public Vector3 position;
+        public Vector3 approachDirection;
+        public int storefrontType;
+        public DistrictType district;
+    }
+
+    [Serializable]
     public class RoadLine
     {
         public bool alongZ;
@@ -65,15 +74,27 @@ namespace NeonCity
         public List<TreeData> trees = new List<TreeData>();
         public List<PropData> props = new List<PropData>();
         public List<RoadLine> roads = new List<RoadLine>();
-        public List<Vector3> shopPoints = new List<Vector3>();
-        public List<int> shopTypes = new List<int>();
-        public List<DistrictType> shopDistricts = new List<DistrictType>();
+        public List<ShopPointData> shops = new List<ShopPointData>();
 
-        public void AddShopPoint(Vector3 position, int storefrontType, DistrictType district)
+        public void AddShopPoint(
+            Vector3 position,
+            int storefrontType,
+            DistrictType district,
+            Vector3 approachDirection)
         {
-            shopPoints.Add(position);
-            shopTypes.Add(storefrontType);
-            shopDistricts.Add(district);
+            approachDirection.y = 0f;
+            if (approachDirection.sqrMagnitude < 0.0001f)
+                approachDirection = Vector3.forward;
+            else
+                approachDirection.Normalize();
+
+            shops.Add(new ShopPointData
+            {
+                position = position,
+                approachDirection = approachDirection,
+                storefrontType = storefrontType,
+                district = district
+            });
         }
 
         public ChunkData(int cx, int cz) { this.cx = cx; this.cz = cz; }

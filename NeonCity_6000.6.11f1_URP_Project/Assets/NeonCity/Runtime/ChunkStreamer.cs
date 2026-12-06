@@ -182,8 +182,7 @@ namespace NeonCity
         {
             return TryGetNearestShop(
                 worldPosition, maxDistance,
-                out shopWorldPosition, out owner,
-                out _, out _);
+                out shopWorldPosition, out _, out _, out _, out owner);
         }
 
         public bool TryGetNearestShop(
@@ -194,10 +193,25 @@ namespace NeonCity
             out int storefrontType,
             out DistrictType district)
         {
+            return TryGetNearestShop(
+                worldPosition, maxDistance,
+                out shopWorldPosition, out _, out storefrontType, out district, out owner);
+        }
+
+        public bool TryGetNearestShop(
+            Vector3 worldPosition,
+            float maxDistance,
+            out Vector3 shopWorldPosition,
+            out Vector3 approachDirection,
+            out int storefrontType,
+            out DistrictType district,
+            out ChunkView owner)
+        {
             shopWorldPosition = Vector3.zero;
-            owner = null;
+            approachDirection = Vector3.forward;
             storefrontType = 0;
             district = DistrictType.Residential;
+            owner = null;
 
             if (!initialized || maxDistance < 0f || float.IsNaN(maxDistance) ||
                 !IsFinite(worldPosition.x) || !IsFinite(worldPosition.y) ||
@@ -206,34 +220,27 @@ namespace NeonCity
 
             Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
             float bestDistanceSq = maxDistance * maxDistance;
-            Vector3 bestLocalPosition = Vector3.zero;
-            int bestStorefrontType = 0;
-            DistrictType bestDistrict = DistrictType.Residential;
+            ShopPointData bestShop = default;
             bool found = false;
 
             foreach (KeyValuePair<Vector2Int, ChunkView> entry in chunks)
             {
                 ChunkView view = entry.Value;
-                if (view == null || view.shopPoints == null ||
-                    view.shopTypes == null || view.shopDistricts == null ||
-                    view.shopTypes.Length != view.shopPoints.Length ||
-                    view.shopDistricts.Length != view.shopPoints.Length)
+                if (view == null || view.shops == null)
                     continue;
 
-                for (int i = 0; i < view.shopPoints.Length; i++)
+                for (int i = 0; i < view.shops.Length; i++)
                 {
-                    Vector3 candidate = view.shopPoints[i];
-                    float dx = candidate.x - localPosition.x;
-                    float dz = candidate.z - localPosition.z;
+                    ShopPointData candidate = view.shops[i];
+                    float dx = candidate.position.x - localPosition.x;
+                    float dz = candidate.position.z - localPosition.z;
                     float distanceSq = dx * dx + dz * dz;
 
                     if (distanceSq > bestDistanceSq)
                         continue;
 
                     bestDistanceSq = distanceSq;
-                    bestLocalPosition = candidate;
-                    bestStorefrontType = view.shopTypes[i];
-                    bestDistrict = view.shopDistricts[i];
+                    bestShop = candidate;
                     owner = view;
                     found = true;
                 }
@@ -242,9 +249,10 @@ namespace NeonCity
             if (!found)
                 return false;
 
-            shopWorldPosition = transform.TransformPoint(bestLocalPosition);
-            storefrontType = bestStorefrontType;
-            district = bestDistrict;
+            shopWorldPosition = transform.TransformPoint(bestShop.position);
+            approachDirection = transform.TransformDirection(bestShop.approachDirection).normalized;
+            storefrontType = bestShop.storefrontType;
+            district = bestShop.district;
             return true;
         }
 
