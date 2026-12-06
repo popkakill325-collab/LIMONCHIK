@@ -628,14 +628,33 @@ namespace NeonCity
                         }
                     }
 
-                    // Уличная мебель по тротуару.
+                    // Street furniture follows the district's public-space character.
+                    // Dense centres and commercial blocks receive more lighting and
+                    // public-service props; residential streets retain quieter edges.
                     Prop(PropKind.Lamp, x0 + 0.8f, z0 + 0.8f);
                     Prop(PropKind.Lamp, x1 - 0.8f, z1 - 0.8f);
 
-                    if (random.Next() < .5f) Prop(PropKind.Hydrant, x1 - 0.8f, z0 + 0.8f);
-                    if (random.Next() < .4f) Prop(PropKind.Mailbox, x0 + 0.8f, z1 - 0.8f);
+                    if (district == DistrictType.Downtown || district == DistrictType.Commercial)
+                    {
+                        if (random.Next() < .72f)
+                            Prop(PropKind.Lamp, x0 + 0.8f, z1 - 0.8f);
+                        if (random.Next() < .72f)
+                            Prop(PropKind.Lamp, x1 - 0.8f, z0 + 0.8f);
+                    }
 
-                    if (random.Next() < .25f)
+                    float hydrantChance = district == DistrictType.Industrial ? .62f
+                        : district == DistrictType.Downtown || district == DistrictType.Commercial ? .48f : .32f;
+                    if (random.Next() < hydrantChance)
+                        Prop(PropKind.Hydrant, x1 - 0.8f, z0 + 0.8f);
+
+                    float mailboxChance = district == DistrictType.Residential || district == DistrictType.Suburban ? .62f
+                        : district == DistrictType.Commercial ? .16f : .28f;
+                    if (random.Next() < mailboxChance)
+                        Prop(PropKind.Mailbox, x0 + 0.8f, z1 - 0.8f);
+
+                    float phoneBoxChance = district == DistrictType.Downtown ? .42f
+                        : district == DistrictType.Commercial ? .5f : .12f;
+                    if (random.Next() < phoneBoxChance)
                         Prop(PropKind.PhoneBox, x0 + Ri(4, Mathf.Max(5, (int)blockWidth - 4)), z0 + 0.8f);
 
                     if (!forestBlock)
