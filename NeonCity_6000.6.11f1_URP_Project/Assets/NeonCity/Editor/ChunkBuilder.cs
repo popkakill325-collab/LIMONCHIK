@@ -490,11 +490,41 @@ namespace NeonCity
                 "building_windows",
                 () => cfg.Flat("building_windows", "#263e56")).mb;
 
-            const float windowHeight = 0.64f;
-            const float windowWidthLimit = 0.84f;
+            float windowSpacing;
+            float windowHeight;
+            float windowWidthLimit;
 
-            int countX = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / 2.6f), 1, 10);
-            int countZ = Mathf.Clamp(Mathf.FloorToInt(building.rect.d / 2.6f), 1, 10);
+            switch (building.district)
+            {
+                case DistrictType.Downtown:
+                    windowSpacing = 2.1f;
+                    windowHeight = 1.45f;
+                    windowWidthLimit = 1.18f;
+                    break;
+                case DistrictType.Commercial:
+                    windowSpacing = 2.8f;
+                    windowHeight = 1.12f;
+                    windowWidthLimit = 1.24f;
+                    break;
+                case DistrictType.Industrial:
+                    windowSpacing = 4.2f;
+                    windowHeight = .86f;
+                    windowWidthLimit = .92f;
+                    break;
+                case DistrictType.Suburban:
+                    windowSpacing = 3.1f;
+                    windowHeight = .82f;
+                    windowWidthLimit = .94f;
+                    break;
+                default:
+                    windowSpacing = 2.5f;
+                    windowHeight = .76f;
+                    windowWidthLimit = .98f;
+                    break;
+            }
+
+            int countX = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / windowSpacing), 1, 12);
+            int countZ = Mathf.Clamp(Mathf.FloorToInt(building.rect.d / windowSpacing), 1, 12);
             float stepX = building.rect.w / (countX + 1f);
             float stepZ = building.rect.d / (countZ + 1f);
             float widthX = Mathf.Min(windowWidthLimit, stepX * .46f);
