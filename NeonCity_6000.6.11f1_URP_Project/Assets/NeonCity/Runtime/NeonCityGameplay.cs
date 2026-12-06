@@ -260,6 +260,13 @@ namespace NeonCity
             previousStreamingTarget = null;
         }
 
+        void OnDisable()
+        {
+            StopAllCoroutines();
+            ReleaseSpawnAnchor(true);
+            ClearNearbyShop();
+        }
+
         void OnDestroy()
         {
             ReleaseSpawnAnchor(true);
