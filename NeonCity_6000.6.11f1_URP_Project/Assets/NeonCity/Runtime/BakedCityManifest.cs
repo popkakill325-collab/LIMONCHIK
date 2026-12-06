@@ -77,6 +77,22 @@ namespace NeonCity
                 return false;
             }
 
+            long width = (long)maxChunkX - minChunkX + 1L;
+            long depth = (long)maxChunkZ - minChunkZ + 1L;
+            long expectedChunkCount = width * depth;
+            if (expectedChunkCount > 4096L)
+            {
+                error = "The manifest region exceeds the supported 4096-chunk limit.";
+                return false;
+            }
+
+            if (chunks.Length != expectedChunkCount)
+            {
+                error = "The manifest region requires " + expectedChunkCount +
+                        " chunk entries, but contains " + chunks.Length + ".";
+                return false;
+            }
+
             var coordinates = new HashSet<Vector2Int>();
             var addresses = new HashSet<string>(StringComparer.Ordinal);
 
@@ -113,6 +129,18 @@ namespace NeonCity
                 {
                     error = "Duplicate Addressables address: " + entry.address + ".";
                     return false;
+                }
+            }
+
+            for (int x = minChunkX; x <= maxChunkX; x++)
+            {
+                for (int z = minChunkZ; z <= maxChunkZ; z++)
+                {
+                    if (!coordinates.Contains(new Vector2Int(x, z)))
+                    {
+                        error = "The manifest is missing chunk (" + x + ", " + z + ").";
+                        return false;
+                    }
                 }
             }
 
