@@ -13,6 +13,7 @@ namespace NeonCity
         public bool alongZ;          // true: едем вдоль Z по вертикальной дороге (X = lateral)
         public int dir = 1;          // +1 / -1 по оси движения
         public int roadIdx;
+        public bool outerLane;       // внешняя полоса магистрали; на обычных улицах не используется
         public float roadPos;        // ось дороги
         public float along, lateral; // позиция вдоль и поперёк дороги
         public float speed, cruise, baseCruise;

@@ -58,7 +58,13 @@ namespace NeonCity
             return new Vector2(local.x, local.z);
         }
         static Vector2 UPos(TrafficCar c) => c.alongZ ? new Vector2(c.lateral, c.along) : new Vector2(c.along, c.lateral);
-        static float LaneCoord(TrafficCar c) => c.alongZ ? c.roadPos + LANE * c.dir : c.roadPos - LANE * c.dir;   // правостороннее движение
+        static float LaneCoord(TrafficCar c)
+        {
+            float laneOffset = LANE * (IsHw(c.roadIdx) && c.outerLane ? 3f : 1f);
+            return c.alongZ
+                ? c.roadPos + laneOffset * c.dir
+                : c.roadPos - laneOffset * c.dir; // правостороннее движение
+        }
 
         static Vector3 GetVel(Rigidbody r)
         {
@@ -210,6 +216,7 @@ namespace NeonCity
             float oldAlong = c.along, oldLat = c.lateral;
             c.ignoreC = c.roadPos; c.ignore = true;
             c.alongZ = !c.alongZ; c.roadIdx = k; c.roadPos = cc; c.dir = newDir;
+            c.outerLane = false; // поворот выполняется через внутреннюю полосу перекрёстка
             c.along = oldLat; c.lateral = oldAlong;    // продолжаем с той же точки, плавно перестраиваясь на новую полосу
             c.cruise = c.baseCruise * (IsHw(k) ? highwayBoost : 1f);
             c.speed = Mathf.Min(c.speed, c.cruise * .6f);
@@ -225,7 +232,9 @@ namespace NeonCity
                 float pos = vert ? LnX(idx) : LnZ(idx);
                 float along = (vert ? pl.y : pl.x) + Random.Range(spawnMin, spawnMax) * (Random.value < .5f ? -1f : 1f);
                 int dir = Random.value < .5f ? 1 : -1;
-                float lat = vert ? pos + LANE * dir : pos - LANE * dir;
+                bool outerLane = IsHw(idx) && Random.value < .45f;
+                float laneOffset = LANE * (outerLane ? 3f : 1f);
+                float lat = vert ? pos + laneOffset * dir : pos - laneOffset * dir;
                 Vector2 u = vert ? new Vector2(lat, along) : new Vector2(along, lat);
 
                 float dist = Vector2.Distance(u, pl);
@@ -240,7 +249,7 @@ namespace NeonCity
 
                 var car = pool.Count > 0 ? pool.Pop() : Build();
                 if (car == null) return;
-                car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.along = along; car.lateral = lat;
+                car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.outerLane = outerLane; car.along = along; car.lateral = lat;
                 car.baseCruise = Random.Range(cruiseMin, cruiseMax);
                 car.cruise = car.baseCruise * (IsHw(idx) ? highwayBoost : 1f);
                 car.speed = car.cruise * .6f; car.ignore = false; car.crashed = false; car.crashT = 0f; car.uid = ++uidCounter;
