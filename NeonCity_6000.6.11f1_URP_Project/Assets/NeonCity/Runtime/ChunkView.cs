@@ -122,6 +122,7 @@ namespace NeonCity
                 return false;
             }
 
+            var shopIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < shops.Length; i++)
             {
                 ShopPointData shop = shops[i];
@@ -138,13 +139,15 @@ namespace NeonCity
                 }
 
                 if (string.IsNullOrWhiteSpace(shop.shopId) ||
+                    !shopIds.Add(shop.shopId) ||
                     shop.storefrontType < 0 || shop.storefrontType > 7 ||
                     !Enum.IsDefined(typeof(DistrictType), shop.district) ||
                     !IsFinite(approach.x) || !IsFinite(approach.y) || !IsFinite(approach.z) ||
                     Mathf.Abs(approach.y) > 0.01f ||
                     approachLengthSq < 0.81f || approachLengthSq > 1.21f)
                 {
-                    error = "Shop point " + i + " contains invalid type, district or approach direction.";
+                    error = "Shop point " + i +
+                            " contains a duplicate/missing ID or invalid type, district or approach direction.";
                     return false;
                 }
             }
