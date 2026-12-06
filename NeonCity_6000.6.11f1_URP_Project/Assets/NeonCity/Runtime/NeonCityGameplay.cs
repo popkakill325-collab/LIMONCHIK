@@ -67,10 +67,17 @@ namespace NeonCity
             var chunk = new Vector2Int(Mathf.FloorToInt(x / CH), Mathf.FloorToInt(z / CH));
 
             float waited = 0f;
-            while (!streamer.Chunks.ContainsKey(chunk) && waited < 60f)
+            while (streamer != null && streamer.enabled &&
+                   !streamer.Chunks.ContainsKey(chunk) && waited < 60f)
             {
                 waited += Time.unscaledDeltaTime;
                 yield return null;
+            }
+
+            if (streamer == null || !streamer.enabled)
+            {
+                Debug.LogError("[NeonCity] ChunkStreamer был отключён во время стартовой загрузки. Машина не создана.");
+                yield break;
             }
 
             if (!streamer.Chunks.ContainsKey(chunk))
