@@ -244,6 +244,8 @@ namespace NeonCity
             else
                 road.Grid(Ground, roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
 
+            RoadClass roadClass = RoadType(roadLine.index);
+
             for (float p = roadLine.from; p < roadLine.to; p += 4f)
             {
                 float middle = p + 1f;
@@ -260,7 +262,7 @@ namespace NeonCity
                     if (Mathf.Abs(middle - LnX(i)) < Rw(i) + 1.6f) continue;
                 }
 
-                if (roadLine.highway)
+                if (roadClass == RoadClass.Highway)
                 {
                     Line(yellow, roadLine, -0.4f, 0.2f, p, 4f);
                     Line(yellow, roadLine, 0.2f, 0.2f, p, 4f);
@@ -270,13 +272,13 @@ namespace NeonCity
                     Line(yellow, roadLine, -0.2f, 0.4f, p, 2f);
                 }
 
-                if (roadLine.highway)
+                if (roadClass == RoadClass.Highway)
                 {
                     // Highways: lane separators and outer carriageway edges.
                     foreach (float offset in new[] { -4f, 4f, -(roadLine.halfW - 0.8f), roadLine.halfW - 0.8f })
                         Line(white, roadLine, offset - 0.1f, 0.2f, p, 2f);
                 }
-                else if (roadLine.halfW >= 5.9f)
+                else if (roadClass == RoadClass.Avenue)
                 {
                     // Avenues: continuous visual edge definition without highway lane splits.
                     float edge = roadLine.halfW - 0.8f;
