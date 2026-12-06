@@ -329,13 +329,14 @@ namespace NeonCity.Editor
                     ? null
                     : AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
                 ChunkView view = prefab != null ? prefab.GetComponent<ChunkView>() : null;
-                if (view == null ||
-                    !view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
-                {
+                if (view == null)
                     throw new InvalidOperationException(
-                        "Newly baked chunk prefab is missing or invalid for address " + chunk.address +
+                        "Newly baked chunk prefab has no ChunkView for address " + chunk.address + ".");
+
+                if (!view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
+                    throw new InvalidOperationException(
+                        "Newly baked chunk prefab has invalid road metadata for address " + chunk.address +
                         ": " + chunkError);
-                }
             }
 
             foreach (string address in addresses)
