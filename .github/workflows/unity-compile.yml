@@ -352,8 +352,31 @@ jobs:
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables
           key: ${{ steps.baked-city-cache.outputs.cache-primary-key }}
 
+      - name: Run EditMode regression tests
+        id: full-editmode
+        if: always() && steps.city-build.outcome == 'success'
+        timeout-minutes: 15
+        uses: game-ci/unity-test-runner@v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+          GAME_CI_COVERAGE_ENABLED: 'false'
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          cliVersion: v0.1.73
+          testMode: EditMode
+          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          containerRegistryImageVersion: 4
+          dockerMemoryLimit: 6g
+          dockerCpuLimit: 2
+          customParameters: -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
+          artifactsPath: artifacts-editmode
+
       - name: Run PlayMode streaming tests against packed Addressables bundles
         id: full-playmode
+        if: always() && steps.city-build.outcome == 'success'
         timeout-minutes: 25
         uses: game-ci/unity-test-runner@v4.4.0
         env:
@@ -383,6 +406,7 @@ jobs:
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/aa/**
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/buildlayout.json
             NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json
+            artifacts-editmode/**
             artifacts-playmode/**
           if-no-files-found: warn
           retention-days: 30
@@ -391,12 +415,14 @@ jobs:
         if: always()
         env:
           BAKE_BUILD_OUTCOME: ${{ steps.city-build.outcome }}
+          EDITMODE_OUTCOME: ${{ steps.full-editmode.outcome }}
           PLAYMODE_OUTCOME: ${{ steps.full-playmode.outcome }}
           BAKE_CACHE_HIT: ${{ steps.baked-city-cache.outputs.cache-hit }}
         run: |
           {
             echo '## Full validation result'
             echo "- 225-chunk bake + Addressables + Linux Player: ${BAKE_BUILD_OUTCOME:-unknown}"
+            echo "- EditMode regression suite: ${EDITMODE_OUTCOME:-unknown}"
             echo "- Packed Addressables ChunkStreamer PlayMode: ${PLAYMODE_OUTCOME:-unknown}"
             echo "- Compatible baked-city cache before validation: ${BAKE_CACHE_HIT:-false}"
           } >> "$GITHUB_STEP_SUMMARY"
