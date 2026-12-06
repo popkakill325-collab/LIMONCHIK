@@ -44,8 +44,45 @@ namespace NeonCity
         bool warnedMissingPrefabs;
         bool prewarming;
 
+        void OnValidate()
+        {
+            SanitizeSettings();
+        }
+
+        void SanitizeSettings()
+        {
+            maxCars = Mathf.Clamp(maxCars, 0, 40);
+
+            if (!IsFinite(spawnMin)) spawnMin = 32f;
+            if (!IsFinite(spawnMax)) spawnMax = 68f;
+            if (!IsFinite(despawnDist)) despawnDist = 92f;
+            spawnMin = Mathf.Clamp(spawnMin, 8f, 200f);
+            spawnMax = Mathf.Clamp(spawnMax, spawnMin + 4f, 240f);
+            despawnDist = Mathf.Clamp(despawnDist, spawnMax + 8f, 320f);
+
+            if (!IsFinite(cruiseMin)) cruiseMin = 7.2f;
+            if (!IsFinite(cruiseMax)) cruiseMax = 11.6f;
+            if (!IsFinite(highwayBoost)) highwayBoost = 1.3f;
+            cruiseMin = Mathf.Clamp(cruiseMin, 2f, 40f);
+            cruiseMax = Mathf.Clamp(cruiseMax, cruiseMin + 0.5f, 50f);
+            highwayBoost = Mathf.Clamp(highwayBoost, 0.8f, 2f);
+
+            if (!IsFinite(crashMinSpeed)) crashMinSpeed = 2f;
+            if (!IsFinite(detachSpeed)) detachSpeed = 7f;
+            if (!IsFinite(crashDespawnSeconds)) crashDespawnSeconds = 8f;
+            crashMinSpeed = Mathf.Clamp(crashMinSpeed, 0.5f, 30f);
+            detachSpeed = Mathf.Clamp(detachSpeed, crashMinSpeed, 40f);
+            crashDespawnSeconds = Mathf.Clamp(crashDespawnSeconds, 1f, 30f);
+        }
+
+        static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
         void Start()
         {
+            SanitizeSettings();
             if (streamer == null) streamer = FindAnyObjectByType<ChunkStreamer>();
             if (streamer == null || streamer.config == null)
             {
