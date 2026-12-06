@@ -188,7 +188,7 @@ jobs:
           if-no-files-found: warn
 
   bake-build-playmode:
-    name: Full validation - bake 225 chunks, Addressables, Linux Player and streaming
+    name: Full validation - bake 225 chunks, Addressables, Linux Player, EditMode and PlayMode
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
