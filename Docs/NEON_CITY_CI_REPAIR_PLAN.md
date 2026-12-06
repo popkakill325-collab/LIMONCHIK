@@ -87,3 +87,33 @@ The two earlier generator/FBX import failures are separate from the PlayMode fai
 - Confirmed the Addressables path-prefix mismatch and the 11,724-entry shared-group bundle explosion.
 - Confirmed the missing cached content-hash equality check.
 - No code or asset changes had been made when this plan was written.
+
+
+### Implementation committed
+
+- `bb6d02e` — added this repair plan and baseline evidence.
+- `c3e7172` — added EditMode regression coverage for shared-dependency classification and manifest/prefab content-hash equality.
+- `8af17be` — corrected the PlayMode lookup to search the player prefab hierarchy, restricted shared Addressables promotion to external dependencies used by multiple chunk prefabs, and enforced manifest/prefab content-hash equality during cache validation.
+- The shared-dependency collector now excludes the actual `Content/Chunk_*` folder layout and counts each GUID once per prefab. Unique external dependencies are no longer promoted to the global shared group.
+
+### Verification status — blocked by GitHub runner allocation
+
+The following full-validation runs were created for the two implementation commits:
+
+- [Run 47675100386](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47675100386) — failed before any runner was assigned.
+- [Run 47675184648](https://github.com/popkakill325-collab/LIMONCHIK/actions/runs/47675184648) — first attempt and retry both failed before any runner was assigned.
+
+For both runs, the job API reported `runner_id: 0`, an empty runner name, and `steps: []`. The job-log endpoint returned `404 BlobNotFound`; no Unity editor, bake, build, EditMode or PlayMode step ran. This is an infrastructure/runner-allocation failure, not evidence that the source changes passed or failed compilation.
+
+**Not yet verified:** Unity compilation, the new EditMode regression tests, packed PlayMode, a fresh 225-chunk bake, Addressables Build Layout metrics, Linux Player build, and the separate FBX import failures.
+
+**Current repository HEAD:** `8af17be9ef77a24d7d505b943102fd46750648f1` on `main`.
+
+### Self-review
+
+- Reviewed the complete three-commit diff against the plan.
+- Confirmed the PlayMode assertion still checks the real Input Actions asset, active `Car` action map, `Accelerate` action and actual vehicle movement; only component lookup now matches the prefab hierarchy.
+- Confirmed unique chunk-generated mesh/material dependencies are excluded by their actual content folder and only GUIDs referenced by multiple chunk prefabs are promoted.
+- Confirmed cache validation compares hashes with ordinal equality before accepting the cached prefab.
+- No changes were made to the player prefab, runtime streaming algorithm, bundle packing modes, tests' expected behavior, or build workflow.
+- Review limitation: no independent reviewer/subagent was available in this session; this was an author self-review. Fresh CI execution remains the required final gate.
