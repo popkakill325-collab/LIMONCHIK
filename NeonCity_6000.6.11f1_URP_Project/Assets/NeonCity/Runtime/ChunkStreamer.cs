@@ -230,7 +230,7 @@ namespace NeonCity
             district = DistrictType.Residential;
             owner = null;
 
-            if (!initialized || maxDistance < 0f || float.IsNaN(maxDistance) ||
+            if (!initialized || maxDistance < 0f || !IsFinite(maxDistance) ||
                 !IsFinite(worldPosition.x) || !IsFinite(worldPosition.y) ||
                 !IsFinite(worldPosition.z))
                 return false;
@@ -254,6 +254,13 @@ namespace NeonCity
                     float distanceSq = dx * dx + dz * dz;
 
                     if (distanceSq > bestDistanceSq)
+                        continue;
+
+                    // Dictionary iteration order is not a gameplay contract.
+                    // Stable IDs decide exact/near-equal ties so a prompt cannot
+                    // jump between storefronts on successive scans.
+                    if (found && Mathf.Abs(distanceSq - bestDistanceSq) <= 0.0001f &&
+                        string.CompareOrdinal(candidate.shopId, bestShop.shopId) >= 0)
                         continue;
 
                     bestDistanceSq = distanceSq;
