@@ -27,10 +27,24 @@ namespace NeonCity
             public int vertexCount;
         }
 
+        sealed class PrefabBatchTemplateEntry
+        {
+            public Mesh mesh;
+            public Material[] materials;
+            public Matrix4x4 meshToPrefab;
+        }
+
+        sealed class PrefabBatchTemplate
+        {
+            public bool canBatch;
+            public PrefabBatchTemplateEntry[] entries;
+        }
+
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
         Dictionary<string, Layer> lodLayers;
         Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>> prefabBatches;
+        Dictionary<GameObject, PrefabBatchTemplate> prefabBatchTemplates;
         Transform root;
         Transform lodRoot;
         MeshBuilder buildingCollider;
@@ -88,6 +102,7 @@ namespace NeonCity
             layers = new Dictionary<string, Layer>();
             lodLayers = new Dictionary<string, Layer>();
             prefabBatches = new Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>>();
+            prefabBatchTemplates = new Dictionary<GameObject, PrefabBatchTemplate>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
@@ -206,6 +221,7 @@ namespace NeonCity
             layers = null;
             lodLayers = null;
             prefabBatches = null;
+            prefabBatchTemplates = null;
             lodRoot = null;
             buildingCollider = null;
         }
@@ -465,8 +481,75 @@ namespace NeonCity
 
         bool TryBatchPrefab(GameObject prefab, Vector3 position, float yaw, Vector3 scale)
         {
-            if (prefab == null || prefabBatches == null ||
-                prefab.GetComponentInChildren<MonoBehaviour>(true) != null ||
+            if (prefab == null || prefabBatches == null || prefabBatchTemplates == null)
+                return false;
+
+            PrefabBatchTemplate template = GetPrefabBatchTemplate(prefab);
+            if (template == null || !template.canBatch || template.entries == null)
+                return false;
+
+            Vector3 localPosition = root.InverseTransformPoint(position);
+            Vector2Int sector = new Vector2Int(
+                Mathf.FloorToInt(localPosition.x / S),
+                Mathf.FloorToInt(localPosition.z / S));
+            Vector3 sectorOrigin = new Vector3(sector.x * S, 0f, sector.y * S);
+
+            Matrix4x4 prefabToSector =
+                Matrix4x4.Translate(-sectorOrigin) *
+                root.worldToLocalMatrix *
+                Matrix4x4.TRS(position, Quaternion.Euler(0f, yaw, 0f), scale);
+
+            for (int i = 0; i < template.entries.Length; i++)
+            {
+                PrefabBatchTemplateEntry entry = template.entries[i];
+                Matrix4x4 relativeTransform = prefabToSector * entry.meshToPrefab;
+
+                for (int subMesh = 0; subMesh < entry.mesh.subMeshCount; subMesh++)
+                {
+                    Material material = entry.materials[subMesh];
+                    if (!prefabBatches.TryGetValue(
+                            material,
+                            out Dictionary<Vector2Int, List<PrefabBatchPart>> sectorBatches))
+                    {
+                        sectorBatches = new Dictionary<Vector2Int, List<PrefabBatchPart>>();
+                        prefabBatches.Add(material, sectorBatches);
+                    }
+
+                    if (!sectorBatches.TryGetValue(sector, out List<PrefabBatchPart> parts))
+                    {
+                        parts = new List<PrefabBatchPart>();
+                        sectorBatches.Add(sector, parts);
+                    }
+
+                    PrefabBatchPart part = parts.Count > 0 ? parts[parts.Count - 1] : null;
+                    if (part == null || part.vertexCount + entry.mesh.vertexCount > 60000)
+                    {
+                        part = new PrefabBatchPart();
+                        parts.Add(part);
+                    }
+
+                    part.instances.Add(new CombineInstance
+                    {
+                        mesh = entry.mesh,
+                        subMeshIndex = subMesh,
+                        transform = relativeTransform
+                    });
+                    part.vertexCount += entry.mesh.vertexCount;
+                }
+            }
+
+            return true;
+        }
+
+        PrefabBatchTemplate GetPrefabBatchTemplate(GameObject prefab)
+        {
+            if (prefabBatchTemplates.TryGetValue(prefab, out PrefabBatchTemplate cached))
+                return cached;
+
+            var template = new PrefabBatchTemplate();
+            prefabBatchTemplates.Add(prefab, template);
+
+            if (prefab.GetComponentInChildren<MonoBehaviour>(true) != null ||
                 prefab.GetComponentInChildren<Collider>(true) != null ||
                 prefab.GetComponentInChildren<LODGroup>(true) != null ||
                 prefab.GetComponentInChildren<Animator>(true) != null ||
@@ -474,11 +557,14 @@ namespace NeonCity
                 prefab.GetComponentInChildren<ParticleSystem>(true) != null ||
                 prefab.GetComponentInChildren<Light>(true) != null ||
                 prefab.GetComponentInChildren<AudioSource>(true) != null)
-                return false;
+                return template;
 
             Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0)
-                return false;
+                return template;
+
+            var entries = new List<PrefabBatchTemplateEntry>(renderers.Length);
+            Matrix4x4 prefabWorldToLocal = prefab.transform.worldToLocalMatrix;
 
             for (int i = 0; i < renderers.Length; i++)
             {
@@ -504,7 +590,7 @@ namespace NeonCity
                     renderer.sortingOrder != 0 ||
                     renderer.gameObject.layer != 0 ||
                     meshRenderer.additionalVertexStreams != null)
-                    return false;
+                    return template;
 
                 MeshFilter filter = renderer.GetComponent<MeshFilter>();
                 Mesh mesh = filter != null ? filter.sharedMesh : null;
@@ -512,69 +598,23 @@ namespace NeonCity
                 if (mesh == null || !mesh.isReadable || mesh.vertexCount == 0 ||
                     mesh.vertexCount > 60000 || materials == null ||
                     materials.Length < mesh.subMeshCount)
-                    return false;
+                    return template;
 
                 for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
                     if (materials[subMesh] == null)
-                        return false;
-            }
+                        return template;
 
-            Vector3 localPosition = root.InverseTransformPoint(position);
-            Vector2Int sector = new Vector2Int(
-                Mathf.FloorToInt(localPosition.x / S),
-                Mathf.FloorToInt(localPosition.z / S));
-            Vector3 sectorOrigin = new Vector3(sector.x * S, 0f, sector.y * S);
-
-            Matrix4x4 prefabToSector =
-                Matrix4x4.Translate(-sectorOrigin) *
-                root.worldToLocalMatrix *
-                Matrix4x4.TRS(position, Quaternion.Euler(0f, yaw, 0f), scale) *
-                prefab.transform.worldToLocalMatrix;
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer renderer = renderers[i];
-                MeshFilter filter = renderer.GetComponent<MeshFilter>();
-                Mesh mesh = filter.sharedMesh;
-                Material[] materials = renderer.sharedMaterials;
-                Matrix4x4 relativeTransform =
-                    prefabToSector * filter.transform.localToWorldMatrix;
-
-                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                entries.Add(new PrefabBatchTemplateEntry
                 {
-                    Material material = materials[subMesh];
-                    if (!prefabBatches.TryGetValue(
-                            material,
-                            out Dictionary<Vector2Int, List<PrefabBatchPart>> sectorBatches))
-                    {
-                        sectorBatches = new Dictionary<Vector2Int, List<PrefabBatchPart>>();
-                        prefabBatches.Add(material, sectorBatches);
-                    }
-
-                    if (!sectorBatches.TryGetValue(sector, out List<PrefabBatchPart> parts))
-                    {
-                        parts = new List<PrefabBatchPart>();
-                        sectorBatches.Add(sector, parts);
-                    }
-
-                    PrefabBatchPart part = parts.Count > 0 ? parts[parts.Count - 1] : null;
-                    if (part == null || part.vertexCount + mesh.vertexCount > 60000)
-                    {
-                        part = new PrefabBatchPart();
-                        parts.Add(part);
-                    }
-
-                    part.instances.Add(new CombineInstance
-                    {
-                        mesh = mesh,
-                        subMeshIndex = subMesh,
-                        transform = relativeTransform
-                    });
-                    part.vertexCount += mesh.vertexCount;
-                }
+                    mesh = mesh,
+                    materials = materials,
+                    meshToPrefab = prefabWorldToLocal * filter.transform.localToWorldMatrix
+                });
             }
 
-            return true;
+            template.entries = entries.ToArray();
+            template.canBatch = template.entries.Length > 0;
+            return template;
         }
 
         void BuildPrefabBatches(ChunkView view)
