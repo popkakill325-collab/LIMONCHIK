@@ -107,6 +107,9 @@ namespace NeonCity
                     Surf((SurfaceKind)surface).mb.Grid(
                         Ground, lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 4f, 0.03f);
                 }
+
+                if (lot.type == LotType.Parking)
+                    BuildParkingMarkings(lot.rect);
             }
             yield return null;
 
@@ -180,6 +183,48 @@ namespace NeonCity
                 case LotType.Industrial: return (int)SurfaceKind.Industrial;
                 case LotType.Shop: return (int)SurfaceKind.Shop;
                 default: return -1;
+            }
+        }
+
+        void BuildParkingMarkings(RectF lot)
+        {
+            MeshBuilder markings = Surf(SurfaceKind.MarkingWhite).mb;
+            const float lineWidth = 0.12f;
+            const float groundOffset = 0.055f;
+
+            if (lot.w >= lot.d)
+            {
+                float[] rows = lot.d > 14f
+                    ? new[] { lot.z + 1.6f, lot.Top - 5.2f }
+                    : new[] { lot.z + Mathf.Max(0f, (lot.d - 3.6f) * 0.5f) };
+
+                foreach (float rowZ in rows)
+                {
+                    float startZ = rowZ + 0.15f;
+                    float endZ = rowZ + 3.45f;
+                    for (float x = lot.x + 0.05f; x < lot.Right - 0.05f; x += 2.6f)
+                        Flat(markings, x, startZ, x + lineWidth, endZ, groundOffset);
+
+                    Flat(markings, lot.x + 0.05f, startZ, lot.Right - 0.05f, startZ + lineWidth, groundOffset);
+                    Flat(markings, lot.x + 0.05f, endZ - lineWidth, lot.Right - 0.05f, endZ, groundOffset);
+                }
+            }
+            else
+            {
+                float[] columns = lot.w > 14f
+                    ? new[] { lot.x + 1.6f, lot.Right - 5.2f }
+                    : new[] { lot.x + Mathf.Max(0f, (lot.w - 3.6f) * 0.5f) };
+
+                foreach (float columnX in columns)
+                {
+                    float startX = columnX + 0.15f;
+                    float endX = columnX + 3.45f;
+                    for (float z = lot.z + 0.05f; z < lot.Top - 0.05f; z += 2.6f)
+                        Flat(markings, startX, z, endX, z + lineWidth, groundOffset);
+
+                    Flat(markings, startX, lot.z + 0.05f, startX + lineWidth, lot.Top - 0.05f, groundOffset);
+                    Flat(markings, endX - lineWidth, lot.z + 0.05f, endX, lot.Top - 0.05f, groundOffset);
+                }
             }
         }
 

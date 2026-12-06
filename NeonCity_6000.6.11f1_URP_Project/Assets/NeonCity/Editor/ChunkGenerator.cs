@@ -212,16 +212,34 @@ namespace NeonCity
 
         void ParkingLot(RectF lot)
         {
-            float[] rows = lot.d > 14f
-                ? new[] { lot.z + 1.6f, lot.Top - 5.2f }
-                : new[] { lot.z + Mathf.Floor((lot.d - 3.6f) / 0.4f) };
-
-            foreach (float rowZ in rows)
+            if (lot.w >= lot.d)
             {
-                for (float x = lot.x + 1.2f; x + 2.6f <= lot.Right; x += 2.6f)
+                float[] rows = lot.d > 14f
+                    ? new[] { lot.z + 1.6f, lot.Top - 5.2f }
+                    : new[] { lot.z + Mathf.Max(0f, (lot.d - 3.6f) * 0.5f) };
+
+                foreach (float rowZ in rows)
                 {
-                    if (random.Next() < .55f)
-                        Prop(PropKind.ParkedCar, x + 1.3f, rowZ + 1.8f, 0f, Ri(0, 4));
+                    for (float x = lot.x + 1.2f; x + 2.6f <= lot.Right; x += 2.6f)
+                    {
+                        if (random.Next() < .55f)
+                            Prop(PropKind.ParkedCar, x + 1.3f, rowZ + 1.8f, 0f, Ri(0, 4));
+                    }
+                }
+            }
+            else
+            {
+                float[] columns = lot.w > 14f
+                    ? new[] { lot.x + 1.6f, lot.Right - 5.2f }
+                    : new[] { lot.x + Mathf.Max(0f, (lot.w - 3.6f) * 0.5f) };
+
+                foreach (float columnX in columns)
+                {
+                    for (float z = lot.z + 1.2f; z + 2.6f <= lot.Top; z += 2.6f)
+                    {
+                        if (random.Next() < .55f)
+                            Prop(PropKind.ParkedCar, columnX + 1.8f, z + 1.3f, 90f, Ri(0, 4));
+                    }
                 }
             }
         }
