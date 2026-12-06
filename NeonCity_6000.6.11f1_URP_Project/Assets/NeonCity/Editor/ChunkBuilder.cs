@@ -30,7 +30,7 @@ namespace NeonCity
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
         Dictionary<string, Layer> lodLayers;
-        Dictionary<Material, List<PrefabBatchPart>> prefabBatches;
+        Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>> prefabBatches;
         Transform root;
         Transform lodRoot;
         MeshBuilder buildingCollider;
@@ -87,7 +87,7 @@ namespace NeonCity
         {
             layers = new Dictionary<string, Layer>();
             lodLayers = new Dictionary<string, Layer>();
-            prefabBatches = new Dictionary<Material, List<PrefabBatchPart>>();
+            prefabBatches = new Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
             view.data = data;
@@ -480,9 +480,6 @@ namespace NeonCity
             if (renderers.Length == 0)
                 return false;
 
-            // Only merge plain static MeshRenderers. Anything using lightmaps,
-            // property blocks, custom sorting, probes or non-default shadow settings
-            // keeps its original prefab instance and renderer configuration.
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer renderer = renderers[i];
@@ -522,7 +519,14 @@ namespace NeonCity
                         return false;
             }
 
-            Matrix4x4 prefabToChunk =
+            Vector3 localPosition = root.InverseTransformPoint(position);
+            Vector2Int sector = new Vector2Int(
+                Mathf.FloorToInt(localPosition.x / S),
+                Mathf.FloorToInt(localPosition.z / S));
+            Vector3 sectorOrigin = new Vector3(sector.x * S, 0f, sector.y * S);
+
+            Matrix4x4 prefabToSector =
+                Matrix4x4.Translate(-sectorOrigin) *
                 root.worldToLocalMatrix *
                 Matrix4x4.TRS(position, Quaternion.Euler(0f, yaw, 0f), scale) *
                 prefab.transform.worldToLocalMatrix;
@@ -534,15 +538,23 @@ namespace NeonCity
                 Mesh mesh = filter.sharedMesh;
                 Material[] materials = renderer.sharedMaterials;
                 Matrix4x4 relativeTransform =
-                    prefabToChunk * filter.transform.localToWorldMatrix;
+                    prefabToSector * filter.transform.localToWorldMatrix;
 
                 for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
                 {
                     Material material = materials[subMesh];
-                    if (!prefabBatches.TryGetValue(material, out List<PrefabBatchPart> parts))
+                    if (!prefabBatches.TryGetValue(
+                            material,
+                            out Dictionary<Vector2Int, List<PrefabBatchPart>> sectorBatches))
+                    {
+                        sectorBatches = new Dictionary<Vector2Int, List<PrefabBatchPart>>();
+                        prefabBatches.Add(material, sectorBatches);
+                    }
+
+                    if (!sectorBatches.TryGetValue(sector, out List<PrefabBatchPart> parts))
                     {
                         parts = new List<PrefabBatchPart>();
-                        prefabBatches.Add(material, parts);
+                        sectorBatches.Add(sector, parts);
                     }
 
                     PrefabBatchPart part = parts.Count > 0 ? parts[parts.Count - 1] : null;
@@ -570,35 +582,49 @@ namespace NeonCity
             if (prefabBatches == null || prefabBatches.Count == 0)
                 return;
 
-            foreach (KeyValuePair<Material, List<PrefabBatchPart>> entry in prefabBatches)
+            foreach (KeyValuePair<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>> materialEntry
+                     in prefabBatches)
             {
-                List<PrefabBatchPart> parts = entry.Value;
-                for (int i = 0; i < parts.Count; i++)
+                foreach (KeyValuePair<Vector2Int, List<PrefabBatchPart>> sectorEntry
+                         in materialEntry.Value)
                 {
-                    PrefabBatchPart part = parts[i];
-                    if (part.instances.Count == 0)
-                        continue;
+                    Vector3 sectorOrigin = new Vector3(
+                        sectorEntry.Key.x * S,
+                        0f,
+                        sectorEntry.Key.y * S);
 
-                    Mesh mesh = new Mesh
+                    List<PrefabBatchPart> parts = sectorEntry.Value;
+                    for (int i = 0; i < parts.Count; i++)
                     {
-                        name = "prefab_batch_" + SafeMeshName(entry.Key.name) + "_" + i,
-                        indexFormat = IndexFormat.UInt16
-                    };
-                    mesh.CombineMeshes(part.instances.ToArray(), true, true, false);
-                    mesh.RecalculateBounds();
+                        PrefabBatchPart part = parts[i];
+                        if (part.instances.Count == 0)
+                            continue;
 
-                    if (mesh.vertexCount == 0)
-                    {
-                        Object.DestroyImmediate(mesh);
-                        continue;
+                        string meshName = "prefab_batch_" +
+                            SafeMeshName(materialEntry.Key.name) + "_" +
+                            sectorEntry.Key.x + "_" + sectorEntry.Key.y + "_" + i;
+                        Mesh mesh = new Mesh
+                        {
+                            name = meshName,
+                            indexFormat = IndexFormat.UInt16
+                        };
+                        mesh.CombineMeshes(part.instances.ToArray(), true, true, false);
+                        mesh.RecalculateBounds();
+
+                        if (mesh.vertexCount == 0)
+                        {
+                            Object.DestroyImmediate(mesh);
+                            continue;
+                        }
+
+                        view.meshes.Add(mesh);
+                        GameObject batch = new GameObject(mesh.name);
+                        batch.transform.SetParent(root, false);
+                        batch.transform.localPosition = sectorOrigin;
+                        batch.isStatic = true;
+                        batch.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        batch.AddComponent<MeshRenderer>().sharedMaterial = materialEntry.Key;
                     }
-
-                    view.meshes.Add(mesh);
-                    GameObject batch = new GameObject(mesh.name);
-                    batch.transform.SetParent(root, false);
-                    batch.isStatic = true;
-                    batch.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    batch.AddComponent<MeshRenderer>().sharedMaterial = entry.Key;
                 }
             }
         }
