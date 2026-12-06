@@ -256,5 +256,6 @@ namespace NeonCity
         void OnDestroy()
         {
             ReleaseSpawnAnchor(true);
-        }    }
+        }
+    }
 }
