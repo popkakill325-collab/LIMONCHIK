@@ -62,6 +62,64 @@ namespace NeonCity
             addressLookup = lookup;
         }
 
+        /// <summary>Checks serialized manifest data before the runtime streamer starts loading content.</summary>
+        public bool TryValidate(out string error)
+        {
+            if (maxChunkX < minChunkX || maxChunkZ < minChunkZ)
+            {
+                error = "Chunk bounds are inverted.";
+                return false;
+            }
+
+            if (chunks == null || chunks.Length == 0)
+            {
+                error = "The manifest contains no chunk entries.";
+                return false;
+            }
+
+            var coordinates = new HashSet<Vector2Int>();
+            var addresses = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < chunks.Length; i++)
+            {
+                BakedChunkEntry entry = chunks[i];
+                if (entry == null)
+                {
+                    error = "Chunk entry " + i + " is null.";
+                    return false;
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.address))
+                {
+                    error = "Chunk entry " + i + " has an empty Addressables address.";
+                    return false;
+                }
+
+                Vector2Int coordinate = entry.coordinate;
+                if (coordinate.x < minChunkX || coordinate.x > maxChunkX ||
+                    coordinate.y < minChunkZ || coordinate.y > maxChunkZ)
+                {
+                    error = "Chunk " + coordinate + " is outside the manifest bounds.";
+                    return false;
+                }
+
+                if (!coordinates.Add(coordinate))
+                {
+                    error = "Duplicate chunk coordinate: " + coordinate + ".";
+                    return false;
+                }
+
+                if (!addresses.Add(entry.address))
+                {
+                    error = "Duplicate Addressables address: " + entry.address + ".";
+                    return false;
+                }
+            }
+
+            error = null;
+            return true;
+        }
+
         public bool Contains(int chunkX, int chunkZ)
         {
             return chunkX >= minChunkX && chunkX <= maxChunkX &&

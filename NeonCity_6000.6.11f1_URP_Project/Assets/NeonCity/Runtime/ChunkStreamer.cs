@@ -93,12 +93,21 @@ namespace NeonCity
                 return;
             }
 
-            if (config.bakedCity == null || config.bakedCity.chunks == null ||
-                config.bakedCity.chunks.Length == 0)
+            if (config.bakedCity == null)
             {
                 Debug.LogError(
-                    "ChunkStreamer: no baked city is assigned. Open Neon City > Bake City and bake a chunk region.",
+                    "ChunkStreamer: WorldConfig has no BakedCityManifest assigned. " +
+                    "Assign a valid baked manifest before starting gameplay.",
                     this);
+                enabled = false;
+                return;
+            }
+
+            if (!config.bakedCity.TryValidate(out string manifestError))
+            {
+                Debug.LogError(
+                    "ChunkStreamer: the assigned BakedCityManifest is invalid: " + manifestError,
+                    config.bakedCity);
                 enabled = false;
                 return;
             }
