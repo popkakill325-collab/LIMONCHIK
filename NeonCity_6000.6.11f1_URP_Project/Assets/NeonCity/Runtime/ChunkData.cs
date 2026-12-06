@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace NeonCity
@@ -50,6 +51,7 @@ namespace NeonCity
     [Serializable]
     public struct ShopPointData
     {
+        public string shopId;
         public Vector3 position;
         public Vector3 approachDirection;
         public int storefrontType;
@@ -88,8 +90,15 @@ namespace NeonCity
             else
                 approachDirection.Normalize();
 
+            string stableId = Hash128.Compute(
+                cx.ToString(CultureInfo.InvariantCulture) + "|" +
+                cz.ToString(CultureInfo.InvariantCulture) + "|" +
+                position.x.ToString("R", CultureInfo.InvariantCulture) + "|" +
+                position.z.ToString("R", CultureInfo.InvariantCulture)).ToString();
+
             shops.Add(new ShopPointData
             {
+                shopId = stableId,
                 position = position,
                 approachDirection = approachDirection,
                 storefrontType = storefrontType,

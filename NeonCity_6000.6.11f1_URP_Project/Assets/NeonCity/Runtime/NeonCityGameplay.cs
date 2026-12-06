@@ -22,6 +22,7 @@ namespace NeonCity
         public bool HasNearbyShop { get; private set; }
         public Vector3 NearbyShopPosition { get; private set; }
         public Vector3 NearbyShopApproachDirection { get; private set; } = Vector3.forward;
+        public string NearbyShopId { get; private set; }
         public int NearbyShopType { get; private set; }
         public DistrictType NearbyShopDistrict { get; private set; } = DistrictType.Residential;
 
@@ -29,7 +30,7 @@ namespace NeonCity
         /// Fires only when the nearby shop changes or enters/leaves interaction range.
         /// Direction points from the entrance toward the storefront.
         /// </summary>
-        public event Action<bool, Vector3, Vector3, int, DistrictType> ShopProximityChanged;
+        public event Action<bool, string, Vector3, Vector3, int, DistrictType> ShopProximityChanged;
 
         ChunkView nearbyShopOwner;
         float shopScanTimer;
@@ -101,6 +102,7 @@ namespace NeonCity
                 config.shopInteractionDistance,
                 out Vector3 position,
                 out Vector3 approachDirection,
+                out string shopId,
                 out int storefrontType,
                 out DistrictType district,
                 out ChunkView owner);
@@ -114,6 +116,7 @@ namespace NeonCity
             bool changed = !HasNearbyShop ||
                            nearbyShopOwner != owner ||
                            (NearbyShopPosition - position).sqrMagnitude > 0.04f ||
+                           !string.Equals(NearbyShopId, shopId, StringComparison.Ordinal) ||
                            NearbyShopType != storefrontType ||
                            NearbyShopDistrict != district;
 
@@ -124,6 +127,7 @@ namespace NeonCity
             nearbyShopOwner = owner;
             NearbyShopPosition = position;
             NearbyShopApproachDirection = approachDirection;
+            NearbyShopId = shopId;
             NearbyShopType = storefrontType;
             NearbyShopDistrict = district;
             RaiseShopProximityChanged(true);
@@ -145,6 +149,7 @@ namespace NeonCity
             {
                 ShopProximityChanged?.Invoke(
                     available,
+                    NearbyShopId,
                     NearbyShopPosition,
                     NearbyShopApproachDirection,
                     NearbyShopType,
@@ -157,11 +162,13 @@ namespace NeonCity
         }
 
         public bool TryGetNearbyShop(
+            out string shopId,
             out Vector3 position,
             out Vector3 approachDirection,
             out int storefrontType,
             out DistrictType district)
         {
+            shopId = NearbyShopId;
             position = NearbyShopPosition;
             approachDirection = NearbyShopApproachDirection;
             storefrontType = NearbyShopType;

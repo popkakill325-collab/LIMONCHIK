@@ -207,8 +207,25 @@ namespace NeonCity
             out DistrictType district,
             out ChunkView owner)
         {
+            return TryGetNearestShop(
+                worldPosition, maxDistance,
+                out shopWorldPosition, out approachDirection, out _, out storefrontType,
+                out district, out owner);
+        }
+
+        public bool TryGetNearestShop(
+            Vector3 worldPosition,
+            float maxDistance,
+            out Vector3 shopWorldPosition,
+            out Vector3 approachDirection,
+            out string shopId,
+            out int storefrontType,
+            out DistrictType district,
+            out ChunkView owner)
+        {
             shopWorldPosition = Vector3.zero;
             approachDirection = Vector3.forward;
+            shopId = null;
             storefrontType = 0;
             district = DistrictType.Residential;
             owner = null;
@@ -251,6 +268,7 @@ namespace NeonCity
 
             shopWorldPosition = transform.TransformPoint(bestShop.position);
             approachDirection = transform.TransformDirection(bestShop.approachDirection).normalized;
+            shopId = bestShop.shopId;
             storefrontType = bestShop.storefrontType;
             district = bestShop.district;
             return true;

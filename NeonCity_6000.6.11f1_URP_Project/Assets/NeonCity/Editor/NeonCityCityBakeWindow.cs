@@ -969,6 +969,7 @@ namespace NeonCity.Editor
             builder.Append("shops:").Append(data.shops.Count).Append('|');
             foreach (ShopPointData shop in data.shops)
             {
+                builder.Append(shop.shopId).Append('|');
                 AppendVector3(builder, shop.position);
                 AppendVector3(builder, shop.approachDirection);
                 builder.Append(shop.storefrontType).Append('|')

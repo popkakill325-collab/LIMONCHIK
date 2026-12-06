@@ -137,7 +137,8 @@ namespace NeonCity
                     return false;
                 }
 
-                if (shop.storefrontType < 0 || shop.storefrontType > 7 ||
+                if (string.IsNullOrWhiteSpace(shop.shopId) ||
+                    shop.storefrontType < 0 || shop.storefrontType > 7 ||
                     !Enum.IsDefined(typeof(DistrictType), shop.district) ||
                     !IsFinite(approach.x) || !IsFinite(approach.y) || !IsFinite(approach.z) ||
                     Mathf.Abs(approach.y) > 0.01f ||
