@@ -32,7 +32,6 @@ namespace NeonCity
         /// </summary>
         public event Action<bool, string, Vector3, Vector3, int, DistrictType> ShopProximityChanged;
 
-        ChunkView nearbyShopOwner;
         float shopScanTimer;
         GameObject spawnAnchor;
         Transform previousStreamingTarget;
@@ -100,9 +99,11 @@ namespace NeonCity
 
         void UpdateShopProximity()
         {
+            float detectionDistance = config.shopInteractionDistance +
+                                     (HasNearbyShop ? config.shopExitHysteresis : 0f);
             bool found = streamer.TryGetNearestShop(
                 Car.transform.position,
-                config.shopInteractionDistance,
+                detectionDistance,
                 out Vector3 position,
                 out Vector3 approachDirection,
                 out string shopId,
@@ -117,9 +118,8 @@ namespace NeonCity
             }
 
             bool changed = !HasNearbyShop ||
-                           nearbyShopOwner != owner ||
-                           (NearbyShopPosition - position).sqrMagnitude > 0.04f ||
                            !string.Equals(NearbyShopId, shopId, StringComparison.Ordinal) ||
+                           (NearbyShopPosition - position).sqrMagnitude > 0.04f ||
                            NearbyShopType != storefrontType ||
                            NearbyShopDistrict != district;
 
@@ -127,7 +127,6 @@ namespace NeonCity
                 return;
 
             HasNearbyShop = true;
-            nearbyShopOwner = owner;
             NearbyShopPosition = position;
             NearbyShopApproachDirection = approachDirection;
             NearbyShopId = shopId;
@@ -142,7 +141,6 @@ namespace NeonCity
                 return;
 
             HasNearbyShop = false;
-            nearbyShopOwner = null;
             RaiseShopProximityChanged(false);
         }
 
