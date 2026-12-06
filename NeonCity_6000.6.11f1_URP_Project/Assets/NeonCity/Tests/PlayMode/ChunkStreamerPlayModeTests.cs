@@ -144,6 +144,18 @@ namespace NeonCity.Tests
                 Assert.That(streamer.Chunks.ContainsKey(coordinate), Is.True,
                     "Initial preload is missing chunk " + coordinate + ".");
 
+            Debug.Log("[ChunkStreamer CI] CHECKPOINT 2A/6: changing the streaming target without moving the player.");
+            GameObject handoffTarget = new GameObject("Streaming Target Handoff Test");
+            handoffTarget.transform.position = streamer.transform.TransformPoint(
+                new Vector3(50f, 0f, -50f));
+            streamer.target = handoffTarget.transform;
+            yield return new WaitForSeconds(1f);
+
+            Assert.That(streamer.LoadedChunkCount, Is.EqualTo(initialRegion.Count),
+                "Changing target references inside the same chunk must not be interpreted as high-speed movement or trigger directional prefetch.");
+
+            Debug.Log("[ChunkStreamer CI] PASS 2A/6: target handoff did not create false directional prefetch.");
+
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 3/6: validating render meshes, collision meshes and chunk metadata.");
             int totalRoadSegments = 0;
             foreach (KeyValuePair<Vector2Int, ChunkView> pair in streamer.Chunks)

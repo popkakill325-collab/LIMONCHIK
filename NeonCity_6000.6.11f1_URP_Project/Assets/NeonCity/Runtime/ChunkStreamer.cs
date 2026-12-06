@@ -55,6 +55,7 @@ namespace NeonCity
         [Min(0f)] public float prefetchSpeedThreshold = 18f;
         [Range(0, 2)] public int directionalPrefetchRings = 1;
 
+        Transform previousTarget;
         Vector3 previousTargetLocalPosition;
         bool hasPreviousTargetPosition;
 
@@ -153,12 +154,24 @@ namespace NeonCity
 
             Vector3 position = target.position;
             Vector3 localPosition = transform.InverseTransformPoint(position);
-            Vector3 displacement = hasPreviousTargetPosition
+            bool targetChanged = previousTarget != target;
+            Vector3 displacement = hasPreviousTargetPosition && !targetChanged
                 ? localPosition - previousTargetLocalPosition
                 : Vector3.zero;
 
+            previousTarget = target;
             previousTargetLocalPosition = localPosition;
             hasPreviousTargetPosition = true;
+
+            if (targetChanged)
+            {
+                // A gameplay handoff (explorer camera -> player car) is not movement.
+                // Reset velocity history so the new target does not trigger a false
+                // high-speed prefetch in an arbitrary direction.
+                previousMovingFast = false;
+                hasPreviousDirection = false;
+                needsSchedule = true;
+            }
 
             float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
             // Chunk offsets are expressed in the streamer's local X/Z grid. Keep
@@ -500,6 +513,7 @@ namespace NeonCity
             busy = false;
             preloading = false;
             needsSchedule = true;
+            previousTarget = null;
             hasPreviousTargetPosition = false;
             hasPreviousChunkCenter = false;
             hasPreviousDirection = false;
