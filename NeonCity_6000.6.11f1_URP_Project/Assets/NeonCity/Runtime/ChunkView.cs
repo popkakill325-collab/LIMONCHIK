@@ -17,6 +17,12 @@ namespace NeonCity
         public BlockData[] districtBlocks = new BlockData[0];
         public string contentHash;
 
+        public bool HasMatchingContentHash(string expectedContentHash)
+        {
+            return !string.IsNullOrWhiteSpace(expectedContentHash) &&
+                   string.Equals(contentHash, expectedContentHash, StringComparison.Ordinal);
+        }
+
         public bool TryValidate(int expectedCx, int expectedCz, out string error)
         {
             if (cx != expectedCx || cz != expectedCz)

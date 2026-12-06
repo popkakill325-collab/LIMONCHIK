@@ -1262,24 +1262,28 @@ namespace NeonCity.Editor
 
         static HashSet<string> CollectSharedDependencyGuids(
             List<string> prefabPaths,
-            string buildRoot)
+            string contentRoot)
         {
-            HashSet<string> guids = new HashSet<string>();
-            string chunksPrefix = buildRoot + "/Chunks/";
-            string meshesPrefix = buildRoot + "/Meshes/";
+            var dependencyUsageCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            string normalizedContentRoot = string.IsNullOrWhiteSpace(contentRoot)
+                ? string.Empty
+                : contentRoot.Replace('\\\\', '/').TrimEnd('/') + "/";
 
             foreach (string prefabPath in prefabPaths)
             {
+                var prefabDependencyGuids = new HashSet<string>(StringComparer.Ordinal);
                 string[] dependencies = AssetDatabase.GetDependencies(prefabPath, true);
                 foreach (string dependencyPath in dependencies)
                 {
                     if (string.IsNullOrEmpty(dependencyPath) ||
-                        !dependencyPath.StartsWith("Assets/", StringComparison.Ordinal) ||
-                        dependencyPath.StartsWith(chunksPrefix, StringComparison.Ordinal) ||
-                        dependencyPath.StartsWith(meshesPrefix, StringComparison.Ordinal))
+                        !dependencyPath.StartsWith("Assets/", StringComparison.Ordinal))
                         continue;
 
-                    string extension = Path.GetExtension(dependencyPath).ToLowerInvariant();
+                    string normalizedDependencyPath = dependencyPath.Replace('\\\\', '/');
+                    if (IsGeneratedChunkContentPath(normalizedDependencyPath, normalizedContentRoot))
+                        continue;
+
+                    string extension = Path.GetExtension(normalizedDependencyPath).ToLowerInvariant();
                     if (extension == ".cs" || extension == ".asmdef" || extension == ".dll")
                         continue;
 
@@ -1289,11 +1293,41 @@ namespace NeonCity.Editor
 
                     string guid = AssetDatabase.AssetPathToGUID(dependencyPath);
                     if (!string.IsNullOrEmpty(guid))
-                        guids.Add(guid);
+                        prefabDependencyGuids.Add(guid);
+                }
+
+                // Count each dependency once per chunk prefab, even when several
+                // components in the same prefab reference the same asset.
+                foreach (string guid in prefabDependencyGuids)
+                {
+                    dependencyUsageCounts.TryGetValue(guid, out int usageCount);
+                    dependencyUsageCounts[guid] = usageCount + 1;
                 }
             }
 
-            return guids;
+            var sharedGuids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, int> dependency in dependencyUsageCounts)
+            {
+                if (dependency.Value > 1)
+                    sharedGuids.Add(dependency.Key);
+            }
+
+            return sharedGuids;
+        }
+
+        static bool IsGeneratedChunkContentPath(string dependencyPath, string contentRootPrefix)
+        {
+            if (string.IsNullOrEmpty(contentRootPrefix) ||
+                !dependencyPath.StartsWith(contentRootPrefix, StringComparison.Ordinal))
+                return false;
+
+            string relativePath = dependencyPath.Substring(contentRootPrefix.Length);
+            int separator = relativePath.IndexOf('/');
+            string topLevelFolder = separator >= 0
+                ? relativePath.Substring(0, separator)
+                : relativePath;
+
+            return topLevelFolder.StartsWith("Chunk_", StringComparison.Ordinal);
         }
 
         static void RegisterSharedDependencies(

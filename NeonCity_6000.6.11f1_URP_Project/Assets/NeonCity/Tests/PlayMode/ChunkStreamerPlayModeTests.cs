@@ -60,7 +60,7 @@ namespace NeonCity.Tests
             Assert.That(playerCamera.transform.IsChildOf(gameplay.Car.transform), Is.True,
                 "The active main camera must belong to the spawned player vehicle.");
 
-            PlayerInput playerInput = gameplay.Car.GetComponent<PlayerInput>();
+            PlayerInput playerInput = gameplay.Car.GetComponentInChildren<PlayerInput>(true);
             Assert.That(playerInput, Is.Not.Null, "The player car must have its Input System PlayerInput component.");
             Assert.That(playerInput.actions, Is.Not.Null, "The player car must have its input action asset.");
             Assert.That(playerInput.currentActionMap, Is.Not.Null, "The player car must enable its default action map.");

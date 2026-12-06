@@ -413,6 +413,12 @@ namespace NeonCity.Editor
                     throw new InvalidOperationException(
                         "Bake cache prefab has no ChunkView for " + chunk.address + ".");
 
+                if (!view.HasMatchingContentHash(chunk.contentHash))
+                    throw new InvalidOperationException(
+                        "Bake cache prefab content hash does not match its manifest entry for " +
+                        chunk.address + ". Manifest='" + chunk.contentHash +
+                        "', prefab='" + view.contentHash + "'.");
+
                 if (!view.TryValidate(chunk.coordinate.x, chunk.coordinate.y, out string chunkError))
                     throw new InvalidOperationException(
                         "Bake cache prefab has invalid road metadata for " + chunk.address +
