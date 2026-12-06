@@ -41,6 +41,10 @@ namespace NeonCity.Editor
                 repositoryRoot, "build", "StandaloneLinux64", "NeonCity");
             string playerPath = Path.Combine(buildDirectory, "NeonCity.x86_64");
 
+            if (!PlayerSettings.bakeCollisionMeshes)
+                throw new InvalidOperationException(
+                    "Player Settings > Optimization > Prebake Collision Meshes must be enabled for static city collision.");
+
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
                 throw new InvalidOperationException(
                     "GameCI must activate StandaloneLinux64 before calling the CI build method.");
