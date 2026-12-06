@@ -15,13 +15,15 @@
 ## Структура
 
 - `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Runtime/` — игровые runtime-системы.
-- `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/` — оставшиеся Unity-тесты.
+- `NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/Tests/` — Unity-тесты.
 - `.github/workflows/unity-compile.yml` — проверка Unity-проекта.
 
 ## Подготовка города
 
-Геометрия города и чанки создаются через **Neon City → Bake City** в Unity Editor. Сгенерированные данные не являются исходным кодом и не должны заменять исходные ассеты или настройки проекта.
+Геометрия города и чанки создаются через **Neon City → Bake City** в Unity Editor.
+
+Целевая архитектура генерации и стриминга описана в [World Generation Guide](Docs/WORLD_GENERATION_GUIDE.md).
 
 ## Правила проекта
 
-Перед изменениями кода, ассетов, CI или настроек прочитай [AGENTS.md](AGENTS.md). Он фиксирует архитектурные ограничения, требования к воспроизводимости и правила проверки производительности.
+Перед изменениями кода, ассетов, CI или настроек прочитай [AGENTS.md](AGENTS.md).
