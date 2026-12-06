@@ -9,6 +9,7 @@ on:
       - main
       - work/neoncity-jp-unified
       - fix/world-units-96m
+      - work/world-streaming-runtime-integrity-2026-12-06
     # Unity CI is expensive: skip documentation, archive and repository-only changes.
     # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
     paths:
