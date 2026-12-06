@@ -68,7 +68,7 @@ namespace NeonCity.Tests
             repeated.AddShopPoint(entrance, 3, DistrictType.Downtown, Vector3.forward);
             otherWorld.AddShopPoint(entrance, 3, DistrictType.Downtown, Vector3.forward);
 
-            Assert.That(first.shops, Has.Length.EqualTo(1));
+            Assert.That(first.shops.Count, Is.EqualTo(1));
             Assert.That(first.shops[0].shopId, Is.EqualTo(repeated.shops[0].shopId));
             Assert.That(first.shops[0].shopId, Is.Not.EqualTo(otherWorld.shops[0].shopId));
             Assert.That(first.shops[0].approachDirection.sqrMagnitude, Is.EqualTo(1f).Within(0.0001f));
