@@ -989,6 +989,81 @@ namespace NeonCity
             "#c0392b", "#2e6fb7", "#d9d9e0", "#2a9d8f", "#d98a2b"
         };
 
+        void BuildLamp(PropData prop)
+        {
+            Vector3 position = prop.pos;
+            Quaternion rotation = Quaternion.Euler(0f, prop.yaw, 0f);
+            Vector3 forward = rotation * Vector3.forward;
+            Vector3 right = rotation * Vector3.right;
+
+            MeshBuilder Pole(string key, string color) =>
+                L("lamp_" + key, () => cfg.Flat("lamp_" + key, color)).mb;
+            MeshBuilder Light(string key, string color) =>
+                L("lamp_" + key, () => cfg.Flat("lamp_" + key, color)).mb;
+
+            switch (prop.district)
+            {
+                case DistrictType.Downtown:
+                case DistrictType.Commercial:
+                {
+                    MeshBuilder pole = Pole("urban_pole", "#3b4658");
+                    MeshBuilder arm = Pole("urban_arm", "#4a5668");
+                    MeshBuilder light = Light("urban_led", "#f7e8b3");
+
+                    pole.Box(position.x, position.y, position.z, .14f, 4.25f, .14f, prop.yaw);
+                    Vector3 head = position + forward * .78f + Vector3.up * 4.12f;
+                    arm.Box(position.x, position.y + 3.95f, position.z,
+                        .12f, .12f, 1.55f, prop.yaw);
+                    light.Box(head.x, head.y, head.z, .64f, .12f, .36f, prop.yaw);
+                    light.Box(head.x, head.y - .1f, head.z,
+                        .46f, .08f, .24f, prop.yaw);
+                    break;
+                }
+
+                case DistrictType.Industrial:
+                {
+                    MeshBuilder pole = Pole("industrial_pole", "#68727b");
+                    MeshBuilder arm = Pole("industrial_arm", "#59636d");
+                    MeshBuilder light = Light("industrial_flood", "#f3d987");
+                    MeshBuilder safety = Pole("industrial_safety", "#d5a23f");
+
+                    pole.Box(position.x, position.y, position.z, .2f, 5.25f, .2f, prop.yaw);
+                    arm.Box(position.x, position.y + 5.0f, position.z,
+                        2.5f, .16f, .16f, prop.yaw);
+                    Vector3 left = position - right * .78f + Vector3.up * 5.0f;
+                    Vector3 rightHead = position + right * .78f + Vector3.up * 5.0f;
+                    light.Box(left.x, left.y, left.z, .7f, .26f, .5f, prop.yaw);
+                    light.Box(rightHead.x, rightHead.y, rightHead.z, .7f, .26f, .5f, prop.yaw);
+                    safety.Box(position.x, position.y + .5f, position.z,
+                        .205f, .42f, .205f, prop.yaw);
+                    break;
+                }
+
+                default:
+                {
+                    bool greenBelt = prop.district == DistrictType.GreenBelt;
+                    string poleColor = greenBelt || prop.district == DistrictType.Suburban
+                        ? "#665747" : "#4d5364";
+                    MeshBuilder pole = Pole("classic_pole_" + prop.district, poleColor);
+                    MeshBuilder head = Light(
+                        "classic_head_" + prop.district,
+                        greenBelt ? "#f5e4ad" : "#ffe9b7");
+
+                    float height = greenBelt || prop.district == DistrictType.Suburban ? 3.25f : 3.5f;
+                    pole.Box(position.x, position.y, position.z,
+                        .16f, height, .16f, prop.yaw);
+                    Vector3 lampPosition = position + forward * .34f + Vector3.up * (height - .12f);
+                    pole.Box(position.x, position.y + height - .35f, position.z,
+                        .12f, .12f, .78f, prop.yaw);
+                    head.Box(lampPosition.x, lampPosition.y, lampPosition.z,
+                        .52f, .42f, .52f, prop.yaw);
+                    head.Pyramid(lampPosition.x, lampPosition.y + .36f, lampPosition.z,
+                        .56f, .56f, .22f, prop.yaw);
+                    break;
+                }
+            }
+        }
+
         void BuildProp(PropData prop)
         {
             int kindIndex = (int)prop.kind;
@@ -1026,8 +1101,7 @@ namespace NeonCity
             switch (prop.kind)
             {
                 case PropKind.Lamp:
-                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, 0.16f, 3f, 0.16f);
-                    M("p_light", "#ffe9a0").Box(p.x, p.y + 3f, p.z, 0.6f, 0.16f, 0.32f);
+                    BuildLamp(prop);
                     break;
 
                 case PropKind.Hydrant:
