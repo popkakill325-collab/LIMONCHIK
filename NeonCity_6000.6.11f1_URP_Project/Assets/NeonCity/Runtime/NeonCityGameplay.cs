@@ -38,6 +38,7 @@ namespace NeonCity
         public float PlayerSpeed { get; private set; }
         public bool CanInteractWithNearbyShop =>
             HasNearbyShop && config != null &&
+            NearbyShopDistance <= config.shopInteractionDistance &&
             PlayerSpeed <= config.shopMaxInteractionSpeed;
 
         Rigidbody playerBody;
@@ -105,6 +106,7 @@ namespace NeonCity
             }
 
             UpdatePlayerSpeed();
+            RefreshNearbyShopDistance();
 
             shopScanTimer -= Time.unscaledDeltaTime;
             if (shopScanTimer <= 0f)
@@ -174,21 +176,44 @@ namespace NeonCity
 #endif
         }
 
+        void RefreshNearbyShopDistance()
+        {
+            if (!HasNearbyShop || Car == null || streamer == null)
+            {
+                if (!HasNearbyShop)
+                    NearbyShopDistance = float.PositiveInfinity;
+                return;
+            }
+
+            float distance = Vector3.ProjectOnPlane(
+                NearbyShopPosition - Car.transform.position,
+                streamer.transform.up).magnitude;
+            NearbyShopDistance = !float.IsNaN(distance) && !float.IsInfinity(distance)
+                ? distance
+                : float.PositiveInfinity;
+        }
+
         /// <summary>
         /// Requests entry into the currently selected shop. The caller should use
         /// CanInteractWithNearbyShop to show or disable its interaction control.
         /// </summary>
         public bool TryRequestNearbyShopInteraction()
         {
-            if (!CanInteractWithNearbyShop ||
-                string.IsNullOrWhiteSpace(NearbyShopId) ||
-                ShopInteractionRequested == null ||
-                streamer == null || Car == null)
+            if (streamer == null || Car == null || config == null)
                 return false;
 
-            // Revalidate at the moment of input: the owning chunk may have been
-            // unloaded after the last throttled HUD proximity scan.
-            float detectionDistance = config.shopInteractionDistance + config.shopExitHysteresis;
+            UpdatePlayerSpeed();
+            RefreshNearbyShopDistance();
+            UpdateShopInteractionReadiness();
+
+            if (!CanInteractWithNearbyShop ||
+                string.IsNullOrWhiteSpace(NearbyShopId) ||
+                ShopInteractionRequested == null)
+                return false;
+
+            // Hysteresis preserves prompt stability only. The actual input must
+            // still be inside the configured interaction radius.
+            float detectionDistance = config.shopInteractionDistance;
             bool stillAvailable = streamer.TryGetNearestShop(
                 Car.transform.position,
                 detectionDistance,
@@ -268,11 +293,14 @@ namespace NeonCity
         void ClearNearbyShop()
         {
             if (!HasNearbyShop)
+            {
+                NearbyShopDistance = float.PositiveInfinity;
                 return;
+            }
 
             HasNearbyShop = false;
-            RaiseShopProximityChanged(false);
             NearbyShopDistance = float.PositiveInfinity;
+            RaiseShopProximityChanged(false);
         }
 
         void RaiseShopProximityChanged(bool available)

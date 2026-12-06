@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Reflection;
 using NeonCity;
 using NUnit.Framework;
 using UnityEngine;
@@ -25,10 +27,7 @@ namespace NeonCity.Tests
             try
             {
                 ChunkView view = gameObject.AddComponent<ChunkView>();
-                view.cx = 2;
-                view.cz = -1;
-                view.roadSegments = CreateRoads(2, -1);
-                view.shopPoints = System.Array.Empty<Vector3>();
+                ConfigureValidChunkView(view, 2, -1);
 
                 Assert.That(view.TryValidate(2, -1, out string error), Is.True, error);
             }
@@ -45,11 +44,8 @@ namespace NeonCity.Tests
             try
             {
                 ChunkView view = gameObject.AddComponent<ChunkView>();
-                view.cx = 0;
-                view.cz = 0;
-                view.roadSegments = CreateRoads(0, 0);
+                ConfigureValidChunkView(view, 0, 0);
                 view.roadSegments[0].to -= 1f;
-                view.shopPoints = System.Array.Empty<Vector3>();
 
                 Assert.That(view.TryValidate(0, 0, out string error), Is.False);
                 Assert.That(error, Does.Contain("chunk boundaries"));
@@ -60,19 +56,133 @@ namespace NeonCity.Tests
             }
         }
 
-        static RoadLine[] CreateRoads(int cx, int cz)
+        [Test]
+        public void ChunkDataShopIdIsStableWithinAWorldAndChangesWithWorldSeed()
         {
-            float minX = cx * WorldMath.CH;
-            float maxX = (cx + 1) * WorldMath.CH;
-            float minZ = cz * WorldMath.CH;
-            float maxZ = (cz + 1) * WorldMath.CH;
-            return new[]
+            Vector3 entrance = new Vector3(12.25f, 0f, -30.5f);
+            ChunkData first = new ChunkData(2, -1, 12345);
+            ChunkData repeated = new ChunkData(2, -1, 12345);
+            ChunkData otherWorld = new ChunkData(2, -1, 54321);
+
+            first.AddShopPoint(entrance, 3, DistrictType.Downtown, Vector3.forward * 4f);
+            repeated.AddShopPoint(entrance, 3, DistrictType.Downtown, Vector3.forward);
+            otherWorld.AddShopPoint(entrance, 3, DistrictType.Downtown, Vector3.forward);
+
+            Assert.That(first.shops, Has.Length.EqualTo(1));
+            Assert.That(first.shops[0].shopId, Is.EqualTo(repeated.shops[0].shopId));
+            Assert.That(first.shops[0].shopId, Is.Not.EqualTo(otherWorld.shops[0].shopId));
+            Assert.That(first.shops[0].approachDirection.sqrMagnitude, Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void ChunkViewRejectsDuplicateShopIds()
+        {
+            GameObject gameObject = new GameObject("ChunkView Duplicate Shop Test");
+            try
             {
-                new RoadLine { alongZ = true, pos = minX, halfW = 8f, from = minZ, to = maxZ },
-                new RoadLine { alongZ = true, pos = minX + 48f, halfW = 4.4f, from = minZ, to = maxZ },
-                new RoadLine { alongZ = false, pos = minZ, halfW = 8f, from = minX, to = maxX },
-                new RoadLine { alongZ = false, pos = minZ + 48f, halfW = 4.4f, from = minX, to = maxX }
-            };
+                ChunkView view = gameObject.AddComponent<ChunkView>();
+                ConfigureValidChunkView(view, 0, 0);
+                ShopPointData shop = ValidShop("duplicate-shop", 20f, 20f);
+                view.shops = new[] { shop, shop };
+
+                Assert.That(view.TryValidate(0, 0, out string error), Is.False);
+                Assert.That(error, Does.Contain("duplicate/missing ID"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void ChunkViewRejectsInvalidShopApproachDirection()
+        {
+            GameObject gameObject = new GameObject("ChunkView Invalid Shop Direction Test");
+            try
+            {
+                ChunkView view = gameObject.AddComponent<ChunkView>();
+                ConfigureValidChunkView(view, 0, 0);
+                ShopPointData shop = ValidShop("invalid-direction", 20f, 20f);
+                shop.approachDirection = Vector3.zero;
+                view.shops = new[] { shop };
+
+                Assert.That(view.TryValidate(0, 0, out string error), Is.False);
+                Assert.That(error, Does.Contain("approach direction"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void NearestShopTieResolutionCannotDriftTowardFartherCandidates()
+        {
+            GameObject streamerObject = new GameObject("Nearest Shop Test Streamer");
+            GameObject chunkObject = new GameObject("Nearest Shop Test Chunk");
+            try
+            {
+                streamerObject.SetActive(false);
+                ChunkStreamer streamer = streamerObject.AddComponent<ChunkStreamer>();
+
+                FieldInfo initializedField = typeof(ChunkStreamer).GetField(
+                    "initialized", BindingFlags.Instance | BindingFlags.NonPublic);
+                FieldInfo chunksField = typeof(ChunkStreamer).GetField(
+                    "chunks", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(initializedField, Is.Not.Null);
+                Assert.That(chunksField, Is.Not.Null);
+                initializedField.SetValue(streamer, true);
+
+                var chunks = (Dictionary<Vector2Int, ChunkView>)chunksField.GetValue(streamer);
+                ChunkView view = chunkObject.AddComponent<ChunkView>();
+                view.shops = new[]
+                {
+                    new ShopPointData
+                    {
+                        shopId = "z-nearest",
+                        position = Vector3.right,
+                        approachDirection = Vector3.forward,
+                        storefrontType = 1,
+                        district = DistrictType.Residential
+                    },
+                    new ShopPointData
+                    {
+                        shopId = "y-near-tie",
+                        position = Vector3.right * 1.000045f,
+                        approachDirection = Vector3.forward,
+                        storefrontType = 1,
+                        district = DistrictType.Residential
+                    },
+                    new ShopPointData
+                    {
+                        shopId = "a-outside-tie",
+                        position = Vector3.right * 1.00009f,
+                        approachDirection = Vector3.forward,
+                        storefrontType = 1,
+                        district = DistrictType.Residential
+                    }
+                };
+                chunks.Add(Vector2Int.zero, view);
+
+                bool found = streamer.TryGetNearestShop(
+                    Vector3.zero,
+                    2f,
+                    out Vector3 position,
+                    out _,
+                    out string shopId,
+                    out _,
+                    out _,
+                    out _);
+
+                Assert.That(found, Is.True);
+                Assert.That(shopId, Is.EqualTo("y-near-tie"));
+                Assert.That(position.x, Is.EqualTo(1.000045f).Within(0.000001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(streamerObject);
+                Object.DestroyImmediate(chunkObject);
+            }
         }
 
         [Test]
@@ -88,6 +198,83 @@ namespace NeonCity.Tests
             {
                 NoiseUtil.Seed = previousSeed;
             }
+        }
+
+        static void ConfigureValidChunkView(ChunkView view, int cx, int cz)
+        {
+            view.cx = cx;
+            view.cz = cz;
+            view.contentHash = "test-content";
+            view.roadSegments = CreateRoads(cx, cz);
+            view.shops = System.Array.Empty<ShopPointData>();
+            view.districtBlocks = CreateDistrictBlocks(cx, cz);
+        }
+
+        static RoadLine[] CreateRoads(int cx, int cz)
+        {
+            float minX = cx * WorldMath.CH;
+            float maxX = (cx + 1) * WorldMath.CH;
+            float minZ = cz * WorldMath.CH;
+            float maxZ = (cz + 1) * WorldMath.CH;
+            int verticalFirst = cx * 2;
+            int horizontalFirst = cz * 2;
+
+            return new[]
+            {
+                CreateRoad(true, minX, minZ, maxZ, verticalFirst),
+                CreateRoad(true, minX + 48f, minZ, maxZ, verticalFirst + 1),
+                CreateRoad(false, minZ, minX, maxX, horizontalFirst),
+                CreateRoad(false, minZ + 48f, minX, maxX, horizontalFirst + 1)
+            };
+        }
+
+        static RoadLine CreateRoad(bool alongZ, float position, float from, float to, int index)
+        {
+            return new RoadLine
+            {
+                alongZ = alongZ,
+                pos = position,
+                halfW = WorldMath.Rw(index),
+                from = from,
+                to = to,
+                roadClass = WorldMath.RoadType(index),
+                index = index
+            };
+        }
+
+        static BlockData[] CreateDistrictBlocks(int cx, int cz)
+        {
+            float minX = cx * WorldMath.CH;
+            float minZ = cz * WorldMath.CH;
+            return new[]
+            {
+                CreateDistrictBlock(minX + 4f, minZ + 4f),
+                CreateDistrictBlock(minX + 52f, minZ + 4f),
+                CreateDistrictBlock(minX + 4f, minZ + 52f),
+                CreateDistrictBlock(minX + 52f, minZ + 52f)
+            };
+        }
+
+        static BlockData CreateDistrictBlock(float x, float z)
+        {
+            return new BlockData
+            {
+                rect = new RectF(x, z, 40f, 40f),
+                density = 0.5f,
+                district = DistrictType.Residential
+            };
+        }
+
+        static ShopPointData ValidShop(string id, float localX, float localZ)
+        {
+            return new ShopPointData
+            {
+                shopId = id,
+                position = new Vector3(localX, 0f, localZ),
+                approachDirection = Vector3.forward,
+                storefrontType = 1,
+                district = DistrictType.Residential
+            };
         }
     }
 }

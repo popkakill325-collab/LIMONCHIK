@@ -96,26 +96,11 @@ namespace NeonCity
             {
                 for (int i = 0; i < carPrefabs.Length; i++)
                 {
-                    GameObject candidate = carPrefabs[i];
-                    if (candidate == null)
+                    if (!HasUsableVisualPrefab(carPrefabs[i]))
                         continue;
 
-                    Renderer[] candidateRenderers =
-                        candidate.GetComponentsInChildren<Renderer>(true);
-                    for (int r = 0; r < candidateRenderers.Length; r++)
-                    {
-                        Renderer candidateRenderer = candidateRenderers[r];
-                        if (candidateRenderer != null &&
-                            candidateRenderer.enabled &&
-                            candidateRenderer.gameObject.activeSelf)
-                        {
-                            hasValidCarPrefab = true;
-                            break;
-                        }
-                    }
-
-                    if (hasValidCarPrefab)
-                        break;
+                    hasValidCarPrefab = true;
+                    break;
                 }
             }
 
@@ -451,6 +436,40 @@ namespace NeonCity
         }
 
         // ------------------------------------------------------------ создание машины
+        static bool HasUsableVisualPrefab(GameObject candidate)
+        {
+            if (candidate == null)
+                return false;
+
+            Renderer[] renderers = candidate.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled)
+                    continue;
+
+                bool activeInPrefab = true;
+                for (Transform current = renderer.transform;
+                     current != null;
+                     current = current.parent)
+                {
+                    if (!current.gameObject.activeSelf)
+                    {
+                        activeInPrefab = false;
+                        break;
+                    }
+
+                    if (current == candidate.transform)
+                        break;
+                }
+
+                if (activeInPrefab)
+                    return true;
+            }
+
+            return false;
+        }
+
         TrafficCar Build()
         {
             if (carPrefabs == null || carPrefabs.Length == 0)
@@ -464,11 +483,11 @@ namespace NeonCity
             for (int i = 0; i < carPrefabs.Length; i++)
             {
                 GameObject candidate = carPrefabs[(startIndex + i) % carPrefabs.Length];
-                if (candidate != null)
-                {
-                    prefab = candidate;
-                    break;
-                }
+                if (!HasUsableVisualPrefab(candidate))
+                    continue;
+
+                prefab = candidate;
+                break;
             }
 
             if (prefab == null)

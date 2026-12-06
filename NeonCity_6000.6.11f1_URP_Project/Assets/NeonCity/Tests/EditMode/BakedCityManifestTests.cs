@@ -12,6 +12,7 @@ namespace NeonCity.Tests
         public void SetUp()
         {
             manifest = ScriptableObject.CreateInstance<BakedCityManifest>();
+            manifest.buildId = "test-build";
             manifest.minChunkX = -1;
             manifest.maxChunkX = 1;
             manifest.minChunkZ = 4;
@@ -87,7 +88,8 @@ namespace NeonCity.Tests
             return new BakedChunkEntry
             {
                 coordinate = new Vector2Int(x, z),
-                address = address
+                address = address,
+                contentHash = "hash_" + address
             };
         }
     }

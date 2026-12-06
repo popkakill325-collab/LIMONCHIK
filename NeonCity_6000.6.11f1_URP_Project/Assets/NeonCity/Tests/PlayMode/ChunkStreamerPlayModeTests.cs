@@ -269,12 +269,18 @@ namespace NeonCity.Tests
 
                 Assert.That(view.roadSegments, Is.Not.Null);
                 totalRoadSegments += view.roadSegments.Length;
-                Assert.That(view.shopPoints, Is.Not.Null);
-                foreach (Vector3 point in view.shopPoints)
+                Assert.That(view.shops, Is.Not.Null);
+                foreach (ShopPointData shop in view.shops)
                 {
+                    Vector3 point = shop.position;
+                    Vector3 approach = shop.approachDirection;
+                    Assert.That(string.IsNullOrWhiteSpace(shop.shopId), Is.False);
                     Assert.That(float.IsNaN(point.x) || float.IsInfinity(point.x), Is.False);
                     Assert.That(float.IsNaN(point.y) || float.IsInfinity(point.y), Is.False);
                     Assert.That(float.IsNaN(point.z) || float.IsInfinity(point.z), Is.False);
+                    Assert.That(float.IsNaN(approach.x) || float.IsInfinity(approach.x), Is.False);
+                    Assert.That(float.IsNaN(approach.y) || float.IsInfinity(approach.y), Is.False);
+                    Assert.That(float.IsNaN(approach.z) || float.IsInfinity(approach.z), Is.False);
                 }
             }
 

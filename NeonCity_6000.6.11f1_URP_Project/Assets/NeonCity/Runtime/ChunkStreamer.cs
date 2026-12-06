@@ -236,7 +236,13 @@ namespace NeonCity
                 return false;
 
             Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
-            float bestDistanceSq = maxDistance * maxDistance;
+            if (!IsFinite(localPosition.x) || !IsFinite(localPosition.z))
+                return false;
+
+            const float tieDistanceSquaredEpsilon = 0.0001f;
+            float maxDistanceSq = maxDistance * maxDistance;
+            float nearestDistanceSq = float.MaxValue;
+            float selectedDistanceSq = float.MaxValue;
             ShopPointData bestShop = default;
             bool found = false;
 
@@ -251,22 +257,42 @@ namespace NeonCity
                     ShopPointData candidate = view.shops[i];
                     float dx = candidate.position.x - localPosition.x;
                     float dz = candidate.position.z - localPosition.z;
-                    float distanceSq = dx * dx + dz * dz;
-
-                    if (distanceSq > bestDistanceSq)
+                    if (!IsFinite(dx) || !IsFinite(dz))
                         continue;
 
-                    // Dictionary iteration order is not a gameplay contract.
-                    // Stable IDs decide exact/near-equal ties so a prompt cannot
-                    // jump between storefronts on successive scans.
-                    if (found && Mathf.Abs(distanceSq - bestDistanceSq) <= 0.0001f &&
+                    float distanceSq = dx * dx + dz * dz;
+                    if (!IsFinite(distanceSq) || distanceSq > maxDistanceSq)
+                        continue;
+
+                    if (!found)
+                    {
+                        nearestDistanceSq = distanceSq;
+                        selectedDistanceSq = distanceSq;
+                        bestShop = candidate;
+                        owner = view;
+                        found = true;
+                        continue;
+                    }
+
+                    if (distanceSq < nearestDistanceSq)
+                        nearestDistanceSq = distanceSq;
+
+                    // Tie-breaking is relative to the true nearest distance,
+                    // never to the previously selected (possibly farther) shop.
+                    bool candidateWithinTie =
+                        distanceSq <= nearestDistanceSq + tieDistanceSquaredEpsilon;
+                    if (!candidateWithinTie)
+                        continue;
+
+                    bool selectedOutsideTie =
+                        selectedDistanceSq > nearestDistanceSq + tieDistanceSquaredEpsilon;
+                    if (!selectedOutsideTie &&
                         string.CompareOrdinal(candidate.shopId, bestShop.shopId) >= 0)
                         continue;
 
-                    bestDistanceSq = distanceSq;
                     bestShop = candidate;
+                    selectedDistanceSq = distanceSq;
                     owner = view;
-                    found = true;
                 }
             }
 
