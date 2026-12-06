@@ -14,7 +14,7 @@ namespace NeonCity
         const int MaxTrees = 300;
 
         readonly ChunkData data;
-        readonly Rng random;
+        Rng random;
 
         public ChunkGenerator(ChunkData chunkData)
         {
@@ -26,6 +26,20 @@ namespace NeonCity
         }
 
         int Ri(int min, int max) => random.Range(min, max);
+
+        static int BlockSeed(int blockX, int blockZ)
+        {
+            unchecked
+            {
+                // A stable independent stream per world block. Adding objects to one
+                // block cannot shift random choices in any other block or chunk.
+                int seed = NoiseUtil.Seed ^ (int)0x9E3779B9;
+                seed = (seed ^ blockX) * 16777619;
+                seed = (seed ^ blockZ) * 16777619;
+                seed ^= (int)((uint)seed >> 16);
+                return seed;
+            }
+        }
 
         // ------------------------------------------------------------ small generators
 
@@ -415,6 +429,8 @@ namespace NeonCity
             {
                 for (int j = 2 * cz; j < 2 * cz + 2; j++)
                 {
+                    random = new Rng(BlockSeed(i, j));
+
                     float x0 = LnX(i) + Rw(i);
                     float x1 = LnX(i + 1) - Rw(i + 1);
                     float z0 = LnZ(j) + Rw(j);
