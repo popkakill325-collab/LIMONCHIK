@@ -23,6 +23,51 @@ namespace NeonCity.Tests
         }
 
         [UnityTest]
+        public IEnumerator GameplayBootSpawnsPlayerCarAndTrafficFromBakedCity()
+        {
+            NeonCityGameplay.AutoStart = true;
+            Debug.Log("[NeonCity Gameplay CI] Loading the real starter scene with gameplay auto-start enabled.");
+
+            AsyncOperation sceneLoad = SceneManager.LoadSceneAsync("NeonCity", LoadSceneMode.Single);
+            Assert.That(sceneLoad, Is.Not.Null, "NeonCity must be enabled in Build Settings.");
+            yield return sceneLoad;
+
+            NeonCityGameplay gameplay = null;
+            yield return WaitUntil(
+                () => (gameplay = UnityEngine.Object.FindAnyObjectByType<NeonCityGameplay>()) != null,
+                30f,
+                "NeonCityGameplay did not bootstrap after the starter scene loaded.");
+
+            yield return WaitUntil(
+                () => gameplay.Car != null,
+                90f,
+                () => "Gameplay did not spawn the player vehicle after the initial chunk preload. " +
+                      "Streamer state: " +
+                      DescribeLoadedChunks(UnityEngine.Object.FindAnyObjectByType<ChunkStreamer>()));
+
+            ChunkStreamer streamer = UnityEngine.Object.FindAnyObjectByType<ChunkStreamer>();
+            Assert.That(streamer, Is.Not.Null);
+            Assert.That(streamer.enabled, Is.True);
+            Assert.That(streamer.target, Is.SameAs(gameplay.Car.transform),
+                "Streaming must follow the player vehicle after the gameplay handoff.");
+
+            TrafficSystem traffic = gameplay.GetComponent<TrafficSystem>();
+            Assert.That(traffic, Is.Not.Null,
+                "Gameplay configuration enables traffic, so TrafficSystem must be attached.");
+
+            yield return WaitUntil(
+                () => traffic.Cars.Count > 0,
+                30f,
+                () => "TrafficSystem did not spawn any configured vehicle. Loaded chunks: " +
+                      DescribeLoadedChunks(streamer));
+
+            Assert.That(traffic.Cars.Count, Is.GreaterThan(0),
+                "At least one real traffic prefab must be active around the player.");
+
+            Debug.Log("[NeonCity Gameplay CI] PASS: player vehicle spawned, streaming target switched, and AI traffic is active.");
+        }
+
+        [UnityTest]
         public IEnumerator BakedCityLoadsFromPackedBundlesPrefetchesAndReleasesChunks()
         {
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 0/6: loading the NeonCity bootstrap scene.");
