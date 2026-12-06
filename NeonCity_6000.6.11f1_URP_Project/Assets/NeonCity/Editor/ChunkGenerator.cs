@@ -68,14 +68,66 @@ namespace NeonCity
             if (data.trees.Count >= MaxTrees) return;
 
             float distribution = NoiseUtil.Vn(x * .1f + 3f, z * .1f + 9f);
+            float scaleMin;
+            float scaleMax;
+
             if (species < 0)
-                species = distribution < .45f ? 0 : distribution < .75f ? 1 : distribution < .9f ? 2 : 3;
+            {
+                switch (currentDistrict)
+                {
+                    case DistrictType.Downtown:
+                        species = distribution < .76f ? 0 : 1;
+                        scaleMin = .68f;
+                        scaleMax = 1.02f;
+                        break;
+
+                    case DistrictType.Commercial:
+                        species = distribution < .68f ? 0 : distribution < .92f ? 1 : 2;
+                        scaleMin = .7f;
+                        scaleMax = 1.08f;
+                        break;
+
+                    case DistrictType.Industrial:
+                        species = distribution < .78f ? 0 : 2;
+                        scaleMin = .72f;
+                        scaleMax = 1.06f;
+                        break;
+
+                    case DistrictType.GreenBelt:
+                        species = distribution < .24f ? 1
+                            : distribution < .62f ? 2
+                            : distribution < .91f ? 3 : 0;
+                        scaleMin = 1f;
+                        scaleMax = 1.48f;
+                        break;
+
+                    case DistrictType.Suburban:
+                        species = distribution < .2f ? 1
+                            : distribution < .68f ? 2 : 3;
+                        scaleMin = .92f;
+                        scaleMax = 1.38f;
+                        break;
+
+                    default:
+                        species = distribution < .34f ? 0
+                            : distribution < .72f ? 1
+                            : distribution < .92f ? 2 : 3;
+                        scaleMin = .82f;
+                        scaleMax = 1.3f;
+                        break;
+                }
+            }
+            else
+            {
+                scaleMin = currentDistrict == DistrictType.GreenBelt ? 1f : .8f;
+                scaleMax = currentDistrict == DistrictType.GreenBelt ? 1.48f : 1.3f;
+            }
 
             data.trees.Add(new TreeData
             {
                 pos = new Vector3(x, Ground(x, z), z),
                 species = species,
-                scale = .8f + random.Next() * .65f,
+                scale = Mathf.Lerp(scaleMin, scaleMax, random.Next()),
                 yaw = random.Next() * 360f,
                 district = currentDistrict
             });
