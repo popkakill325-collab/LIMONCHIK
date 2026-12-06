@@ -166,7 +166,7 @@ Compare before/after runs on the same hardware, build type, scene, camera path, 
 
 ## 11. CI and reproducibility
 
-Use GitHub Actions for deterministic asset checks, FBX processing, code validation, and automated Unity tests when licensing and runner constraints permit.
+Use GitHub Actions for code validation and automated Unity checks when licensing and runner constraints permit. Keep validation proportional to each logical change; do not restore the removed GLB-to-FBX pipeline.
 
 - Pin Unity, package, and external CLI tool versions.
 - Make asset processing deterministic and safe to rerun.
