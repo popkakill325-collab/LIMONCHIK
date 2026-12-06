@@ -1169,6 +1169,39 @@ namespace NeonCity
             return palette[Mathf.Abs(species) % palette.Length];
         }
 
+        void BuildTrafficLight(PropData prop, Func<string, string, MeshBuilder> materialBuilder)
+        {
+            Vector3 p = prop.pos;
+            Vector3 forward = Quaternion.Euler(0f, prop.yaw, 0f) * Vector3.forward;
+            Vector3 head = p + Vector3.up * 2.48f + forward * 0.12f;
+            Vector3 lens = head + forward * 0.19f;
+
+            MeshBuilder metal = materialBuilder("traffic_signal_metal", "#343b45");
+            MeshBuilder trim = materialBuilder("traffic_signal_trim", "#59616b");
+            MeshBuilder red = materialBuilder("traffic_signal_red", "#d83a38");
+            MeshBuilder amber = materialBuilder("traffic_signal_amber", "#e7ae37");
+            MeshBuilder green = materialBuilder("traffic_signal_green", "#43a96a");
+
+            metal.Box(p.x, p.y, p.z, .16f, 3.65f, .16f, prop.yaw);
+            metal.Box(p.x, p.y, p.z, .34f, .16f, .34f, prop.yaw);
+
+            // A compact three-aspect head faces approaching traffic.
+            metal.Box(head.x, head.y, head.z, .46f, 1.22f, .34f, prop.yaw);
+            trim.Box(head.x, head.y + 1.18f, head.z, .54f, .08f, .4f, prop.yaw);
+
+            red.Box(lens.x, head.y + .91f, lens.z, .22f, .18f, .07f, prop.yaw);
+            amber.Box(lens.x, head.y + .56f, lens.z, .22f, .18f, .07f, prop.yaw);
+            green.Box(lens.x, head.y + .21f, lens.z, .22f, .18f, .07f, prop.yaw);
+
+            // Small hoods keep the signal lenses readable under bright daylight.
+            trim.Box(lens.x, head.y + 1.02f, lens.z + forward.z * .035f,
+                .28f, .07f, .13f, prop.yaw);
+            trim.Box(lens.x, head.y + .67f, lens.z + forward.z * .035f,
+                .28f, .07f, .13f, prop.yaw);
+            trim.Box(lens.x, head.y + .32f, lens.z + forward.z * .035f,
+                .28f, .07f, .13f, prop.yaw);
+        }
+
         void BuildTree(TreeData tree)
         {
             float scale = tree.scale;
@@ -1377,6 +1410,16 @@ namespace NeonCity
                     prop.pos.x, prop.pos.y + 1.15f, prop.pos.z,
                     1.1f, 1.1f, 1.1f);
             }
+            else if (prop.kind == PropKind.TrafficLight)
+            {
+                MeshBuilder distantSignal = H(
+                    "street_traffic_lights",
+                    () => cfg.Flat("hlod_street_traffic_lights", "#414953")).mb;
+                distantSignal.Box(prop.pos.x, prop.pos.y, prop.pos.z,
+                    .12f, 3.6f, .12f, prop.yaw);
+                distantSignal.Box(prop.pos.x, prop.pos.y + 2.55f, prop.pos.z,
+                    .42f, 1.05f, .3f, prop.yaw);
+            }
 
             GameObject propPrefab = cfg.PropPrefabFor(prop.district, kindIndex);
             if (propPrefab != null)
@@ -1446,6 +1489,10 @@ namespace NeonCity
                     M("p_stone", "#7b8098").Box(p.x, p.y, p.z, 4.8f, 0.6f, 4.8f);
                     M("p_green", "#3e9a4c").Box(p.x, p.y + 0.6f, p.z, 4f, 0.12f, 4f);
                     break;
+                case PropKind.TrafficLight:
+                    BuildTrafficLight(prop, M);
+                    break;
+
                 case PropKind.Fountain:
                     {
                         float width = Mathf.Max(3.8f, prop.size.x);

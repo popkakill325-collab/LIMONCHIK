@@ -63,6 +63,30 @@ namespace NeonCity
 
         // ------------------------------------------------------------ small generators
 
+        void TryTrafficLight(
+            int roadXIndex,
+            int roadZIndex,
+            float x,
+            float z,
+            float intersectionX,
+            float intersectionZ,
+            int seed,
+            float chance)
+        {
+            // Major highways remain free of pedestrian-scale traffic signals.
+            if (RoadType(roadXIndex) == RoadClass.Highway ||
+                RoadType(roadZIndex) == RoadClass.Highway)
+                return;
+
+            Rng signalRandom = new Rng(seed);
+            if (signalRandom.Next() >= chance)
+                return;
+
+            Vector3 toIntersection = new Vector3(intersectionX - x, 0f, intersectionZ - z);
+            float yaw = Mathf.Atan2(toIntersection.x, toIntersection.z) * Mathf.Rad2Deg;
+            Prop(PropKind.TrafficLight, x, z, yaw);
+        }
+
         void Tree(float x, float z, int species = -1)
         {
             if (data.trees.Count >= MaxTrees) return;
@@ -749,6 +773,33 @@ namespace NeonCity
                                 break;
                         }
                     }
+
+                    // Traffic signals use isolated per-corner streams, so adding them
+                    // cannot reshuffle existing lamps, bins, trees or benches.
+                    float trafficLightChance;
+                    switch (district)
+                    {
+                        case DistrictType.Downtown: trafficLightChance = .88f; break;
+                        case DistrictType.Commercial: trafficLightChance = .68f; break;
+                        case DistrictType.Industrial: trafficLightChance = .34f; break;
+                        case DistrictType.Residential: trafficLightChance = .14f; break;
+                        case DistrictType.Suburban: trafficLightChance = .06f; break;
+                        default: trafficLightChance = .02f; break;
+                    }
+
+                    int signalSeed = StreetFurnitureSeed(i, j) ^ unchecked((int)0xBB67AE85);
+                    TryTrafficLight(i, j,
+                        x0 + 2f, z0 + 0.8f,
+                        LnX(i), LnZ(j), signalSeed ^ 0x13579BDF, trafficLightChance);
+                    TryTrafficLight(i + 1, j,
+                        x1 - 2f, z0 + 0.8f,
+                        LnX(i + 1), LnZ(j), signalSeed ^ 0x2468ACE0, trafficLightChance);
+                    TryTrafficLight(i, j + 1,
+                        x0 + 2f, z1 - 0.8f,
+                        LnX(i), LnZ(j + 1), signalSeed ^ 0x10293847, trafficLightChance);
+                    TryTrafficLight(i + 1, j + 1,
+                        x1 - 2f, z1 - 0.8f,
+                        LnX(i + 1), LnZ(j + 1), signalSeed ^ unchecked((int)0x89ABCDEF), trafficLightChance);
 
                     // Street furniture uses a separate block stream, independent
                     // from parcel contents and parcel iteration order.
