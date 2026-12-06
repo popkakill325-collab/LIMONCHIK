@@ -299,8 +299,6 @@ namespace NeonCity
             return null;
         }
 
-        static bool HasItems<T>(T[] items) => items != null && items.Length > 0;
-
         static GameObject PickPrefab(GameObject[] districtItems, GameObject[] sharedItems, int index)
         {
             if (districtItems != null && index >= 0 && index < districtItems.Length &&
@@ -313,6 +311,35 @@ namespace NeonCity
             return null;
         }
 
+        static ModularBuilding PickModule(ModularBuilding[] items, int index)
+        {
+            if (items == null || items.Length == 0) return null;
+            int start = SafeIndex(index, items.Length);
+
+            for (int offset = 0; offset < items.Length; offset++)
+            {
+                ModularBuilding candidate = items[(start + offset) % items.Length];
+                if (candidate != null && candidate.middle != null)
+                    return candidate;
+            }
+
+            return null;
+        }
+
+        static GameObject PickVariantPrefab(GameObject[] items, int index)
+        {
+            if (items == null || items.Length == 0) return null;
+            int start = SafeIndex(index, items.Length);
+
+            for (int offset = 0; offset < items.Length; offset++)
+            {
+                GameObject candidate = items[(start + offset) % items.Length];
+                if (candidate != null) return candidate;
+            }
+
+            return null;
+        }
+
         public ModularBuilding ModularBuildingFor(DistrictType district, bool tall, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
@@ -321,22 +348,14 @@ namespace NeonCity
                 : null;
             ModularBuilding[] sharedItems = tall ? modularTall : modularLow;
 
-            if (districtItems != null && index >= 0 && index < districtItems.Length)
-            {
-                ModularBuilding candidate = districtItems[index];
-                if (candidate != null && candidate.middle != null)
-                    return candidate;
-            }
-
-            return sharedItems != null && index >= 0 && index < sharedItems.Length
-                ? sharedItems[index]
-                : null;
+            return PickModule(districtItems, index) ?? PickModule(sharedItems, index);
         }
 
         public GameObject HousePrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return PickPrefab(set != null ? set.housePrefabs : null, housePrefabs, index);
+            GameObject districtPrefab = PickVariantPrefab(set != null ? set.housePrefabs : null, index);
+            return districtPrefab != null ? districtPrefab : PickVariantPrefab(housePrefabs, index);
         }
 
         public GameObject StorefrontPrefabFor(DistrictType district, int index)
