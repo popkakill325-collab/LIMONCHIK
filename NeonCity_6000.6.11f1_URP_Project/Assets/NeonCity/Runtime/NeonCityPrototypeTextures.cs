@@ -28,6 +28,12 @@ namespace NeonCity
             }
         }
 
+        public static void ClearCache()
+        {
+            Cache.Clear();
+            Missing.Clear();
+        }
+
         static Texture2D Load(string color, int pattern)
         {
             string key = color + "/" + pattern;
