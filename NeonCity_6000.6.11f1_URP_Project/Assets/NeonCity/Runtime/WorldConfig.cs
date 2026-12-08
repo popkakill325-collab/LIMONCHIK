@@ -187,6 +187,12 @@ namespace NeonCity
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
         }
 
+        public static void ApplyPrototypeTexturesToCachedMaterials()
+        {
+            foreach (KeyValuePair<string, Material> entry in Cache)
+                NeonCityPrototypeTextures.Apply(entry.Value, entry.Key);
+        }
+
         static Material Make(string key, Color color)
         {
             if (Cache.TryGetValue(key, out Material cached) && cached != null)
