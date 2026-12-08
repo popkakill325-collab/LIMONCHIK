@@ -215,6 +215,10 @@ namespace NeonCity
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
 
+            // Optional Kenney prototype textures. Without imported resources,
+            // the existing procedural material palette remains unchanged.
+            NeonCityPrototypeTextures.Apply(material, key);
+
             Cache[key] = material;
             return material;
         }
