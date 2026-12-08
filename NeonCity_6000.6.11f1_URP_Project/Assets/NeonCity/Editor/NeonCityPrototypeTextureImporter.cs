@@ -64,6 +64,8 @@ namespace NeonCity
 
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureImportedTextures();
+                NeonCityPrototypeTextures.ClearCache();
+                WorldConfig.ApplyPrototypeTexturesToCachedMaterials();
                 AssetDatabase.SaveAssets();
                 EditorUtility.DisplayDialog(
                     "Kenney Prototype Textures",
