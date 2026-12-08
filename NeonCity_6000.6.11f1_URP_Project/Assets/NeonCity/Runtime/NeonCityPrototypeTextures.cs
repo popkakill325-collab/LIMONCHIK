@@ -57,7 +57,7 @@ namespace NeonCity
                 return;
 
             uint hash = Hash(materialKey);
-            string color = Colors[hash % (uint)Colors.Length];
+            string color = Colors[(int)(hash % (uint)Colors.Length)];
             int pattern = (int)((hash >> 8) % 13u) + 1;
             Texture2D texture = Load(color, pattern);
             if (texture == null)
@@ -68,7 +68,6 @@ namespace NeonCity
             if (material.HasProperty("_MainTex"))
                 material.SetTexture("_MainTex", texture);
 
-            material.enableInstancing = true;
         }
     }
 }
