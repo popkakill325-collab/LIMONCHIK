@@ -47,7 +47,20 @@ namespace NeonCity
                             imported++;
                         }
                     }
+
+                    ZipArchiveEntry license = archive.GetEntry("License.txt");
+                    if (license != null)
+                    {
+                        const string licensePath = "Assets/NeonCity/Prototype/License-Kenney.txt";
+                        Directory.CreateDirectory(Path.GetDirectoryName(licensePath));
+                        using (Stream input = license.Open())
+                        using (FileStream output = File.Create(licensePath))
+                            input.CopyTo(output);
+                    }
                 }
+
+                if (imported != 78)
+                    throw new InvalidDataException("Expected 78 PNG files (6 color sets x 13 patterns), found " + imported + ".");
 
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureImportedTextures();
