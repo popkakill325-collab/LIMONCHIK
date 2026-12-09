@@ -36,24 +36,37 @@ namespace NeonCity
         }
 
         public static bool IsHw(int i) => RoadType(i) == RoadClass.Highway;
-        static int Near(float v, bool z)
+        static int Near(float v, bool z, out float lanePosition)
         {
             int i = Mathf.RoundToInt(v / S), best = i;
+            lanePosition = z ? LnZ(i) : LnX(i);
             float m = 1e9f;
             for (int k = i - 1; k <= i + 1; k++)
             {
-                float d = Mathf.Abs((z ? LnZ(k) : LnX(k)) - v);
-                if (d < m) { m = d; best = k; }
+                // Reuse the already computed centre line when the scan reaches i.
+                // Jt() can evaluate a hash for odd road indices, so avoid resolving it twice.
+                float candidate = k == i ? lanePosition : (z ? LnZ(k) : LnX(k));
+                float d = Mathf.Abs(candidate - v);
+                if (d < m)
+                {
+                    m = d;
+                    best = k;
+                    lanePosition = candidate;
+                }
             }
             return best;
         }
+
+        static int Near(float v, bool z) => Near(v, z, out _);
         public static int NearX(float x) => Near(x, false);
         public static int NearZ(float z) => Near(z, true);
+
         /// <summary>1 на дороге, плавно до 0 за 2 метра от кромки.</summary>
         public static float RoadF(float x, float z)
         {
-            int i = NearX(x), j = NearZ(z);
-            float d = Mathf.Min(Mathf.Abs(x - LnX(i)) - Rw(i), Mathf.Abs(z - LnZ(j)) - Rw(j));
+            int i = Near(x, false, out float xLine);
+            int j = Near(z, true, out float zLine);
+            float d = Mathf.Min(Mathf.Abs(x - xLine) - Rw(i), Mathf.Abs(z - zLine) - Rw(j));
             return d <= 0 ? 1f : d >= 2f ? 0f : 1f - d / 2f;
         }
         public static float HgtB(float x, float z) => Mathf.Max(1.2f, (NoiseUtil.Fbm(x * .003f, z * .003f) - .32f) * 23f);
