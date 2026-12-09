@@ -216,11 +216,14 @@ namespace NeonCity
             }
         }
 
-        void UpdateDistrictSpeed(TrafficCar car)
+        void UpdateDistrictSpeed(TrafficCar car, bool resolveDistrict = true)
         {
-            Vector2 position = UPos(car);
-            if (streamer.TryGetDistrictAtLocal(position.x, position.y, out DistrictType district))
-                car.district = district;
+            if (resolveDistrict)
+            {
+                Vector2 position = UPos(car);
+                if (streamer.TryGetDistrictAtLocal(position.x, position.y, out DistrictType district))
+                    car.district = district;
+            }
 
             car.cruise = car.baseCruise * DistrictCruiseFactor(car.district) *
                          RoadCruiseFactor(car.roadIdx);
@@ -451,7 +454,9 @@ namespace NeonCity
                 car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.outerLane = outerLane; car.along = along; car.lateral = lat;
                 car.baseCruise = Random.Range(cruiseMin, cruiseMax);
                 car.district = spawnDistrict;
-                UpdateDistrictSpeed(car);
+                // The spawn position was already resolved above; do not query the
+                // same baked district blocks a second time for this new vehicle.
+                UpdateDistrictSpeed(car, resolveDistrict: false);
                 car.speed = car.cruise * .6f; car.ignore = false; car.crashed = false; car.crashT = 0f; car.uid = ++uidCounter;
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
