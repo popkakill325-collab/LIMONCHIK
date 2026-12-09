@@ -66,7 +66,9 @@ Status: active engineering plan. This document records the audit findings and th
 7. Record before/after bake time, CPU/GPU frame time, memory and thermal behavior for performance changes.
 
 ## Current implementation status
-- The first code change in this branch makes the bake region a WorldConfig setting and removes fixed-count checks from the bake/CI/cache paths.
+- The bake region is a `WorldConfig` setting, validated centrally by `TryGetBakeChunkCount`; manual/automatic bake, CI, cache validation and PlayMode assertions use the same bounds.
+- Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
+- The full validation workflow was triggered, but GitHub assigned no runner (`runner_id: 0`) and the job ended before any step started. This does not establish a Unity compile result.
 - Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
 - Unity CI runner failed before starting a runner (GitHub job reported `runner_id: 0`, no steps); this is an infrastructure failure, not a Unity compile result.
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
