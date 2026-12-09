@@ -140,7 +140,7 @@ namespace NeonCity
             float z1 = z0 + CH;
 
             // 1. Рельеф. Сетка привязана к мировым координатам — границы чанков совпадают.
-            Surf(SurfaceKind.Terrain).mb.GridGround( x0, z0, x1, z1, 4f, 0f);
+            Surf(SurfaceKind.Terrain).mb.GridGround(x0, z0, x1, z1, 4f, 0f);
             yield return null;
 
             // 2. Дороги и разметка.
@@ -154,7 +154,7 @@ namespace NeonCity
             foreach (var block in data.blocks)
             {
                 Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk, block.district)
-                    .mb.GridGround( block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
+                    .mb.GridGround(block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
             }
             yield return null;
 
@@ -370,9 +370,9 @@ namespace NeonCity
             float p1 = roadLine.pos + roadLine.halfW;
 
             if (roadLine.alongZ)
-                road.GridGround( p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
+                road.GridGround(p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
             else
-                road.GridGround( roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
+                road.GridGround(roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
 
 
             for (float p = roadLine.from; p < roadLine.to; p += 4f)

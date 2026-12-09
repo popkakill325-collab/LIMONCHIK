@@ -403,3 +403,21 @@ This is an operation-count comparison derived from the loops, **not measured Bak
 - Facade geometry: **NOT CHANGED**; requires visual/material strategy.
 - Traffic Ground and district lookup: **NOT CHANGED**; current shortcuts would alter placement or add unjustified complexity.
 - Performance result: **NOT MEASURED**.
+
+### Traffic source pass — reuse the axis-aligned road sample (2026-12-09)
+
+**Implementation commit:** `c097a31c5822f4bee724098f99b282904b12f79c`
+
+`TrafficSystem.Step` aligns cars to the terrain using three Ground evaluations per fixed step: front, rear and vehicle centre. The front/rear samples are needed for pitch; the centre sample is needed for exact body height. All three points lie on one axis-aligned lane.
+
+The previous implementation independently resolved both nearest-road axes for all three Ground calls (six axis lookups). The revised implementation:
+- resolves the centre X and Z road samples once;
+- reuses the unchanged axis sample for front and rear;
+- resolves only the changing axis for those two points;
+- passes the already computed centre height to a new `ChunkStreamer.WorldPosition(x,z,groundHeight)` overload, avoiding a hidden second API-level evaluation and keeping the evaluated height explicit.
+
+**Preserved:** all three Ground evaluations, exact front/rear offsets (0.8 m), pitch formula, centre height, transform, yaw, and Rigidbody movement. No terrain approximation or interpolation was introduced.
+
+**Source-level count:** nearest-road axis resolutions per vehicle step fall from six to four. Ground/noise evaluations remain three. This is not a measured frame-time claim.
+
+Static source review: performed. Unity compile/runtime and timing: not run. No tests or CI were started.
