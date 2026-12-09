@@ -258,8 +258,9 @@ namespace NeonCity
                 go.transform.SetParent(lodRoot, false);
                 go.isStatic = true;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                simplifiedRenderers.Add(go.AddComponent<MeshRenderer>());
-                go.GetComponent<MeshRenderer>().sharedMaterial = pair.Value.mat;
+                MeshRenderer meshRenderer = go.AddComponent<MeshRenderer>();
+                simplifiedRenderers.Add(meshRenderer);
+                meshRenderer.sharedMaterial = pair.Value.mat;
             }
 
             if (simplifiedRenderers.Count == 0)
@@ -747,11 +748,15 @@ namespace NeonCity
                     building.district, building.tall, building.colorIdx);
                 if (module != null && module.middle != null)
                 {
+                    // Resolve the storefront prefab once for this building. The config
+                    // lookup is invariant across floors and is also used by the fallback.
+                    bool hasStorefrontPrefab = HasStorefrontPrefab(building);
+
                     for (int floor = 0; floor < building.floors; floor++)
                     {
                         float y = building.baseY + floor * FL;
 
-                        if (floor == 0 && HasStorefrontPrefab(building))
+                        if (floor == 0 && hasStorefrontPrefab)
                         {
                             bool alongX = building.storefrontSide < 2;
                             Spawn(
@@ -789,7 +794,7 @@ namespace NeonCity
                             root);
                     }
 
-                    if (building.storefrontSide >= 0 && !HasStorefrontPrefab(building))
+                    if (building.storefrontSide >= 0 && !hasStorefrontPrefab)
                         StorefrontFallback(building);
 
                     return;
