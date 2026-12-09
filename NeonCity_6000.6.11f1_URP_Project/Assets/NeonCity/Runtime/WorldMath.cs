@@ -39,13 +39,15 @@ namespace NeonCity
         static int Near(float v, bool z, out float lanePosition)
         {
             int i = Mathf.RoundToInt(v / S), best = i;
-            lanePosition = z ? LnZ(i) : LnX(i);
+            float centerPosition = z ? LnZ(i) : LnX(i);
+            lanePosition = centerPosition;
             float m = 1e9f;
             for (int k = i - 1; k <= i + 1; k++)
             {
-                // Reuse the already computed centre line when the scan reaches i.
-                // Jt() can evaluate a hash for odd road indices, so avoid resolving it twice.
-                float candidate = k == i ? lanePosition : (z ? LnZ(k) : LnX(k));
+                // Reuse the immutable centre-line sample when the scan reaches i.
+                // lanePosition tracks the current best candidate and must not be used
+                // here: it may already have been replaced by the i - 1 candidate.
+                float candidate = k == i ? centerPosition : (z ? LnZ(k) : LnX(k));
                 float d = Mathf.Abs(candidate - v);
                 if (d < m)
                 {
