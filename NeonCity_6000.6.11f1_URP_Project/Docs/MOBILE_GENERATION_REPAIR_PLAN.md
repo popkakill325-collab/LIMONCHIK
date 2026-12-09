@@ -20,6 +20,14 @@ Status: active engineering plan. This document records the audit findings and th
 - Put inclusive chunk bounds in `WorldConfig`. Bake window, first-play auto-bake, CI bake, Addressables checks, and cache checks consume the same values through `TryGetBakeChunkCount`, which validates bounds and the 4096-chunk cap without silently rewriting user settings.
 - Validate a small 3×3 region first, then 5×5, then the default 15×15. The default may remain 225 chunks; it must not be a runtime or CI invariant.
 
+### P0.2 — Capture baseline before algorithm changes
+
+- The measurement implementation and capture semantics are documented in [PHASE0_PROFILER_CAPTURE.md](PHASE0_PROFILER_CAPTURE.md).
+- Existing `MeshBuilder.Grid`, sample/normal, index and `ToMesh` markers are retained; they were already present in the active source.
+- Added per-chunk generator/builder iterator timings, separate `Ground()` call counts, Grid timing/call totals, mesh-persistence and prefab-save timings. A CSV is written to `Library/NeonCityBakeProfile.csv` and attached to the full-validation artifact.
+- Added Editor/Development Player markers for `WorldMath.Ground` and traffic `FixedUpdate`, `Step`, vehicle creation and prewarm creation.
+- **Not DONE:** the instrumented source has not compiled or run in Unity. The 3×3 full-validation job and PR fast-feedback job both failed before runner assignment; no Unity steps executed. Honor 7A Pro profiling is blocked until the physical device is connected.
+
 ### P1 — Reduce redundant terrain sampling during Editor bake
 - `MeshBuilder.Grid` samples the height delegate five times per vertex: once for position and four more times for the finite-difference normal.
 - Height evaluation includes road/terrain shaping and noise work. This is a likely Editor bake CPU hotspot, not yet a measured one.
@@ -80,4 +88,10 @@ Status: active engineering plan. This document records the audit findings and th
 - The feature branch now relies on the PR trigger rather than running duplicate push + PR Unity jobs. Full validation remains available through workflow dispatch.
 - A dedicated `validation/neoncity-mobile-3x3` branch was created with the current code and a 3×3 `DefaultWorldConfig` to run the first full bake gate. Runs `48292709975` (including retry) and `48293054790` both failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`); no Unity code executed.
 - The latest PR Actions attempt (`48292984335`) also failed before executing any steps (`runner_id: 0`, `steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
+
+- Phase 0 instrumentation is committed at `2357df3d943a601050600b01e8b5ba70b331ecda` on `fix/neoncity-mobile-generation-baseline`; a follow-up documentation/report commit is tracked separately.
+- A new validation-only branch `validation/neoncity-phase0-3x3-final` uses bounds X=-1..1 and Z=-1..1 (9 chunks). Full validation run `48301999641` failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`). The PR fast-feedback run for the instrumented commit also failed before runner assignment, including a retry. Unity compile, tests, Bake, Addressables and Linux Player did not execute.
+- The instrumentation writes per-chunk timings and counts to `Library/NeonCityBakeProfile.csv`; no CSV has been produced because Unity did not execute. The full-validation workflow includes this file in its artifact upload.
+- Honor 7A Pro baseline remains BLOCKED: this environment has no physical device or ADB/Profiler connection.
+
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
