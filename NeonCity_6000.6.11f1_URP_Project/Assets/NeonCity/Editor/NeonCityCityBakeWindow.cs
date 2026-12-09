@@ -301,8 +301,8 @@ namespace NeonCity.Editor
             if (manifest == null)
                 throw new InvalidOperationException("CI bake finished without assigning a BakedCityManifest.");
 
-            int expectedChunks = (bakeConfig.maxChunkX - bakeConfig.minChunkX + 1) *
-                                 (bakeConfig.maxChunkZ - bakeConfig.minChunkZ + 1);
+            if (!bakeConfig.TryGetBakeChunkCount(out int expectedChunks, out string regionError))
+                throw new InvalidOperationException("CI bake configuration is invalid: " + regionError);
             if (manifest.chunks == null || manifest.chunks.Length != expectedChunks ||
                 manifest.minChunkX != bakeConfig.minChunkX || manifest.maxChunkX != bakeConfig.maxChunkX ||
                 manifest.minChunkZ != bakeConfig.minChunkZ || manifest.maxChunkZ != bakeConfig.maxChunkZ)
@@ -452,9 +452,9 @@ namespace NeonCity.Editor
                 maxChunkZ = EditorGUILayout.IntField("Max Z", maxChunkZ);
                 SaveBoundsToConfig();
 
-                int width = Math.Max(0, maxChunkX - minChunkX + 1);
-                int depth = Math.Max(0, maxChunkZ - minChunkZ + 1);
-                int total = width * depth;
+                long width = Math.Max(0L, (long)maxChunkX - minChunkX + 1L);
+                long depth = Math.Max(0L, (long)maxChunkZ - minChunkZ + 1L);
+                long total = width * depth;
                 float chunkMeters = WorldMath.CH;
 
                 EditorGUILayout.Space(4);
@@ -464,7 +464,8 @@ namespace NeonCity.Editor
                     (width * chunkMeters).ToString("0") + " × " +
                     (depth * chunkMeters).ToString("0") + " m");
 
-                if (total > 0 && total <= 4096)
+                if (total > 0 && total <= 4096 && minChunkX >= -4096 && maxChunkX <= 4096 &&
+                    minChunkZ >= -4096 && maxChunkZ <= 4096 && maxChunkX >= minChunkX && maxChunkZ >= minChunkZ)
                 {
                     EditorGUILayout.HelpBox(
                         "Bake bounds are configurable in WorldConfig; use a smaller region for quick validation.",
@@ -478,6 +479,7 @@ namespace NeonCity.Editor
                 EditorGUILayout.Space(8);
                 using (new EditorGUI.DisabledScope(
                            config == null || total <= 0 || total > 4096 ||
+                           minChunkX < -4096 || maxChunkX > 4096 || minChunkZ < -4096 || maxChunkZ > 4096 ||
                            maxChunkX < minChunkX || maxChunkZ < minChunkZ ||
                            EditorApplication.isPlayingOrWillChangePlaymode))
                 {
@@ -554,9 +556,13 @@ namespace NeonCity.Editor
             SaveBoundsToConfig();
             config.seed = seed;
             EditorUtility.SetDirty(config);
-            int total = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
-            if (total <= 0 || total > 4096)
+            if (!config.TryGetBakeChunkCount(out int total, out string regionError))
+            {
+                status = regionError;
+                Debug.LogError("Neon City: " + regionError);
+                Repaint();
                 return;
+            }
 
             materialAssets.Clear();
             temporaryMaterials.Clear();

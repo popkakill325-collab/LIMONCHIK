@@ -192,21 +192,38 @@ namespace NeonCity
 
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
 
-            minChunkX = Mathf.Clamp(minChunkX, -4096, 4096);
-            maxChunkX = Mathf.Clamp(maxChunkX, minChunkX, 4096);
-            minChunkZ = Mathf.Clamp(minChunkZ, -4096, 4096);
-            maxChunkZ = Mathf.Clamp(maxChunkZ, minChunkZ, 4096);
-            long width = (long)maxChunkX - minChunkX + 1L;
-            long depth = (long)maxChunkZ - minChunkZ + 1L;
-            if (width > 4096L)
+
+        }
+
+        public bool TryGetBakeChunkCount(out int count, out string error)
+        {
+            count = 0;
+            if (minChunkX < -4096 || minChunkX > 4096 ||
+                maxChunkX < -4096 || maxChunkX > 4096 ||
+                minChunkZ < -4096 || minChunkZ > 4096 ||
+                maxChunkZ < -4096 || maxChunkZ > 4096)
             {
-                maxChunkX = minChunkX + 4095;
-                width = 4096L;
+                error = "Bake bounds must stay within chunk coordinates -4096..4096.";
+                return false;
             }
 
-            long maxDepth = Math.Max(1L, 4096L / width);
-            if (depth > maxDepth)
-                maxChunkZ = minChunkZ + (int)maxDepth - 1;
+            if (maxChunkX < minChunkX || maxChunkZ < minChunkZ)
+            {
+                error = "Bake bounds are inverted.";
+                return false;
+            }
+
+            long width = (long)maxChunkX - minChunkX + 1L;
+            long depth = (long)maxChunkZ - minChunkZ + 1L;
+            if (width > 4096L || depth > 4096L || width > 4096L / depth)
+            {
+                error = "Bake region exceeds the supported 4096-chunk limit.";
+                return false;
+            }
+
+            count = (int)(width * depth);
+            error = null;
+            return true;
         }
 
         static Material Make(string key, Color color)

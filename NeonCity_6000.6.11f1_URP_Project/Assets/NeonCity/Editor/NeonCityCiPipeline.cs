@@ -78,11 +78,8 @@ namespace NeonCity.Editor
                 !Mathf.Approximately(WorldMath.S, 48f))
                 throw new InvalidOperationException(
                     "DefaultWorldConfig is missing or world grid is not configured in meters (96m chunks / 48m roads).");
-            int expectedChunkCount = (worldConfig.maxChunkX - worldConfig.minChunkX + 1) *
-                                     (worldConfig.maxChunkZ - worldConfig.minChunkZ + 1);
-            if (expectedChunkCount <= 0 || expectedChunkCount > 4096)
-                throw new InvalidOperationException(
-                    "WorldConfig bake region must contain between 1 and 4096 chunks.");
+            if (!worldConfig.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("WorldConfig bake region is invalid: " + regionError);
 
 
             // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
@@ -345,8 +342,8 @@ namespace NeonCity.Editor
                 throw new InvalidOperationException("Bake cache hit, but WorldConfig is missing: " + configPath);
 
             BakedCityManifest manifest = config.bakedCity;
-            int expectedChunkCount = (config.maxChunkX - config.minChunkX + 1) *
-                                     (config.maxChunkZ - config.minChunkZ + 1);
+            if (!config.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("Bake cache configuration is invalid: " + regionError);
             if (manifest == null || manifest.chunks == null ||
                 manifest.chunks.Length != expectedChunkCount ||
                 manifest.seed != config.seed ||

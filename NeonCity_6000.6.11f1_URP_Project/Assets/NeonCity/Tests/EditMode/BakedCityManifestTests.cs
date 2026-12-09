@@ -35,6 +35,49 @@ namespace NeonCity.Tests
                 Object.DestroyImmediate(manifest);
         }
 
+        [TestCase(-1, 1, -1, 1, 9)]
+        [TestCase(-2, 2, -2, 2, 25)]
+        [TestCase(-7, 7, -7, 7, 225)]
+        public void WorldConfigAcceptsConfiguredBakeRegions(
+            int minX, int maxX, int minZ, int maxZ, int expectedCount)
+        {
+            WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();
+            try
+            {
+                config.minChunkX = minX;
+                config.maxChunkX = maxX;
+                config.minChunkZ = minZ;
+                config.maxChunkZ = maxZ;
+
+                Assert.That(config.TryGetBakeChunkCount(out int count, out string error), Is.True, error);
+                Assert.That(count, Is.EqualTo(expectedCount));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void WorldConfigRejectsRegionAboveChunkLimit()
+        {
+            WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();
+            try
+            {
+                config.minChunkX = 0;
+                config.maxChunkX = 64;
+                config.minChunkZ = 0;
+                config.maxChunkZ = 64;
+
+                Assert.That(config.TryGetBakeChunkCount(out _, out string error), Is.False);
+                Assert.That(error, Does.Contain("4096-chunk limit"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
         [Test]
         public void CompleteRectangularRegionIsValid()
         {

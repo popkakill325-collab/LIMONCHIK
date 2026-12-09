@@ -14,7 +14,7 @@ Status: active engineering plan. This document records the audit findings and th
 ### P0 — Remove the fixed 225-chunk assumption
 - The bake window, CI pipeline, Addressables validation, and restored-cache validation previously assumed a 15×15 region (-7..7).
 - `BakedCityManifest.TryValidate` already validates rectangular regions from its own bounds; runtime streaming does not need a hard-coded count.
-- Put inclusive chunk bounds in `WorldConfig`. Bake window, first-play auto-bake, CI bake, Addressables checks, and cache checks must all consume the same values.
+- Put inclusive chunk bounds in `WorldConfig`. Bake window, first-play auto-bake, CI bake, Addressables checks, and cache checks consume the same values through `TryGetBakeChunkCount`, which validates bounds and the 4096-chunk cap without silently rewriting user settings.
 - Validate a small 3×3 region first, then 5×5, then the default 15×15. The default may remain 225 chunks; it must not be a runtime or CI invariant.
 
 ### P1 — Reduce redundant terrain sampling during Editor bake
@@ -67,4 +67,6 @@ Status: active engineering plan. This document records the audit findings and th
 
 ## Current implementation status
 - The first code change in this branch makes the bake region a WorldConfig setting and removes fixed-count checks from the bake/CI/cache paths.
-- This is not yet validated by Unity. Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
+- Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
+- Unity CI runner failed before starting a runner (GitHub job reported `runner_id: 0`, no steps); this is an infrastructure failure, not a Unity compile result.
+- Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
