@@ -87,6 +87,12 @@ namespace NeonCity
             return transform.TransformPoint(new Vector3(x, WorldMath.Ground(x, z), z));
         }
 
+        /// <summary>Transforms a generator-space position using an already evaluated ground height.</summary>
+        public Vector3 WorldPosition(float x, float z, float groundHeight)
+        {
+            return transform.TransformPoint(new Vector3(x, groundHeight, z));
+        }
+
         /// <summary>Resolves the baked district for a world-space position.</summary>
         public bool TryGetDistrictAt(Vector3 worldPosition, out DistrictType district)
         {

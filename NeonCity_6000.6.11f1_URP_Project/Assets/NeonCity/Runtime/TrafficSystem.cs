@@ -315,12 +315,30 @@ namespace NeonCity
 
             Vector2 u = UPos(c);
             Vector2 f = c.alongZ ? new Vector2(0, c.dir) : new Vector2(c.dir, 0);
-            float fy = Ground(u.x + f.x * .8f, u.y + f.y * .8f), by = Ground(u.x - f.x * .8f, u.y - f.y * .8f);
+
+            // All three samples lie on one axis-aligned road lane. Reuse the
+            // unchanged lateral-axis road lookup instead of resolving it three times.
+            RoadSample centerXRoad = SampleRoadX(u.x);
+            RoadSample centerZRoad = SampleRoadZ(u.y);
+            float centerY = Ground(u.x, u.y, centerXRoad, centerZRoad);
+
+            float frontX = u.x + f.x * .8f;
+            float frontZ = u.y + f.y * .8f;
+            float backX = u.x - f.x * .8f;
+            float backZ = u.y - f.y * .8f;
+
+            RoadSample frontXRoad = c.alongZ ? centerXRoad : SampleRoadX(frontX);
+            RoadSample frontZRoad = c.alongZ ? SampleRoadZ(frontZ) : centerZRoad;
+            RoadSample backXRoad = c.alongZ ? centerXRoad : SampleRoadX(backX);
+            RoadSample backZRoad = c.alongZ ? SampleRoadZ(backZ) : centerZRoad;
+
+            float fy = Ground(frontX, frontZ, frontXRoad, frontZRoad);
+            float by = Ground(backX, backZ, backXRoad, backZRoad);
             float tyaw = c.alongZ ? (c.dir > 0 ? 0f : 180f) : (c.dir > 0 ? 90f : 270f);
             c.yaw = Mathf.MoveTowardsAngle(c.yaw, tyaw, 200f * dt);
             float pitch = -Mathf.Atan2(fy - by, 1.6f) * Mathf.Rad2Deg;
 
-            c.rb.MovePosition(streamer.WorldPosition(u.x, u.y));
+            c.rb.MovePosition(streamer.WorldPosition(u.x, u.y, centerY));
             Quaternion worldRotation =
                 cityRotation * Quaternion.Euler(pitch, c.yaw, 0f);
             c.rb.MoveRotation(worldRotation);
