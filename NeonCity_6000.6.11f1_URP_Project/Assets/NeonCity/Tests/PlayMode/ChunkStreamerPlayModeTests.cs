@@ -403,6 +403,11 @@ namespace NeonCity.Tests
             }
 
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 5/6: verifying unload events for the previous area.");
+            yield return WaitUntil(
+                () => AreChunksUnloaded(streamer, initialRegion),
+                45f,
+                () => "Previous loaded region did not fully unload. " + DescribeLoadedChunks(streamer));
+
             foreach (Vector2Int coordinate in initialRegion)
             {
                 Assert.That(streamer.Chunks.ContainsKey(coordinate), Is.False,
@@ -457,6 +462,17 @@ namespace NeonCity.Tests
                    "; loaded coordinates: [" + string.Join("; ", loaded) + "]";
         }
 
+        static bool AreChunksUnloaded(
+            ChunkStreamer streamer,
+            HashSet<Vector2Int> expectedUnloaded)
+        {
+            foreach (Vector2Int coordinate in expectedUnloaded)
+                if (streamer.Chunks.ContainsKey(coordinate))
+                    return false;
+
+            return true;
+        }
+
         static string DescribeStreamingState(
             ChunkStreamer streamer,
             Vector2Int expectedCenter,
@@ -496,7 +512,8 @@ namespace NeonCity.Tests
 
             int candidate = manifest.maxChunkX - forwardOffset;
             int travel = candidate - origin.x;
-            if (travel >= minimumTravel)
+            if (origin.y >= manifest.minChunkZ && origin.y <= manifest.maxChunkZ &&
+                travel >= minimumTravel)
             {
                 bestTravel = travel;
                 center = new Vector2Int(candidate, origin.y);
@@ -506,7 +523,8 @@ namespace NeonCity.Tests
 
             candidate = manifest.minChunkX + forwardOffset;
             travel = origin.x - candidate;
-            if (travel >= minimumTravel && travel > bestTravel)
+            if (origin.y >= manifest.minChunkZ && origin.y <= manifest.maxChunkZ &&
+                travel >= minimumTravel && travel > bestTravel)
             {
                 bestTravel = travel;
                 center = new Vector2Int(candidate, origin.y);
@@ -516,7 +534,8 @@ namespace NeonCity.Tests
 
             candidate = manifest.maxChunkZ - forwardOffset;
             travel = candidate - origin.y;
-            if (travel >= minimumTravel && travel > bestTravel)
+            if (origin.x >= manifest.minChunkX && origin.x <= manifest.maxChunkX &&
+                travel >= minimumTravel && travel > bestTravel)
             {
                 bestTravel = travel;
                 center = new Vector2Int(origin.x, candidate);
@@ -526,7 +545,8 @@ namespace NeonCity.Tests
 
             candidate = manifest.minChunkZ + forwardOffset;
             travel = origin.y - candidate;
-            if (travel >= minimumTravel && travel > bestTravel)
+            if (origin.x >= manifest.minChunkX && origin.x <= manifest.maxChunkX &&
+                travel >= minimumTravel && travel > bestTravel)
             {
                 bestTravel = travel;
                 center = new Vector2Int(origin.x, candidate);
