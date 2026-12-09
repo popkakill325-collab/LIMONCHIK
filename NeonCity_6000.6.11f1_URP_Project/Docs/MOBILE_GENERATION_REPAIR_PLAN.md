@@ -1,4 +1,4 @@
-# Neon City — mobile generation repair plan
+# Neon City — desktop-first generation repair plan
 
 > **Mandatory for every agent:** read [AGENTS.md](../AGENTS.md) and [SENIOR_ENGINEERING_REVIEW.md](SENIOR_ENGINEERING_REVIEW.md) before making changes. Every task must end with the point-by-point report defined in the senior review, section 7.
 
@@ -100,3 +100,21 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - Honor 7A Pro baseline remains BLOCKED: this environment has no physical device or ADB/Profiler connection.
 
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
+
+
+## Work log — 2026-12-09
+
+### Traffic pool implementation (PARTIAL; not Unity-validated)
+
+- `TrafficSystem.PreWarmPool()` now creates the configured `maxCars` pool progressively, one instance per coroutine frame, instead of stopping at two.
+- The coroutine continues to gate spawning through `prewarming`, so normal traffic does not begin until the configured pool has been prepared.
+- Valid visual prefabs are scanned once in `Start()` and cached. `Build()` selects from that validated list instead of repeating `GetComponentsInChildren<Renderer>()` and hierarchy checks for every vehicle.
+- This removes the expected first-wave `Instantiate` / component traversal from ordinary spawn attempts up to the configured pool capacity. Crash-destroyed vehicles can still require a later replacement build; that edge case is unchanged.
+- No vehicle movement, collision, crash, lane, or ground-height behavior was changed.
+- Static source review only. Per the project owner's instruction, no Unity tests, CI jobs, bake, or Player build were run. Compile/runtime behavior and startup cost remain unverified; no performance gain is claimed.
+- Source commit: `7386bb6b022458542e46574cd7ff09c3fc495696`.
+
+### Terrain sampling decision
+
+- A local-normal reuse variant was briefly explored, then reverted because it changed the established 0.4 m normal sampling behavior, which the senior review explicitly requires preserving as the baseline.
+- `MeshBuilder.Grid()` remains unchanged. Terrain sampling optimization is NOT STARTED; it requires a solution that preserves the 0.4 m sampling semantics or an explicitly reviewed visual trade-off.
