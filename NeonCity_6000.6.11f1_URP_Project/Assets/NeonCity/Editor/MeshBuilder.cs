@@ -136,13 +136,51 @@ namespace NeonCity
                         {
                             float x = x0 + ix * dx;
                             v.Add(new Vector3(x, height(x, z) + yOff, z));
-
-                            float hl = height(x - .4f, z);
-                            float hr = height(x + .4f, z);
-                            float hd = height(x, z - .4f);
-                            float hu = height(x, z + .4f);
-                            n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
                             uv.Add(new Vector2(x * UvScale, z * UvScale));
+                        }
+                    }
+
+                    // Reuse the already sampled mesh heights for interior normals.
+                    // Keep the original +/-0.4m central difference on every grid edge:
+                    // adjacent chunks/patches therefore retain identical seam normals.
+                    for (int iz = 0; iz <= nz; iz++)
+                    {
+                        float z = z0 + iz * dz;
+                        int row = startVertex + iz * rowStride;
+
+                        for (int ix = 0; ix <= nx; ix++)
+                        {
+                            float x = x0 + ix * dx;
+                            int index = row + ix;
+
+                            float left = ix == 0
+                                ? height(x - .4f, z)
+                                : v[index - 1].y;
+                            float right = ix == nx
+                                ? height(x + .4f, z)
+                                : v[index + 1].y;
+                            float down = iz == 0
+                                ? height(x, z - .4f)
+                                : v[index - rowStride].y;
+                            float up = iz == nz
+                                ? height(x, z + .4f)
+                                : v[index + rowStride].y;
+
+                            float normalY = 4f;
+                            float normalX = left - right;
+                            float normalZ = down - up;
+
+                            if (ix > 0 && ix < nx)
+                                normalY = 2f * dx;
+                            if (iz > 0 && iz < nz)
+                            {
+                                if (ix > 0 && ix < nx)
+                                    normalY = Mathf.Min(2f * dx, 2f * dz);
+                                else
+                                    normalY = 2f * dz;
+                            }
+
+                            n.Add(new Vector3(normalX, normalY, normalZ).normalized);
                         }
                     }
                 }
