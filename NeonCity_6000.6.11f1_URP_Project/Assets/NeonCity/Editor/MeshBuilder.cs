@@ -95,6 +95,23 @@ namespace NeonCity
         }
 
         /// <summary>Плотная сетка по рельефу (тротуары, дороги, участки). Мировые UV: текстура тайлится одинаково везде.</summary>
+        readonly struct AxisRoadSamples
+        {
+            public readonly WorldMath.RoadSample center;
+            public readonly WorldMath.RoadSample minus;
+            public readonly WorldMath.RoadSample plus;
+
+            public AxisRoadSamples(
+                WorldMath.RoadSample center,
+                WorldMath.RoadSample minus,
+                WorldMath.RoadSample plus)
+            {
+                this.center = center;
+                this.minus = minus;
+                this.plus = plus;
+            }
+        }
+
         public void Grid(Func<float, float, float> height, float x0, float z0, float x1, float z1, float step, float yOff)
         {
             GridInternal(height, x0, z0, x1, z1, step, yOff, false);
@@ -135,36 +152,29 @@ namespace NeonCity
                 int rowStride = nx + 1;
                 int startVertex = v.Count;
 
-                WorldMath.RoadSample[] xCenterRoad = null;
-                WorldMath.RoadSample[] xLeftRoad = null;
-                WorldMath.RoadSample[] xRightRoad = null;
-                WorldMath.RoadSample[] zCenterRoad = null;
-                WorldMath.RoadSample[] zDownRoad = null;
-                WorldMath.RoadSample[] zUpRoad = null;
+                AxisRoadSamples[] xRoadSamples = null;
+                AxisRoadSamples[] zRoadSamples = null;
 
                 if (useGroundSampler)
                 {
-                    xCenterRoad = new WorldMath.RoadSample[rowStride];
-                    xLeftRoad = new WorldMath.RoadSample[rowStride];
-                    xRightRoad = new WorldMath.RoadSample[rowStride];
+                    xRoadSamples = new AxisRoadSamples[rowStride];
                     for (int ix = 0; ix <= nx; ix++)
                     {
                         float x = x0 + ix * dx;
-                        xCenterRoad[ix] = WorldMath.SampleRoadX(x);
-                        xLeftRoad[ix] = WorldMath.SampleRoadX(x - .4f);
-                        xRightRoad[ix] = WorldMath.SampleRoadX(x + .4f);
+                        xRoadSamples[ix] = new AxisRoadSamples(
+                            WorldMath.SampleRoadX(x),
+                            WorldMath.SampleRoadX(x - .4f),
+                            WorldMath.SampleRoadX(x + .4f));
                     }
 
-                    int zCount = nz + 1;
-                    zCenterRoad = new WorldMath.RoadSample[zCount];
-                    zDownRoad = new WorldMath.RoadSample[zCount];
-                    zUpRoad = new WorldMath.RoadSample[zCount];
+                    zRoadSamples = new AxisRoadSamples[nz + 1];
                     for (int iz = 0; iz <= nz; iz++)
                     {
                         float z = z0 + iz * dz;
-                        zCenterRoad[iz] = WorldMath.SampleRoadZ(z);
-                        zDownRoad[iz] = WorldMath.SampleRoadZ(z - .4f);
-                        zUpRoad[iz] = WorldMath.SampleRoadZ(z + .4f);
+                        zRoadSamples[iz] = new AxisRoadSamples(
+                            WorldMath.SampleRoadZ(z),
+                            WorldMath.SampleRoadZ(z - .4f),
+                            WorldMath.SampleRoadZ(z + .4f));
                     }
                 }
 
@@ -187,21 +197,21 @@ namespace NeonCity
                         {
                             float x = x0 + ix * dx;
                             float centerHeight = useGroundSampler
-                                ? WorldMath.Ground(x, z, xCenterRoad[ix], zCenterRoad[iz])
+                                ? WorldMath.Ground(x, z, xRoadSamples[ix].center, zRoadSamples[iz].center)
                                 : height(x, z);
                             v.Add(new Vector3(x, centerHeight + yOff, z));
 
                             float hl = useGroundSampler
-                                ? WorldMath.Ground(x - .4f, z, xLeftRoad[ix], zCenterRoad[iz])
+                                ? WorldMath.Ground(x - .4f, z, xRoadSamples[ix].minus, zRoadSamples[iz].center)
                                 : height(x - .4f, z);
                             float hr = useGroundSampler
-                                ? WorldMath.Ground(x + .4f, z, xRightRoad[ix], zCenterRoad[iz])
+                                ? WorldMath.Ground(x + .4f, z, xRoadSamples[ix].plus, zRoadSamples[iz].center)
                                 : height(x + .4f, z);
                             float hd = useGroundSampler
-                                ? WorldMath.Ground(x, z - .4f, xCenterRoad[ix], zDownRoad[iz])
+                                ? WorldMath.Ground(x, z - .4f, xRoadSamples[ix].center, zRoadSamples[iz].minus)
                                 : height(x, z - .4f);
                             float hu = useGroundSampler
-                                ? WorldMath.Ground(x, z + .4f, xCenterRoad[ix], zUpRoad[iz])
+                                ? WorldMath.Ground(x, z + .4f, xRoadSamples[ix].center, zRoadSamples[iz].plus)
                                 : height(x, z + .4f);
                             n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
                             uv.Add(new Vector2(x * UvScale, z * UvScale));
