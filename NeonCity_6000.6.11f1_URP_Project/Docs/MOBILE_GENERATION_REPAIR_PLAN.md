@@ -20,14 +20,13 @@ Status: active engineering plan. This document records the audit findings and th
 ### P1 — Reduce redundant terrain sampling during Editor bake
 - `MeshBuilder.Grid` samples the height delegate five times per vertex: once for position and four more times for the finite-difference normal.
 - Height evaluation includes road/terrain shaping and noise work. This is a likely Editor bake CPU hotspot, not yet a measured one.
-- Next implementation: cache height samples for the grid plus a one-sample normal border, derive normals from cached values, and reuse samples where grid domains overlap.
-- Compare bake duration and generated mesh hashes before/after. Do not claim a speedup until measured.
+- A plain coordinate dictionary is not automatically a win: the four ±0.4 m normal samples generally do not coincide with the 4 m grid vertices, so most keys are unique. Replacing them with neighboring grid heights changes the normal sampling distance and can change terrain appearance.
+- Profile `GBC.MeshBuilder.Grid` and `WorldMath.Ground` first. The next safe candidate is reusing per-axis road-index/road-center lookups across a regular grid, while preserving the existing 0.4 m normal samples; only implement it with before/after bake timing and mesh/normal comparisons.
 
 ### P1 — Separate visual and collision complexity
-- Current baked chunks contain terrain and combined building mesh collision paths.
-- Keep render meshes optimized for appearance; create simpler collision geometry for the terrain and only gameplay-relevant structures.
-- Avoid colliders on decorative props. Preserve required player/traffic collision behavior.
-- Validate collision correctness and cooking/build cost before replacing existing collision output.
+- Building collision is already simplified: `BuildBuilding` adds a box to one combined per-chunk collision mesh, independent of facade/render geometry. Do not spend time redoing this.
+- The remaining obvious overlap is terrain: `surf_Terrain` currently uses its full render mesh as a MeshCollider. Measure its cooking and physics cost before introducing a coarser collision grid; the terrain has short-wavelength bumps, so reducing its sampling step can change vehicle contact behavior.
+- Keep decorative props out of collision unless their prefab explicitly needs gameplay interaction. Validate collision correctness and cooking/build cost before changing the current output.
 
 ### P1 — Establish a real low-end Android profile
 - Current repository evidence does not establish FPS, frame time, memory, thermal stability, or GPU load on a weak Android device.
@@ -37,9 +36,9 @@ Status: active engineering plan. This document records the audit findings and th
 - Test on a representative low-end physical Android device. Linux Player success is not Android validation.
 
 ### P2 — Simplify background traffic simulation
-- Keep full physics only where gameplay requires it (player vehicle and explicitly interactive actors).
-- Evaluate route-following kinematic motion for background traffic, with minimal or no collision participation.
-- Preserve traffic spacing and visual behavior; compare CPU time and physics step cost before adopting.
+- Background traffic is already kinematic: `TrafficSystem.Build` sets `Rigidbody.isKinematic = true`, movement uses `MovePosition`/`MoveRotation`, and a car becomes dynamic only after a crash. The gameplay config currently sets `maxTraffic: 14` (the component fallback is 18, capped at 40).
+- Do not rewrite traffic into a kinematic system; that recommendation is already implemented. Profile `FixedUpdate`, `GapAhead` (pairwise car checks), district lookups and crash debris before changing it.
+- Keep the existing crash transition unless profiling or gameplay tests identify a real problem.
 
 ### P2 — Verify HLOD value
 - HLOD adds generated geometry and LODGroup state per chunk.
@@ -72,6 +71,7 @@ Status: active engineering plan. This document records the audit findings and th
 - Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
 - Connected `WorldConfig.chunkBudgetMs` to the interactive Editor update scheduler; one generator step may exceed the cooperative slice, while CI remains synchronous.
 - Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.
+- Building collision is already box-simplified and background traffic is already kinematic except during crashes; those audit recommendations are closed by existing implementation, not by new code.
 - The feature branch now relies on the PR trigger rather than running duplicate push + PR Unity jobs. Full validation remains available through workflow dispatch.
-- The latest push and PR Actions runs both failed before useful Unity steps/logs were available. Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
+- The latest PR Actions attempt failed before executing any steps (`steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
