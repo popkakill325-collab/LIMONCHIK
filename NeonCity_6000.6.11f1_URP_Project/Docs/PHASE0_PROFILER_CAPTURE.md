@@ -81,10 +81,10 @@ The `GBC.WorldMath.Ground` marker call count and `GBC.Traffic.*` samples are int
 
 ## Current status — 2026-12-09
 
-- Instrumentation source changes are committed on `fix/neoncity-mobile-generation-baseline`.
-- The 3×3 validation branch was created from the instrumented source.
-- Full validation run **48301999641** failed before runner assignment: `runner_id=0`, empty runner name, and no job steps. This is infrastructure-blocked; Unity did not launch.
-- The PR fast-feedback run for the instrumented feature branch also failed before runner assignment, including its retry. No Unity compile or test ran.
+- Instrumentation source changes are committed on `fix/neoncity-mobile-generation-baseline`; latest source commit `c036445b7c8d772b7d16b68441a9e90a67e9dd7a`. The capture/report protocol is in commit `21314e952e69771fbc745608dd2c77e8083bc46b`.
+- Two 3×3 validation branches were created from the instrumented source; the latest is `validation/neoncity-phase0-3x3-r2` (commit `ad68a5dc8c6bdba7396746fe5d6830d75de93a76`).
+- Full validation runs **48301999641** and **48302394708** failed before runner assignment: `runner_id=0`, empty runner name, and no job steps. Run 48301999641 was retried once and failed identically. This is infrastructure-blocked; Unity did not launch.
+- The PR fast-feedback run for the instrumented feature branch (**48301320392**) also failed before runner assignment, including its retry. No Unity compile or test ran.
 - No Bake CSV exists yet because Unity did not execute.
 - Honor 7A Pro baseline: **BLOCKED** — no physical device/ADB/Profiler connection is available in this execution environment.
 
