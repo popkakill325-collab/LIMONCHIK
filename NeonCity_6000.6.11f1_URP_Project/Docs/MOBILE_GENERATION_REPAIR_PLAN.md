@@ -70,7 +70,8 @@ Status: active engineering plan. This document records the audit findings and th
 ## Current implementation status
 - The bake region is a `WorldConfig` setting, validated centrally by `TryGetBakeChunkCount`; manual/automatic bake, CI, cache validation and PlayMode assertions use the same bounds.
 - Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
-- The full validation workflow was triggered, but GitHub assigned no runner (`runner_id: 0`) and the job ended before any step started. This does not establish a Unity compile result.
-- Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
-- Unity CI runner failed before starting a runner (GitHub job reported `runner_id: 0`, no steps); this is an infrastructure failure, not a Unity compile result.
+- Connected `WorldConfig.chunkBudgetMs` to the interactive Editor update scheduler; one generator step may exceed the cooperative slice, while CI remains synchronous.
+- Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.
+- The feature branch now relies on the PR trigger rather than running duplicate push + PR Unity jobs. Full validation remains available through workflow dispatch.
+- The latest push and PR Actions runs both failed before useful Unity steps/logs were available. Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
