@@ -132,15 +132,15 @@ namespace NeonCity
             GUI.Box(panel, GUIContent.none, panelStyle);
             GUI.color = previous;
 
-            GUI.Label(new Rect(34f, 28f, width - 32f, 24f), "NEON CITY  /  WORLD EXPLORER", titleStyle);
+            GUI.Label(new Rect(34f, 28f, width - 32f, 24f), "NEON CITY  /  ИССЛЕДОВАНИЕ МИРА", titleStyle);
             GUI.Label(
                 new Rect(34f, 56f, width - 32f, 42f),
-                "WASD — движение    RMB — обзор    Q / E — высота\nShift — ускорение    Wheel — скорость    F3 — скрыть панель",
+                "WASD — движение    ПКМ — обзор    Q / E — высота\nShift — ускорение    Колесо — скорость    F3 — скрыть панель",
                 bodyStyle);
 
             string status = streamer != null
-                ? $"CHUNKS  {streamer.LoadedChunkCount}     SEED  {streamer.ActiveSeed}     FPS  {Mathf.RoundToInt(currentFps)}"
-                : $"FPS  {Mathf.RoundToInt(currentFps)}";
+                ? $"ЧАНКИ  {streamer.LoadedChunkCount}     ЗЕРНО  {streamer.ActiveSeed}     FPS  {Mathf.RoundToInt(currentFps)}"
+                : $"КАДРЫ/С  {Mathf.RoundToInt(currentFps)}";
 
             GUI.Label(new Rect(34f, 91f, width - 32f, 20f), status, bodyStyle);
         }

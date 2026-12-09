@@ -421,3 +421,47 @@ The previous implementation independently resolved both nearest-road axes for al
 **Source-level count:** nearest-road axis resolutions per vehicle step fall from six to four. Ground/noise evaluations remain three. This is not a measured frame-time claim.
 
 Static source review: performed. Unity compile/runtime and timing: not run. No tests or CI were started.
+
+
+---
+
+## Runtime input, vehicle movement and diagnostic HUD repair (2026-12-09)
+
+**Implementation commit:** this commit.
+
+### Senior review finding — confirmed root cause
+
+The active project contains the Electric Truck - Ready To Drive prefab. Its root PlayerInput component references Input Actions asset GUID 67d1239777fa0e944b8dee2f1d7df18d, uses notification behavior 0 (Send Messages), and enables the Car action map. The prefab's EzerealCarController methods are correctly named for those actions (OnAccelerate, OnBrake, OnSteer, etc.).
+
+However, the Input Actions asset and its .meta were only present under the separate LIMONCHIK-CLAUDE Unity project. They were missing from the active NeonCity_6000.6.11f1_URP_Project/Assets tree. Unity project asset references do not cross project-root boundaries. Therefore the active prefab's PlayerInput action reference was unresolved: no Car action map could be loaded, so no input callbacks reached the vehicle controller. This is the confirmed source-level defect behind an unresponsive car.
+
+The prefab's serialized driveType: -1 is not invalid: DriveTypes.RWD = -1. Its currentGear: 1 is also valid: AutomaticGears.Drive = 1. These values were checked against the actual enum declarations and were not changed.
+
+### Fix
+
+- Restored the exact referenced Input Actions asset into the active project's matching asset folder.
+- Restored its original .meta GUID unchanged, so the existing PlayerInput prefab reference resolves without editing the prefab.
+- Kept the existing Input System architecture: PlayerInput + Send Messages + Car action map. This matches the callback signatures documented by Unity.
+- Added a lightweight runtime FPS/frame-time overlay to the active scene's world root. It survives the Explorer-camera-to-player-camera handoff.
+- Added Russian driving hints shown once the player car has spawned. F2 hides/shows the hints.
+- Localized the Explorer HUD labels into Russian. Its existing FPS display remains active while exploring, preventing duplicate FPS panels.
+
+### Keyboard controls
+
+- W / Up — газ.
+- S / Down — тормоз.
+- A / Left and D / Right — поворот.
+- Space — ручной тормоз.
+- Ctrl — понизить передачу (D → N → R).
+- Shift — повысить передачу (R → N → D).
+- Left Alt — запуск/выключение двигателя.
+- V — смена камеры.
+- F2 — скрыть/показать подсказки.
+
+### Verification status
+
+- Source inspection: performed.
+- Input Actions GUID cross-reference: checked against the PlayerInput component in the active vehicle prefab.
+- Action names and controller callback names: matched.
+- Enum serialization values: checked.
+- Unity import/compile and in-game driving: NOT RUN. The source fix resolves the missing asset reference, but actual motion still requires a Unity runtime check.
