@@ -559,16 +559,19 @@ namespace NeonCity.Editor
             if (baking || config == null || EditorApplication.isPlayingOrWillChangePlaymode)
                 return;
 
-            SaveBoundsToConfig();
-            config.seed = seed;
-            EditorUtility.SetDirty(config);
-            if (!config.TryGetBakeChunkCount(out _, out string regionError))
+            if (!WorldConfig.TryGetBakeChunkCount(
+                    minChunkX, maxChunkX, minChunkZ, maxChunkZ,
+                    out _, out string regionError))
             {
                 status = regionError;
                 Debug.LogError("Neon City: " + regionError);
                 Repaint();
                 return;
             }
+
+            SaveBoundsToConfig();
+            config.seed = seed;
+            EditorUtility.SetDirty(config);
 
             materialAssets.Clear();
             temporaryMaterials.Clear();

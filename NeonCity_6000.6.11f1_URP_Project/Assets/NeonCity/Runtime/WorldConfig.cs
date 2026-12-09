@@ -197,24 +197,29 @@ namespace NeonCity
 
         public bool TryGetBakeChunkCount(out int count, out string error)
         {
+            return TryGetBakeChunkCount(
+                minChunkX, maxChunkX, minChunkZ, maxChunkZ, out count, out error);
+        }
+
+        public static bool TryGetBakeChunkCount(
+            int minX, int maxX, int minZ, int maxZ, out int count, out string error)
+        {
             count = 0;
-            if (minChunkX < -4096 || minChunkX > 4096 ||
-                maxChunkX < -4096 || maxChunkX > 4096 ||
-                minChunkZ < -4096 || minChunkZ > 4096 ||
-                maxChunkZ < -4096 || maxChunkZ > 4096)
+            if (minX < -4096 || minX > 4096 || maxX < -4096 || maxX > 4096 ||
+                minZ < -4096 || minZ > 4096 || maxZ < -4096 || maxZ > 4096)
             {
                 error = "Bake bounds must stay within chunk coordinates -4096..4096.";
                 return false;
             }
 
-            if (maxChunkX < minChunkX || maxChunkZ < minChunkZ)
+            if (maxX < minX || maxZ < minZ)
             {
                 error = "Bake bounds are inverted.";
                 return false;
             }
 
-            long width = (long)maxChunkX - minChunkX + 1L;
-            long depth = (long)maxChunkZ - minChunkZ + 1L;
+            long width = (long)maxX - minX + 1L;
+            long depth = (long)maxZ - minZ + 1L;
             if (width > 4096L || depth > 4096L || width > 4096L / depth)
             {
                 error = "Bake region exceeds the supported 4096-chunk limit.";
