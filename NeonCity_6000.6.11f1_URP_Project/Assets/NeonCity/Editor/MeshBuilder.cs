@@ -136,34 +136,13 @@ namespace NeonCity
                         {
                             float x = x0 + ix * dx;
                             v.Add(new Vector3(x, height(x, z) + yOff, z));
+
+                            float hl = height(x - .4f, z);
+                            float hr = height(x + .4f, z);
+                            float hd = height(x, z - .4f);
+                            float hu = height(x, z + .4f);
+                            n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
                             uv.Add(new Vector2(x * UvScale, z * UvScale));
-                        }
-                    }
-
-                    // Reuse the already sampled mesh heights for interior normals.
-                    // Keep the original +/-0.4m central difference on every grid edge:
-                    // adjacent chunks/patches therefore retain identical seam normals.
-                    for (int iz = 0; iz <= nz; iz++)
-                    {
-                        float z = z0 + iz * dz;
-                        int row = startVertex + iz * rowStride;
-
-                        for (int ix = 0; ix <= nx; ix++)
-                        {
-                            float x = x0 + ix * dx;
-                            int index = row + ix;
-
-                            bool edgeX = ix == 0 || ix == nx;
-                            bool edgeZ = iz == 0 || iz == nz;
-
-                            float left = edgeX ? height(x - .4f, z) : v[index - 1].y;
-                            float right = edgeX ? height(x + .4f, z) : v[index + 1].y;
-                            float down = edgeZ ? height(x, z - .4f) : v[index - rowStride].y;
-                            float up = edgeZ ? height(x, z + .4f) : v[index + rowStride].y;
-
-                            float slopeX = (right - left) / (edgeX ? .8f : 2f * dx);
-                            float slopeZ = (up - down) / (edgeZ ? .8f : 2f * dz);
-                            n.Add(new Vector3(-slopeX, 5f, -slopeZ).normalized);
                         }
                     }
                 }
