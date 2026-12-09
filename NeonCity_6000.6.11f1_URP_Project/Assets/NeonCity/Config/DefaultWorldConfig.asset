@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 88888888888888888888888888888888, type: 3}
   m_Name: DefaultWorldConfig
   m_EditorClassIdentifier: Assembly-CSharp::NeonCity.WorldConfig
-  seed: 314159
+  seed: 2147483647
   minChunkX: -32
-  maxChunkX: 7
-  minChunkZ: 0
-  maxChunkZ: 0
+  maxChunkX: 23
+  minChunkZ: -23
+  maxChunkZ: 32
   chunkBudgetMs: 2
   loadRadius: 1
   unloadRadius: 2
   uvScale: 0.5
   terrainCollider: 1
-  bakedCity: {fileID: 11400000, guid: b08c1c7513553d343825fd538f17c592, type: 2}
+  bakedCity: {fileID: 11400000, guid: d6f9b58c7dde6cb479107b2d57d61dd2, type: 2}
   localRoadMaterial: {fileID: 0}
   avenueRoadMaterial: {fileID: 0}
   highwayRoadMaterial: {fileID: 0}
