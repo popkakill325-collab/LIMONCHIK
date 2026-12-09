@@ -75,6 +75,6 @@ Status: active engineering plan. This document records the audit findings and th
 - Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.
 - Building collision is already box-simplified and background traffic is already kinematic except during crashes; those audit recommendations are closed by existing implementation, not by new code.
 - The feature branch now relies on the PR trigger rather than running duplicate push + PR Unity jobs. Full validation remains available through workflow dispatch.
-- A dedicated `validation/neoncity-mobile-3x3` branch was created with the same code and a 3×3 `DefaultWorldConfig` to run the first full bake gate. Both its first attempt and retry failed before runner assignment (`runner_id: 0`, `steps: []`); no Unity code executed.
-- The latest PR Actions attempt also failed before executing any steps (`steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
+- A dedicated `validation/neoncity-mobile-3x3` branch was created with the current code and a 3×3 `DefaultWorldConfig` to run the first full bake gate. Runs `48292709975` (including retry) and `48293054790` both failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`); no Unity code executed.
+- The latest PR Actions attempt (`48292984335`) also failed before executing any steps (`runner_id: 0`, `steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.
