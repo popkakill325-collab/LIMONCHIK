@@ -179,3 +179,81 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - Commits: `ecd44a5419f7351e791477e4fc095b726c804d63` (RoadF); `08dc688816a97e1f365b9abb1e9ebd29c748f207` (RoadF regression); `41d813d7f27f22b27d7574fac8a5bba642f22562` and `d06a2f22181c2677768547f96369f2fd9b82a469` (Traffic Build hierarchy); `6c9f544db3e619ce24686bde150fe4212551d52b` and `98244eea5720cd6b464ff12b0f497e04cf89539e` (region-aware PlayMode regression).
 
 - Follow-up traffic source correction: `45d5f8cdc5ce90fb7b4dd24cb36212ecdc4d6d3e` — avoid resolving the already-known district a second time during vehicle spawn. Static only; no timing claim.
+
+---
+
+## Senior source pass — 2026-12-09 (PARTIAL; no Unity execution)
+
+**Branch:** `fix/neoncity-senior-pass-2026-12-09`  
+**Base:** `e4bd8aa596f96090db00417cdb2327e6ab9c1100`  
+**Implementation commit:** `1737e84341be8e6535463edda00a9c796aa0a9a4`
+
+### 1. План и область проверки
+
+Проведён единый статический проход по оставшимся пунктам P1/P2: terrain sampling, фасадная геометрия, traffic runtime path, terrain collision, HLOD и Editor Bake scheduling. Сохранены desktop-first scope, Editor Bake + Addressables, текущая генерация и визуальный контракт. Новые ассеты и переписывание архитектуры не выполнялись.
+
+### 2. Подтверждённое исходное состояние
+
+- `MeshBuilder.Grid` всё ещё выполняет пять вызовов height delegate на вершину: позиция и четыре выборки нормали на расстоянии 0.4 м.
+- `AddBuildingWindows` создаёт отдельные четырёхвершинные quads. Геометрия уже сводится в общий слой материала, но vertex/index budget от этого не уменьшается.
+- В `TrafficSystem.Step` два `Ground` вызова нужны для оценки наклона кузова. Третий вызов происходит через `ChunkStreamer.WorldPosition`, который рассчитывает высоту центра машины. Значит, текущий путь движения использует три выборки Ground на машину за физический тик.
+- `ChunkStreamer.TryGetDistrictAtLocal` находит загруженный chunk через dictionary, после чего `ChunkView.TryGetDistrict` линейно перебирает `districtBlocks`. Этот запрос вызывается при обновлении скорости машины.
+- `surf_Terrain` по-прежнему использует визуальный mesh в качестве `MeshCollider`. Building collision уже собирается отдельно в один box-based mesh на chunk.
+- HLOD уже строит дальнее представление и LODGroup. Его реальная стоимость по triangles, mesh memory, draw calls и переходам LOD не измерена.
+- `chunkBudgetMs` уже подключён к cooperative Editor update scheduling; CI iterator остаётся синхронным.
+
+### 3. Реализация этого прохода
+
+В `Assets/NeonCity/Editor/ChunkBuilder.cs`:
+- Результат `HasStorefrontPrefab(building)` теперь вычисляется один раз на здание и повторно используется в цикле этажей и при выборе fallback. Это удаляет повторный одинаковый lookup конфигурации без изменения выбора префаба.
+- `MeshRenderer`, созданный для HLOD, сохраняется из `AddComponent`; отдельный следующий `GetComponent<MeshRenderer>()` удалён.
+
+Другие рассмотренные изменения намеренно не внесены:
+- Не заменял 0.4 м finite-difference normals соседними vertex samples: это меняет нормали и визуальный профиль поверхности.
+- Не заменял оконные quads на shader/material-представление: нужен отдельный визуальный и GPU-профиль, а текущие quads уже объединяются по материалу.
+- Не снижал шаг и детализацию terrain MeshCollider: изменится физический контакт машин с рельефом.
+- Не менял HLOD thresholds, число LOD или генерацию дальнего mesh без замеров памяти, triangles, draw calls и LOD artifacts.
+- Не менял traffic height sampling и частоту district lookup: без точной дорожной выборки/кэш-контракта это изменит вертикальное положение, наклон или момент смены районной скорости.
+- Не увеличивал pool сверх существующего двухмашинного warm start: оставлена защита от стартового Instantiate burst и необоснованного постоянного расхода памяти.
+
+### 4. Проверки
+
+- Статический просмотр изменённых методов и diff: выполнен.
+- Unity import/compile: NOT RUN.
+- EditMode: NOT RUN.
+- PlayMode: NOT RUN.
+- Bake 3×3: NOT RUN.
+- Bake 5×5: NOT RUN.
+- Bake 15×15: NOT RUN.
+- Addressables/cache restore/fallback: NOT RUN.
+- Linux Player: NOT RUN.
+- Android Player: NOT RUN.
+- Physical device profiling: NOT RUN.
+
+Тесты и GitHub Actions в рамках этого прохода не запускались по прямому указанию владельца проекта. Этот отдельный branch не привязан к PR #13; PR #13 и `main` не изменялись.
+
+### 5. Измерения
+
+До/после Bake time, CPU/GPU frame time, allocations, mesh memory, triangles, draw calls, traffic Build time и physics cost: **не измерено**. Изменения не объявляются доказанной оптимизацией; для двух внесённых правок заявляется только устранение повторных source-level lookup-вызовов.
+
+### 6. Риски
+
+- Unity compile и runtime поведение новых строк не подтверждены.
+- Геометрия, нормали, коллизии, физика и визуальные параметры HLOD этим проходом не менялись.
+- Оставшийся traffic path содержит три Ground sampling на машину за FixedUpdate и линейный поиск district block; это требует отдельного решения, сохраняющего точность.
+- Основные P1/P2 performance-пункты нельзя закрыть без baseline и последующего профилирования.
+
+### 7. Итоговые статусы
+
+- P0 configurable bake region: **PARTIAL** — единая конфигурация и проверки реализованы в исходниках; Unity Bake gates не запускались.
+- P1 terrain sampling: **NOT DONE** — пять выборок на вершину остаются; безопасная замена требует сравнения нормалей и швов.
+- P1 facade geometry: **NOT DONE** — vertex/index budget не сокращён; shader-based вариант не внедрён.
+- Traffic runtime: **PARTIAL** — предыдущие source-level сокращения сохранены; три Ground sampling, district block scan и lazy Instantiate остаются.
+- Terrain collision: **NOT STARTED** — render mesh остаётся MeshCollider; физический cost не измерен.
+- HLOD: **PARTIAL** — удалён один повторный component lookup; параметры и геометрия не менялись, стоимость не измерена.
+- Bake scheduling: **PARTIAL** — cooperative Editor budget подключён; Unity execution не проверялась.
+- Desktop runtime performance: **BLOCKED** — нет разрешённого runtime профиля/замеров в этом проходе.
+- Android profile/device validation: **DEFERRED** до принятия desktop milestone.
+
+**Commit:** `1737e84341be8e6535463edda00a9c796aa0a9a4`.  
+**PR #13:** оставлен без изменений и в Draft.
