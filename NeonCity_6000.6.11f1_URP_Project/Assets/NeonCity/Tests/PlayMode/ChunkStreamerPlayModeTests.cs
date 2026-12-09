@@ -197,13 +197,29 @@ namespace NeonCity.Tests
 
             Debug.Log("[ChunkStreamer CI] PASS 1/6: streamer config and " + expectedChunkCount + " unique manifest entries validated.");
 
+            Vector3 initialLocalPosition =
+                streamer.transform.InverseTransformPoint(streamer.target.position);
             Vector2Int initialCenter = new Vector2Int(
-                Mathf.FloorToInt(streamer.target.position.x / streamer.ChunkSize),
-                Mathf.FloorToInt(streamer.target.position.z / streamer.ChunkSize));
+                Mathf.FloorToInt(initialLocalPosition.x / streamer.ChunkSize),
+                Mathf.FloorToInt(initialLocalPosition.z / streamer.ChunkSize));
+            int loadRadius = Mathf.Clamp(streamer.config.loadRadius, 1, 4);
+            int minInitialX = Mathf.Max(manifest.minChunkX, initialCenter.x - loadRadius);
+            int maxInitialX = Mathf.Min(manifest.maxChunkX, initialCenter.x + loadRadius);
+            int minInitialZ = Mathf.Max(manifest.minChunkZ, initialCenter.y - loadRadius);
+            int maxInitialZ = Mathf.Min(manifest.maxChunkZ, initialCenter.y + loadRadius);
             HashSet<Vector2Int> initialRegion = new HashSet<Vector2Int>();
-            for (int x = -streamer.config.loadRadius; x <= streamer.config.loadRadius; x++)
-                for (int z = -streamer.config.loadRadius; z <= streamer.config.loadRadius; z++)
-                    initialRegion.Add(new Vector2Int(initialCenter.x + x, initialCenter.y + z));
+            for (int x = minInitialX; x <= maxInitialX; x++)
+            {
+                for (int z = minInitialZ; z <= maxInitialZ; z++)
+                {
+                    Vector2Int coordinate = new Vector2Int(x, z);
+                    if (manifestCoordinates.Contains(coordinate))
+                        initialRegion.Add(coordinate);
+                }
+            }
+
+            Assert.That(initialRegion.Count, Is.GreaterThan(0),
+                "The starter target must overlap at least one chunk in the configured baked region.");
 
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 2/6: waiting for initial preload of " +
                       initialRegion.Count + " near-player chunks.");
@@ -228,8 +244,7 @@ namespace NeonCity.Tests
 
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 2A/6: changing the streaming target without moving the player.");
             GameObject handoffTarget = new GameObject("Streaming Target Handoff Test");
-            handoffTarget.transform.position = streamer.transform.TransformPoint(
-                new Vector3(50f, 0f, -50f));
+            handoffTarget.transform.position = streamer.target.position;
             streamer.target = handoffTarget.transform;
             yield return new WaitForSeconds(1f);
 
@@ -309,31 +324,83 @@ namespace NeonCity.Tests
                     unloadedAfterMove.Add(new Vector2Int(view.cx, view.cz));
             };
 
-            Vector2Int newCenter = new Vector2Int(5, initialCenter.y);
-            Debug.Log("[ChunkStreamer CI] CHECKPOINT 4/6: moving target and checking forward prefetch.");
+            int unloadRadius = Mathf.Clamp(streamer.config.unloadRadius, loadRadius + 1, 6);
+            bool canExercisePrefetch = streamer.directionalPrefetchRings > 0 &&
+                TryChoosePrefetchSweep(
+                    manifest,
+                    initialCenter,
+                    loadRadius,
+                    unloadRadius,
+                    out Vector2Int newCenter,
+                    out Vector2Int forwardPrefetch,
+                    out Vector2 localDirection);
 
-            // Move above the configured runtime threshold without relying on frame rate.
-            // The streamer derives velocity from frame displacement / Time.deltaTime.
-            float prefetchTestSpeed = streamer.prefetchSpeedThreshold + 2f;
-            streamer.target.position += Vector3.right * (streamer.ChunkSize * 5f);
-            yield return null;
+            if (canExercisePrefetch)
+            {
+                Debug.Log("[ChunkStreamer CI] CHECKPOINT 4/6: moving target and checking forward prefetch.");
 
-            Assert.That(streamer.directionalPrefetchRings, Is.GreaterThanOrEqualTo(1),
-                "Directional prefetch must include at least one ring outside the load radius.");
+                Assert.That(
+                    streamer.config.bakedCity.TryGetAddress(
+                        forwardPrefetch.x, forwardPrefetch.y, out _),
+                    Is.True,
+                    "Forward-prefetch coordinate " + forwardPrefetch + " is missing from the baked manifest.");
 
-            // This test coordinate must exist in the baked manifest; otherwise it would
-            // test the city boundary rather than directional prefetch behavior.
-            Vector2Int forwardPrefetch = new Vector2Int(newCenter.x + 2, newCenter.y);
-            Assert.That(
-                streamer.config.bakedCity.TryGetAddress(forwardPrefetch.x, forwardPrefetch.y, out string forwardAddress),
-                Is.True,
-                "Forward-prefetch coordinate " + forwardPrefetch + " is missing from the baked manifest.");
+                // Start near the trailing edge of the destination chunk. This leaves
+                // enough in-chunk travel for the speed threshold to register without
+                // crossing into another center chunk while Addressables loads.
+                Vector3 destinationLocalPosition = streamer.transform.InverseTransformPoint(
+                    streamer.target.position);
+                if (Mathf.Abs(localDirection.x) > 0.5f)
+                {
+                    destinationLocalPosition.x = (localDirection.x > 0f
+                        ? newCenter.x + 0.02f
+                        : newCenter.x + 0.98f) * streamer.ChunkSize;
+                }
+                else
+                {
+                    destinationLocalPosition.z = (localDirection.y > 0f
+                        ? newCenter.y + 0.02f
+                        : newCenter.y + 0.98f) * streamer.ChunkSize;
+                }
 
-            // Continue at a frame-rate-independent speed just above the production threshold.
-            // This keeps directional prefetch active without crossing another chunk boundary.
-            yield return WaitForForwardPrefetchWhileMoving(
-                streamer, newCenter, forwardPrefetch, prefetchTestSpeed, 45f);
-            Debug.Log("[ChunkStreamer CI] PASS 4/6: new center and forward-prefetch chunk are loaded.");
+                streamer.target.position = streamer.transform.TransformPoint(destinationLocalPosition);
+                yield return null;
+
+                float prefetchTestSpeed = Mathf.Max(
+                    streamer.prefetchSpeedThreshold + 2f,
+                    streamer.prefetchSpeedThreshold * 1.1f);
+                Vector3 worldDirection = streamer.transform.TransformDirection(
+                    new Vector3(localDirection.x, 0f, localDirection.y)).normalized;
+
+                yield return WaitForForwardPrefetchWhileMoving(
+                    streamer,
+                    newCenter,
+                    forwardPrefetch,
+                    worldDirection,
+                    prefetchTestSpeed,
+                    45f);
+                Debug.Log("[ChunkStreamer CI] PASS 4/6: new center and forward-prefetch chunk are loaded.");
+            }
+            else
+            {
+                Debug.Log(
+                    "[ChunkStreamer CI] CHECKPOINT 4/6: configured region is too small for a complete " +
+                    "directional-prefetch sweep; validating bounded-region unload instead.");
+
+                // A 3x3 or 5x5 bake cannot both move beyond unloadRadius and retain
+                // an outer prefetch ring inside its bounds. Do not invent coordinates
+                // outside the manifest just to make this test pass.
+                Vector3 outsideLocalPosition =
+                    streamer.transform.InverseTransformPoint(streamer.target.position);
+                int outsideCenterX = manifest.maxChunkX + unloadRadius + 1;
+                outsideLocalPosition.x = (outsideCenterX + 0.5f) * streamer.ChunkSize;
+                streamer.target.position = streamer.transform.TransformPoint(outsideLocalPosition);
+
+                yield return WaitUntil(
+                    () => streamer.LoadedChunkCount == 0,
+                    45f,
+                    () => "Bounded-region unload timed out. " + DescribeLoadedChunks(streamer));
+            }
 
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 5/6: verifying unload events for the previous area.");
             foreach (Vector2Int coordinate in initialRegion)
@@ -344,16 +411,20 @@ namespace NeonCity.Tests
                     "Unloaded chunk did not raise its unload event: " + coordinate + ".");
             }
 
-            Assert.That(loadedAfterMove.Contains(forwardPrefetch), Is.True,
-                "Direction-aware prefetch did not raise ChunkLoaded for the forward chunk.");
+            if (canExercisePrefetch)
+            {
+                Assert.That(loadedAfterMove.Contains(forwardPrefetch), Is.True,
+                    "Direction-aware prefetch did not raise ChunkLoaded for the forward chunk.");
+            }
 
-            Debug.Log("[ChunkStreamer CI] PASS 5/6: old-area chunks were unloaded and unload events were raised.");
+            Debug.Log("[ChunkStreamer CI] PASS 5/6: previous-area chunks were unloaded and unload events were raised.");
             Debug.Log("[ChunkStreamer CI] CHECKPOINT 6/6: moving outside the baked city and waiting for all handles to release.");
 
-            streamer.target.position = new Vector3(
-                streamer.ChunkSize * 12f,
-                streamer.target.position.y,
-                streamer.target.position.z);
+            Vector3 outsideBoundsLocal =
+                streamer.transform.InverseTransformPoint(streamer.target.position);
+            int outsideBoundsCenterX = manifest.maxChunkX + unloadRadius + 1;
+            outsideBoundsLocal.x = (outsideBoundsCenterX + 0.5f) * streamer.ChunkSize;
+            streamer.target.position = streamer.transform.TransformPoint(outsideBoundsLocal);
 
             yield return WaitUntil(
                 () => streamer.LoadedChunkCount == 0,
@@ -406,10 +477,71 @@ namespace NeonCity.Tests
                    "; prefetch threshold: " + streamer.prefetchSpeedThreshold + ".";
         }
 
+        static bool TryChoosePrefetchSweep(
+            BakedCityManifest manifest,
+            Vector2Int origin,
+            int loadRadius,
+            int unloadRadius,
+            out Vector2Int center,
+            out Vector2Int forward,
+            out Vector2 direction)
+        {
+            center = default;
+            forward = default;
+            direction = Vector2.zero;
+
+            int minimumTravel = loadRadius + unloadRadius + 1;
+            int forwardOffset = loadRadius + 1;
+            int bestTravel = 0;
+
+            int candidate = manifest.maxChunkX - forwardOffset;
+            int travel = candidate - origin.x;
+            if (travel >= minimumTravel)
+            {
+                bestTravel = travel;
+                center = new Vector2Int(candidate, origin.y);
+                forward = new Vector2Int(candidate + forwardOffset, origin.y);
+                direction = Vector2.right;
+            }
+
+            candidate = manifest.minChunkX + forwardOffset;
+            travel = origin.x - candidate;
+            if (travel >= minimumTravel && travel > bestTravel)
+            {
+                bestTravel = travel;
+                center = new Vector2Int(candidate, origin.y);
+                forward = new Vector2Int(candidate - forwardOffset, origin.y);
+                direction = Vector2.left;
+            }
+
+            candidate = manifest.maxChunkZ - forwardOffset;
+            travel = candidate - origin.y;
+            if (travel >= minimumTravel && travel > bestTravel)
+            {
+                bestTravel = travel;
+                center = new Vector2Int(origin.x, candidate);
+                forward = new Vector2Int(origin.x, candidate + forwardOffset);
+                direction = Vector2.up;
+            }
+
+            candidate = manifest.minChunkZ + forwardOffset;
+            travel = origin.y - candidate;
+            if (travel >= minimumTravel && travel > bestTravel)
+            {
+                bestTravel = travel;
+                center = new Vector2Int(origin.x, candidate);
+                forward = new Vector2Int(origin.x, candidate - forwardOffset);
+                direction = Vector2.down;
+            }
+
+            return bestTravel > 0;
+        }
+
         static IEnumerator WaitForForwardPrefetchWhileMoving(
             ChunkStreamer streamer,
             Vector2Int expectedCenter,
             Vector2Int expectedForward,
+            Vector3 worldDirection,
             float movementSpeed,
             float timeoutSeconds)
         {
@@ -419,7 +551,7 @@ namespace NeonCity.Tests
                    (!streamer.Chunks.ContainsKey(expectedCenter) ||
                     !streamer.Chunks.ContainsKey(expectedForward)))
             {
-                streamer.target.position += Vector3.right * (movementSpeed * Time.deltaTime);
+                streamer.target.position += worldDirection * (movementSpeed * Time.deltaTime);
                 yield return null;
             }
 
@@ -427,7 +559,7 @@ namespace NeonCity.Tests
                 streamer.Chunks.ContainsKey(expectedCenter) &&
                 streamer.Chunks.ContainsKey(expectedForward),
                 Is.True,
-                "Streamer did not load the new center and the chunk two cells ahead while moving. " +
+                "Streamer did not load the new center and the forward prefetch chunk while moving. " +
                 DescribeStreamingState(streamer, expectedCenter, expectedForward));
         }
 
