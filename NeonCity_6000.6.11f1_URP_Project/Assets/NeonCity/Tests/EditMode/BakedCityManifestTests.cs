@@ -113,6 +113,40 @@ namespace NeonCity.Tests
         }
 
         [Test]
+        public void GroundFastPathsPreserveTheOriginalHeightFormula()
+        {
+            int previousSeed = NoiseUtil.Seed;
+            float[] coordinates = { -145f, -96f, -48f, -10f, -8f, -6f, -2f, 0f, 2f, 6f, 8f, 10f, 48f, 96f, 145f };
+            int[] seeds = { 0, 12345, 314159 };
+
+            try
+            {
+                foreach (int seed in seeds)
+                {
+                    NoiseUtil.Seed = seed;
+                    foreach (float x in coordinates)
+                    {
+                        foreach (float z in coordinates)
+                        {
+                            float road = WorldMath.RoadF(x, z);
+                            float baseHeight = WorldMath.HgtB(x, z);
+                            float originalIntermediate = baseHeight + (1f - road) * WorldMath.BumpF(x, z);
+                            float expected = originalIntermediate +
+                                (Mathf.Max(originalIntermediate, WorldMath.DK) - originalIntermediate) * road;
+
+                            Assert.That(WorldMath.Ground(x, z), Is.EqualTo(expected).Within(0.000001f),
+                                "Ground changed at (" + x + ", " + z + ") with seed " + seed + ".");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                NoiseUtil.Seed = previousSeed;
+            }
+        }
+
+        [Test]
         public void CompleteRectangularRegionIsValid()
         {
             Assert.That(manifest.TryValidate(out string error), Is.True, error);

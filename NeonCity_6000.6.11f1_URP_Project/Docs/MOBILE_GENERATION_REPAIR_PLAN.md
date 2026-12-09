@@ -21,7 +21,8 @@ Status: active engineering plan. This document records the audit findings and th
 - `MeshBuilder.Grid` samples the height delegate five times per vertex: once for position and four more times for the finite-difference normal.
 - Height evaluation includes road/terrain shaping and noise work. This is a likely Editor bake CPU hotspot, not yet a measured one.
 - A plain coordinate dictionary is not automatically a win: the four ±0.4 m normal samples generally do not coincide with the 4 m grid vertices, so most keys are unique. Replacing them with neighboring grid heights changes the normal sampling distance and can change terrain appearance.
-- Profile `GBC.MeshBuilder.Grid` and `WorldMath.Ground` first. The next safe candidate is reusing per-axis road-index/road-center lookups across a regular grid, while preserving the existing 0.4 m normal samples; only implement it with before/after bake timing and mesh/normal comparisons.
+- `WorldMath.Ground` now has exact boundary fast paths: on the road interior (`RoadF == 1`) it skips `BumpF` entirely; outside the road blend (`RoadF == 0`) it skips the final blend/clamp expression. An EditMode regression compares the optimized result against the original formula across 675 deterministic coordinate/seed combinations. This is a mathematically equivalent reduction in noise work; no bake-time speedup is claimed until CI timing is available.
+- Keep profiling `GBC.MeshBuilder.Grid` and `WorldMath.Ground` as the next measurement step. Do not change the 0.4 m normal sampling distance.
 
 ### P1 — Separate visual and collision complexity
 - Building collision is already simplified: `BuildBuilding` adds a box to one combined per-chunk collision mesh, independent of facade/render geometry. Do not spend time redoing this.
@@ -74,5 +75,6 @@ Status: active engineering plan. This document records the audit findings and th
 - Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.
 - Building collision is already box-simplified and background traffic is already kinematic except during crashes; those audit recommendations are closed by existing implementation, not by new code.
 - The feature branch now relies on the PR trigger rather than running duplicate push + PR Unity jobs. Full validation remains available through workflow dispatch.
-- The latest PR Actions attempt failed before executing any steps (`steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
+- A dedicated `validation/neoncity-mobile-3x3` branch was created with the same code and a 3×3 `DefaultWorldConfig` to run the first full bake gate. Both its first attempt and retry failed before runner assignment (`runner_id: 0`, `steps: []`); no Unity code executed.
+- The latest PR Actions attempt also failed before executing any steps (`steps: []`); Unity compilation, EditMode, bake, Addressables and Android Player remain unverified.
 - Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.

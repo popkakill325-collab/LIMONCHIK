@@ -57,9 +57,20 @@ namespace NeonCity
         public static float BumpF(float x, float z) => (NoiseUtil.Vn(x * .07f + 3, z * .07f + 9) - .5f) * 1.4f;
         public static float Ground(float x, float z)
         {
-            float r = RoadF(x, z), b = HgtB(x, z);
-            float t = b + (1f - r) * BumpF(x, z);
-            return t + (Mathf.Max(t, DK) - t) * r;
+            float r = RoadF(x, z);
+            float baseHeight = HgtB(x, z);
+
+            // Road interiors are exactly r == 1. Their bump term is multiplied by
+            // zero, so do not evaluate the four-sample bump noise at all.
+            if (r >= 1f)
+                return Mathf.Max(baseHeight, DK);
+
+            // Outside the road blend, the final height clamp is multiplied by zero.
+            if (r <= 0f)
+                return baseHeight + BumpF(x, z);
+
+            float height = baseHeight + (1f - r) * BumpF(x, z);
+            return height + (Mathf.Max(height, DK) - height) * r;
         }
     }
 }
