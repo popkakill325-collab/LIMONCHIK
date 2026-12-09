@@ -106,13 +106,13 @@ The active repair milestone is desktop-first: the generated city must reach acce
 
 ### Traffic pool implementation (PARTIAL; not Unity-validated)
 
-- `TrafficSystem.PreWarmPool()` now creates the configured `maxCars` pool progressively, one instance per coroutine frame, instead of stopping at two.
-- The coroutine continues to gate spawning through `prewarming`, so normal traffic does not begin until the configured pool has been prepared.
+- `TrafficSystem.PreWarmPool()` retains a two-vehicle warm start. Remaining capacity is created lazily by the existing spawn path.
+- A senior review rejected eager creation of the full `maxCars` pool: spreading up to 40 `Instantiate` operations across frames still adds startup work, delays traffic availability, and reserves memory before demand exists. The original two-vehicle warm start is restored.
 - Valid visual prefabs are scanned once in `Start()` and cached. `Build()` selects from that validated list instead of repeating `GetComponentsInChildren<Renderer>()` and hierarchy checks for every vehicle.
-- This removes the expected first-wave `Instantiate` / component traversal from ordinary spawn attempts up to the configured pool capacity. Crash-destroyed vehicles can still require a later replacement build; that edge case is unchanged.
+- This removes repeated prefab-validity scans from the normal spawn path. It does not remove per-instance component setup in `Build()`, and it does not eliminate lazy `Instantiate` hitches after the initial two pooled vehicles. Crash-destroyed vehicles can still require a later replacement build; that edge case is unchanged.
 - No vehicle movement, collision, crash, lane, or ground-height behavior was changed.
 - Static source review only. Per the project owner's instruction, no Unity tests, CI jobs, bake, or Player build were run. Compile/runtime behavior and startup cost remain unverified; no performance gain is claimed.
-- Source commit: `7386bb6b022458542e46574cd7ff09c3fc495696`.
+- Source commits: `7386bb6b022458542e46574cd7ff09c3fc495696` (prefab validation cache), `d783db94216820e60ff4de062af853ab1fd39539` (restore bounded two-car warm start).
 
 ### Terrain sampling decision
 
