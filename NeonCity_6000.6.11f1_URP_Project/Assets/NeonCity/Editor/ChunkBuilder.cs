@@ -698,12 +698,6 @@ namespace NeonCity
 
         static readonly float[] SideYaw = { 180f, 0f, 270f, 90f };
 
-        bool HasStorefrontPrefab(BuildingData building)
-        {
-            return building.storefrontSide >= 0 &&
-                   cfg.StorefrontPrefabFor(building.district, building.storefrontType) != null;
-        }
-
         void BuildBuilding(BuildingData building)
         {
             Vector2 center = building.rect.Center;
@@ -750,7 +744,10 @@ namespace NeonCity
                 {
                     // Resolve the storefront prefab once for this building. The config
                     // lookup is invariant across floors and is also used by the fallback.
-                    bool hasStorefrontPrefab = HasStorefrontPrefab(building);
+                    GameObject storefrontPrefab = building.storefrontSide >= 0
+                        ? cfg.StorefrontPrefabFor(building.district, building.storefrontType)
+                        : null;
+                    bool hasStorefrontPrefab = storefrontPrefab != null;
 
                     for (int floor = 0; floor < building.floors; floor++)
                     {
@@ -760,7 +757,7 @@ namespace NeonCity
                         {
                             bool alongX = building.storefrontSide < 2;
                             Spawn(
-                                cfg.StorefrontPrefabFor(building.district, building.storefrontType),
+                                storefrontPrefab,
                                 new Vector3(center.x, y, center.y),
                                 SideYaw[building.storefrontSide],
                                 new Vector3(
