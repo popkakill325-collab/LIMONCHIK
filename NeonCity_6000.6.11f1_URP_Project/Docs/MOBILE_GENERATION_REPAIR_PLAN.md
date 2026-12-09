@@ -6,6 +6,11 @@
 Status: active engineering plan. This document records the audit findings and the order in which they must be fixed. Do not mark an item complete until the corresponding Unity validation or device measurement exists.
 
 ## Guardrails
+
+## Current milestone scope (2026-12-09)
+
+The active repair milestone is desktop-first: the generated city must reach acceptable visual quality and stable performance on PC before Android rendering-quality work resumes. Android low-end rendering settings, Android Player validation, and physical-device profiling are deferred from this milestone by project-owner direction. This does not waive them for a later Android release gate; it only prevents spending the current repair effort on Android quality settings while the PC city is still unsatisfactory.
+
 - Keep the existing editor-baked chunk pipeline and runtime Addressables streaming. Do not move mesh generation into runtime.
 - Do not rewrite the generator, introduce ECS/DOTS/Burst, or split classes merely for architectural fashion.
 - No asset-pack work is in scope. Existing procedural geometry remains replaceable presentation.
@@ -40,7 +45,7 @@ Status: active engineering plan. This document records the audit findings and th
 - The remaining obvious overlap is terrain: `surf_Terrain` currently uses its full render mesh as a MeshCollider. Measure its cooking and physics cost before introducing a coarser collision grid; the terrain has short-wavelength bumps, so reducing its sampling step can change vehicle contact behavior.
 - Keep decorative props out of collision unless their prefab explicitly needs gameplay interaction. Validate collision correctness and cooking/build cost before changing the current output.
 
-### P1 — Establish a real low-end Android profile
+### DEFERRED — Establish a real low-end Android profile (after desktop milestone)
 - Current repository evidence does not establish FPS, frame time, memory, thermal stability, or GPU load on a weak Android device.
 - `QualitySettings.asset` selects quality index 2 (Medium) by default on Android; `m_CurrentQuality: 5` is not the Android default. The Medium tier has shadows enabled, 20 m shadow distance, no quality-level MSAA, and LOD bias 0.7.
 - The active `NeonCity_URP.asset` is shared by all quality tiers (per-tier `customRenderPipeline` references are empty). It enables HDR, serializes MSAA as 2, supports a 2048 main-light shadow map, and has a 50 m pipeline shadow distance. These overlapping settings need validation in an Android Player; do not assume the QualitySettings values fully describe the effective URP configuration.
@@ -75,7 +80,7 @@ Status: active engineering plan. This document records the audit findings and th
 3. 5×5 bake: 25 entries and matching bounds.
 4. 15×15 bake: 225 entries and matching bounds.
 5. Restored cache must validate the configured region; incompatible cache must fall back to a clean bake.
-6. Android player must build and run on physical low-end hardware before any mobile performance claim.
+6. Android Player build and physical low-end hardware validation are deferred until the desktop milestone is accepted; they remain mandatory before any Android performance claim.
 7. Record before/after bake time, CPU/GPU frame time, memory and thermal behavior for performance changes.
 
 ## Current implementation status
