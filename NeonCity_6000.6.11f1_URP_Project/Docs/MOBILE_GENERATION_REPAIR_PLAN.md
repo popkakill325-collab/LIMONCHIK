@@ -59,6 +59,7 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - Do not rewrite traffic into a kinematic system; that recommendation is already implemented. Profile `FixedUpdate`, `GapAhead` (pairwise car checks), district lookups and crash debris before changing it.
 - The current source pass changes vehicle setup to disable behaviours, then take one post-OnDisable component snapshot for nested bodies, renderers, colliders and wheel transforms. Wheel renderer bounds are accumulated by walking renderer ancestors once, avoiding a full component scan for every candidate wheel. This is a source-level reduction in repeated hierarchy queries/temporary component arrays; it has not been profiled, compiled or runtime-tested.
 - The two-car warm start remains. Remaining pool capacity is lazy, so first-use Instantiate hitches are not solved.
+- The spawn path now passes its already-resolved district into the cruise-speed calculation without querying the same loaded chunk's district blocks again. Normal fixed-step and intersection-crossing updates still resolve district changes. This removes one duplicate lookup per successful spawn, not a per-frame lookup.
 - Keep the existing crash transition unless profiling or gameplay tests identify a real problem.
 
 ### P2 — Verify HLOD value
@@ -176,3 +177,5 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - Desktop runtime performance and quality: BLOCKED pending permitted execution/profile evidence.
 - Android profile/device validation: DEFERRED by current milestone scope.
 - Commits: `ecd44a5419f7351e791477e4fc095b726c804d63` (RoadF); `08dc688816a97e1f365b9abb1e9ebd29c748f207` (RoadF regression); `41d813d7f27f22b27d7574fac8a5bba642f22562` and `d06a2f22181c2677768547f96369f2fd9b82a469` (Traffic Build hierarchy); `6c9f544db3e619ce24686bde150fe4212551d52b` and `98244eea5720cd6b464ff12b0f497e04cf89539e` (region-aware PlayMode regression).
+
+- Follow-up traffic source correction: `45d5f8cdc5ce90fb7b4dd24cb36212ecdc4d6d3e` — avoid resolving the already-known district a second time during vehicle spawn. Static only; no timing claim.
