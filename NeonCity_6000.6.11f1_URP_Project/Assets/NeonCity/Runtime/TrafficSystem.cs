@@ -42,6 +42,7 @@ namespace NeonCity
 
         readonly List<TrafficCar> cars = new List<TrafficCar>();
         readonly Stack<TrafficCar> pool = new Stack<TrafficCar>();
+        readonly List<GameObject> usableCarPrefabs = new List<GameObject>();
         Transform root;
         float spawnT;
         int uidCounter;
@@ -95,20 +96,18 @@ namespace NeonCity
                 return;
             }
 
-            bool hasValidCarPrefab = false;
+            usableCarPrefabs.Clear();
             if (carPrefabs != null)
             {
                 for (int i = 0; i < carPrefabs.Length; i++)
                 {
-                    if (!HasUsableVisualPrefab(carPrefabs[i]))
-                        continue;
-
-                    hasValidCarPrefab = true;
-                    break;
+                    GameObject candidate = carPrefabs[i];
+                    if (HasUsableVisualPrefab(candidate) && !usableCarPrefabs.Contains(candidate))
+                        usableCarPrefabs.Add(candidate);
                 }
             }
 
-            if (!hasValidCarPrefab)
+            if (usableCarPrefabs.Count == 0)
             {
                 WarnMissingPrefabs();
                 enabled = false;
@@ -129,7 +128,7 @@ namespace NeonCity
         IEnumerator PrewarmPool()
         {
             prewarming = true;
-            int warmCount = Mathf.Min(Mathf.Max(0, maxCars), 2);
+            int warmCount = Mathf.Max(0, maxCars);
 
             for (int i = 0; i < warmCount; i++)
             {
@@ -502,29 +501,13 @@ namespace NeonCity
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             using var buildScope = BuildMarker.Auto();
 #endif
-            if (carPrefabs == null || carPrefabs.Length == 0)
+            if (usableCarPrefabs.Count == 0)
             {
                 WarnMissingPrefabs();
                 return null;
             }
 
-            GameObject prefab = null;
-            int startIndex = Random.Range(0, carPrefabs.Length);
-            for (int i = 0; i < carPrefabs.Length; i++)
-            {
-                GameObject candidate = carPrefabs[(startIndex + i) % carPrefabs.Length];
-                if (!HasUsableVisualPrefab(candidate))
-                    continue;
-
-                prefab = candidate;
-                break;
-            }
-
-            if (prefab == null)
-            {
-                WarnMissingPrefabs();
-                return null;
-            }
+            GameObject prefab = usableCarPrefabs[Random.Range(0, usableCarPrefabs.Count)];
 
             GameObject go = Instantiate(prefab, root);
             go.name = "TrafficCar";
