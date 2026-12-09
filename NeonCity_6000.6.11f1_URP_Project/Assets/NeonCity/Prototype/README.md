@@ -1,18 +1,16 @@
 # NeonCity prototype textures
 
-The procedural city already builds recognizable geometry for buildings, trees, street lamps, bus stops, traffic lights, street furniture and vehicles. This folder documents the temporary visual layer; gameplay and chunk generation do not depend on these textures.
+The procedural city already builds recognizable geometry for buildings, trees, street lamps, bus stops, traffic lights, street furniture and vehicles. This is a temporary visual layer only; gameplay, district generation, chunk generation and streaming do not depend on Kenney texture names.
 
-## Install the Kenney set
+## Import behavior
 
-1. Open the Unity project.
-2. Select **Neon City > Import Kenney Prototype Textures...**.
-3. Choose the original `kenney_prototypeTextures.zip` archive.
-4. The importer extracts all 78 PNGs (6 color sets x 13 patterns) to `Assets/NeonCity/Resources/NeonCity/PrototypeTextures`, configures repeat wrapping, mipmaps and 256px compressed imports, and preserves Kenney's license.
-5. Let Unity finish importing, then run the normal city bake/build workflow.
+The branch contains `PrototypeSources/kenney-prototype-patterns.zip` inside the Unity project root. On first Editor open, the importer extracts the 13 pattern textures into `Assets/NeonCity/Resources/NeonCity/PrototypeTextures` and copies the CC0 license to this folder. No external ZIP selection or manual copy is required.
 
-The runtime material factory chooses a stable color/pattern variant from each procedural material key. MeshBuilder already writes tiled UVs using WorldConfig.uvScale, so the textures repeat across faces instead of stretching once over an entire building.
+The 13 pattern families are stored as 64x64 neutral luminance masks. The material factory selects one of six palette colors (Dark, Green, Light, Orange, Purple, Red) and one pattern deterministically from the procedural material key. This avoids storing six duplicate color copies of each pattern while preserving all six visual variants.
 
-If the texture resources are absent, materials retain the existing procedural color palette. This keeps the project runnable before the archive is imported.
+Imported textures use repeat wrapping, mipmaps, bilinear filtering and mobile compression. MeshBuilder already writes tiled UVs using `WorldConfig.uvScale`, so patterns repeat across faces instead of stretching once over an entire building.
+
+The import can be run again from **Neon City > Import Kenney Prototype Textures**. If the resources are absent, the existing procedural color materials remain a safe fallback.
 
 ## Replacement boundary
 
@@ -20,4 +18,4 @@ This is a temporary material layer only. Do not make gameplay, district generati
 
 ## License
 
-The source archive's `License.txt` identifies **Prototype Textures 1.0 by Kenney** as **CC0 1.0**. The importer copies that license into this folder as `License-Kenney.txt`. Attribution is optional under the supplied license.
+The included `License.txt` identifies **Prototype Textures 1.0 by Kenney** as **CC0 1.0**. The importer copies it into this folder as `License-Kenney.txt`. Attribution is optional under the supplied license.
