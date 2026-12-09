@@ -41,6 +41,12 @@ namespace NeonCity
         [Tooltip("Set to 0 to generate a new seed on the next Bake. The resolved seed is written back here and into the manifest.")]
         public int seed = 314159;
 
+        [Header("Bake region (inclusive chunk coordinates)")]
+        public int minChunkX = -7;
+        public int maxChunkX = 7;
+        public int minChunkZ = -7;
+        public int maxChunkZ = 7;
+
         [Tooltip("Бюджет генерации/построения чанка на кадр, миллисекунды.")]
         [Range(0.1f, 10f)]
         public float chunkBudgetMs = 2f;
@@ -185,6 +191,18 @@ namespace NeonCity
                 uvScale = .5f;
 
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
+
+            minChunkX = Mathf.Clamp(minChunkX, -4096, 4096);
+            maxChunkX = Mathf.Clamp(maxChunkX, minChunkX, 4096);
+            minChunkZ = Mathf.Clamp(minChunkZ, -4096, 4096);
+            maxChunkZ = Mathf.Clamp(maxChunkZ, minChunkZ, 4096);
+            long width = (long)maxChunkX - minChunkX + 1L;
+            long depth = (long)maxChunkZ - minChunkZ + 1L;
+            if (width > 4096L || depth > 4096L || width > 4096L / depth)
+            {
+                maxChunkX = minChunkX + 14;
+                maxChunkZ = minChunkZ + 14;
+            }
         }
 
         static Material Make(string key, Color color)

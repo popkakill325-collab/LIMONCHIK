@@ -1,0 +1,70 @@
+# Neon City — mobile generation repair plan
+
+Status: active engineering plan. This document records the audit findings and the order in which they must be fixed. Do not mark an item complete until the corresponding Unity validation or device measurement exists.
+
+## Guardrails
+- Keep the existing editor-baked chunk pipeline and runtime Addressables streaming. Do not move mesh generation into runtime.
+- Do not rewrite the generator, introduce ECS/DOTS/Burst, or split classes merely for architectural fashion.
+- No asset-pack work is in scope. Existing procedural geometry remains replaceable presentation.
+- Preserve the current world output unless a measured optimization proves the change safe.
+- Separate source inspection, automated validation, and Android device measurements. Static inspection is not proof of performance.
+
+## Findings and ordered work
+
+### P0 — Remove the fixed 225-chunk assumption
+- The bake window, CI pipeline, Addressables validation, and restored-cache validation previously assumed a 15×15 region (-7..7).
+- `BakedCityManifest.TryValidate` already validates rectangular regions from its own bounds; runtime streaming does not need a hard-coded count.
+- Put inclusive chunk bounds in `WorldConfig`. Bake window, first-play auto-bake, CI bake, Addressables checks, and cache checks must all consume the same values.
+- Validate a small 3×3 region first, then 5×5, then the default 15×15. The default may remain 225 chunks; it must not be a runtime or CI invariant.
+
+### P1 — Reduce redundant terrain sampling during Editor bake
+- `MeshBuilder.Grid` samples the height delegate five times per vertex: once for position and four more times for the finite-difference normal.
+- Height evaluation includes road/terrain shaping and noise work. This is a likely Editor bake CPU hotspot, not yet a measured one.
+- Next implementation: cache height samples for the grid plus a one-sample normal border, derive normals from cached values, and reuse samples where grid domains overlap.
+- Compare bake duration and generated mesh hashes before/after. Do not claim a speedup until measured.
+
+### P1 — Separate visual and collision complexity
+- Current baked chunks contain terrain and combined building mesh collision paths.
+- Keep render meshes optimized for appearance; create simpler collision geometry for the terrain and only gameplay-relevant structures.
+- Avoid colliders on decorative props. Preserve required player/traffic collision behavior.
+- Validate collision correctness and cooking/build cost before replacing existing collision output.
+
+### P1 — Establish a real low-end Android profile
+- Current repository evidence does not establish FPS, frame time, memory, thermal stability, or GPU load on a weak Android device.
+- Audit Android quality overrides and render pipeline settings; do not infer Android settings from the Editor's active quality level.
+- Candidate measurements: shadows/distance, MSAA, reflection probes, LOD bias, texture formats, overdraw, draw calls, CPU main-thread time, GPU frame time, memory and thermal throttling.
+- Test on a representative low-end physical Android device. Linux Player success is not Android validation.
+
+### P2 — Simplify background traffic simulation
+- Keep full physics only where gameplay requires it (player vehicle and explicitly interactive actors).
+- Evaluate route-following kinematic motion for background traffic, with minimal or no collision participation.
+- Preserve traffic spacing and visual behavior; compare CPU time and physics step cost before adopting.
+
+### P2 — Verify HLOD value
+- HLOD adds generated geometry and LODGroup state per chunk.
+- Measure draw-call/triangle reduction against additional memory, bake time, and transition artifacts.
+- Keep the simpler far representation unless measurements justify more tiers.
+
+### P2 — Clarify bake scheduling and budget
+- `WorldConfig.chunkBudgetMs` and the Editor bake window's independent time budget must not imply a budget that CI does not honor.
+- Editor interactive bake may time-slice over Editor updates; batch CI may execute synchronously and should report stage timings.
+- Remove unused budget settings or connect them to a real scheduler. Never claim that iterator yields create frame boundaries in synchronous batch execution.
+
+### P3 — Reduce maintenance friction without broad refactors
+- `ChunkBuilder` is large and coordinates geometry, batching, HLOD and collision output. Do not split it into many classes without a concrete testability or ownership benefit.
+- Review duplicate Unity project roots and ensure there is one clearly documented active source of truth. Keep comparison snapshots out of active import/build paths where possible.
+- Keep CI tiers purposeful: fast compile/EditMode/small-region validation separately from full bake/Addressables/player validation.
+- Avoid invalidating large caches for unrelated files; scope cache keys to actual bake inputs.
+
+## Validation gates
+1. Unity compile/import must pass.
+2. 3×3 bake: 9 manifest entries, 9 unique Addressables addresses, valid chunk prefabs and collision metadata.
+3. 5×5 bake: 25 entries and matching bounds.
+4. 15×15 bake: 225 entries and matching bounds.
+5. Restored cache must validate the configured region; incompatible cache must fall back to a clean bake.
+6. Android player must build and run on physical low-end hardware before any mobile performance claim.
+7. Record before/after bake time, CPU/GPU frame time, memory and thermal behavior for performance changes.
+
+## Current implementation status
+- The first code change in this branch makes the bake region a WorldConfig setting and removes fixed-count checks from the bake/CI/cache paths.
+- This is not yet validated by Unity. Keep the pull request in draft until compile and the 3×3/5×5/15×15 validation gates pass.

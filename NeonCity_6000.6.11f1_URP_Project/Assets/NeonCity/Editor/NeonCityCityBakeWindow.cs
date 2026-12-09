@@ -100,10 +100,7 @@ namespace NeonCity.Editor
             NeonCityCityBakeWindow window = GetWindow<NeonCityCityBakeWindow>("Bake City");
             window.config = currentConfig;
             window.seed = currentConfig.seed;
-            window.minChunkX = DefaultMinChunk;
-            window.maxChunkX = DefaultMaxChunk;
-            window.minChunkZ = DefaultMinChunk;
-            window.maxChunkZ = DefaultMaxChunk;
+            window.LoadBoundsFromConfig();
             window.resumePlayAfterAutomaticBake = true;
             window.Show();
 
@@ -117,7 +114,7 @@ namespace NeonCity.Editor
             }
             else
             {
-                window.status = "First Play: preparing the default 225-chunk world...";
+                window.status = "First Play: preparing the configured city region...";
                 window.Repaint();
             }
         }
@@ -273,10 +270,7 @@ namespace NeonCity.Editor
             NeonCityCityBakeWindow runner = CreateInstance<NeonCityCityBakeWindow>();
             runner.config = bakeConfig;
             runner.seed = bakeConfig.seed;
-            runner.minChunkX = -7;
-            runner.maxChunkX = 7;
-            runner.minChunkZ = -7;
-            runner.maxChunkZ = 7;
+            runner.LoadBoundsFromConfig();
             runner.materialAssets.Clear();
             runner.temporaryMaterials.Clear();
 
@@ -307,14 +301,13 @@ namespace NeonCity.Editor
             if (manifest == null)
                 throw new InvalidOperationException("CI bake finished without assigning a BakedCityManifest.");
 
-            const int expectedChunks = 225;
+            int expectedChunks = (bakeConfig.maxChunkX - bakeConfig.minChunkX + 1) *
+                                 (bakeConfig.maxChunkZ - bakeConfig.minChunkZ + 1);
             if (manifest.chunks == null || manifest.chunks.Length != expectedChunks ||
-                manifest.minChunkX != -7 || manifest.maxChunkX != 7 ||
-                manifest.minChunkZ != -7 || manifest.maxChunkZ != 7)
-            {
+                manifest.minChunkX != bakeConfig.minChunkX || manifest.maxChunkX != bakeConfig.maxChunkX ||
+                manifest.minChunkZ != bakeConfig.minChunkZ || manifest.maxChunkZ != bakeConfig.maxChunkZ)
                 throw new InvalidOperationException(
-                    "CI bake produced an unexpected region. Expected 225 chunks with bounds -7..7.");
-            }
+                    "CI bake region does not match WorldConfig bounds (" + expectedChunks + " chunks).");
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
             HashSet<string> addresses = new HashSet<string>();
@@ -342,7 +335,7 @@ namespace NeonCity.Editor
 
             if (registeredAddresses.Count != expectedChunks)
                 throw new InvalidOperationException(
-                    "Expected exactly 225 chunk Addressables entries, found " + registeredAddresses.Count + ".");
+                    "Expected exactly " + expectedChunks + " chunk Addressables entries, found " + registeredAddresses.Count + ".");
 
             foreach (BakedChunkEntry chunk in manifest.chunks)
             {
@@ -457,6 +450,7 @@ namespace NeonCity.Editor
                 maxChunkX = EditorGUILayout.IntField("Max X", maxChunkX);
                 minChunkZ = EditorGUILayout.IntField("Min Z", minChunkZ);
                 maxChunkZ = EditorGUILayout.IntField("Max Z", maxChunkZ);
+                SaveBoundsToConfig();
 
                 int width = Math.Max(0, maxChunkX - minChunkX + 1);
                 int depth = Math.Max(0, maxChunkZ - minChunkZ + 1);
@@ -473,7 +467,7 @@ namespace NeonCity.Editor
                 if (total > 0 && total <= 4096)
                 {
                     EditorGUILayout.HelpBox(
-                        "Default 15×15 = 225 chunks, approximately 1.44×1.44 km = 2.07 km². Reduce bounds for a smaller test bake.",
+                        "Bake bounds are configurable in WorldConfig; use a smaller region for quick validation.",
                         MessageType.None);
                 }
                 else
@@ -513,17 +507,37 @@ namespace NeonCity.Editor
 
         void OnEnable()
         {
-            if (config != null)
-                return;
+            if (config == null)
+            {
+                string[] guids = AssetDatabase.FindAssets("t:WorldConfig");
+                if (guids.Length > 0)
+                    config = AssetDatabase.LoadAssetAtPath<WorldConfig>(AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
 
-            string[] guids = AssetDatabase.FindAssets("t:WorldConfig");
-            if (guids.Length == 0)
-                return;
-
-            string path = AssetDatabase.GUIDToAssetPath(guids[0]);
-            config = AssetDatabase.LoadAssetAtPath<WorldConfig>(path);
             if (config != null)
+            {
                 seed = config.seed;
+                LoadBoundsFromConfig();
+            }
+        }
+
+        void LoadBoundsFromConfig()
+        {
+            if (config == null) return;
+            minChunkX = config.minChunkX;
+            maxChunkX = config.maxChunkX;
+            minChunkZ = config.minChunkZ;
+            maxChunkZ = config.maxChunkZ;
+        }
+
+        void SaveBoundsToConfig()
+        {
+            if (config == null) return;
+            config.minChunkX = minChunkX;
+            config.maxChunkX = maxChunkX;
+            config.minChunkZ = minChunkZ;
+            config.maxChunkZ = maxChunkZ;
+            EditorUtility.SetDirty(config);
         }
 
         void OnDisable()
@@ -537,6 +551,9 @@ namespace NeonCity.Editor
             if (baking || config == null || EditorApplication.isPlayingOrWillChangePlaymode)
                 return;
 
+            SaveBoundsToConfig();
+            config.seed = seed;
+            EditorUtility.SetDirty(config);
             int total = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
             if (total <= 0 || total > 4096)
                 return;

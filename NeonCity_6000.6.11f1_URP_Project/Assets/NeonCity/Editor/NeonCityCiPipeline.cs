@@ -19,7 +19,6 @@ namespace NeonCity.Editor
     /// </summary>
     public static class NeonCityCiPipeline
     {
-        const int ExpectedChunkCount = 225;
         const string ChunkGroupName = "NeonCity Baked Chunks";
 
         public static void BuildLinuxPlayer()
@@ -79,6 +78,12 @@ namespace NeonCity.Editor
                 !Mathf.Approximately(WorldMath.S, 48f))
                 throw new InvalidOperationException(
                     "DefaultWorldConfig is missing or world grid is not configured in meters (96m chunks / 48m roads).");
+            int expectedChunkCount = (worldConfig.maxChunkX - worldConfig.minChunkX + 1) *
+                                     (worldConfig.maxChunkZ - worldConfig.minChunkZ + 1);
+            if (expectedChunkCount <= 0 || expectedChunkCount > 4096)
+                throw new InvalidOperationException(
+                    "WorldConfig bake region must contain between 1 and 4096 chunks.");
+
 
             // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
             // its temporary scene additively, which requires an already-saved scene to exist.
@@ -100,7 +105,7 @@ namespace NeonCity.Editor
                     // or incompatible restored cache block the authoritative deterministic bake.
                     Debug.LogWarning(
                         "[NeonCity CI][CACHE] Restored bake cache failed integrity validation. " +
-                        "Discarding it and rebuilding all 225 chunks. Cause: " + cacheException);
+                        "Discarding it and rebuilding the configured chunk region. Cause: " + cacheException);
                     manifest = NeonCityCityBakeWindow.BakeCityForCi();
                     bakeCacheHit = false;
                 }
@@ -113,17 +118,17 @@ namespace NeonCity.Editor
             bakeElapsed = bakeTimer.Elapsed;
             Debug.Log("[NeonCity CI][1/4] City bake stage complete in " +
                       FormatDuration(bakeElapsed) + (bakeCacheHit
-                          ? " (reused 225 validated chunks)."
-                          : " (generated and validated 225 chunks)."));
+                          ? " (reused " + expectedChunkCount + " validated chunks)."
+                          : " (generated and validated " + expectedChunkCount + " chunks)."));
 
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
             if (settings == null)
                 throw new InvalidOperationException("Addressables settings are missing after city bake.");
 
             AddressableAssetGroup chunkGroup = settings.FindGroup(ChunkGroupName);
-            if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Addressables chunk group must contain exactly " + ExpectedChunkCount +
+                    "Addressables chunk group must contain exactly " + expectedChunkCount +
                     " entries. " + DescribeChunkGroup(chunkGroup));
 
             ProjectConfigData.GenerateBuildLayout = true;
@@ -165,9 +170,9 @@ namespace NeonCity.Editor
                                      StringComparison.Ordinal))
                 .ToArray();
 
-            if (chunkBundleResults.Length != ExpectedChunkCount)
+            if (chunkBundleResults.Length != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Expected exactly " + ExpectedChunkCount +
+                    "Expected exactly " + expectedChunkCount +
                     " chunk bundles in group '" + chunkGroup.Name +
                     "', found " + chunkBundleResults.Length + ".");
 
@@ -201,9 +206,9 @@ namespace NeonCity.Editor
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            if (chunkBundlePaths.Length != ExpectedChunkCount)
+            if (chunkBundlePaths.Length != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Expected " + ExpectedChunkCount +
+                    "Expected " + expectedChunkCount +
                     " distinct chunk bundle files, found " + chunkBundlePaths.Length + ".");
 
             addressablesTimer.Stop();
@@ -238,10 +243,10 @@ namespace NeonCity.Editor
 
             // The city bake and packed Addressables are now fully validated. Mark the cache
             // reusable before the independent Linux Player build, so a Player failure cannot
-            // force the next CI run to regenerate the same 225 city chunks.
+            // force the next CI run to regenerate the same configured city chunks.
             File.WriteAllText(bakeCacheReadyMarker, manifest.buildId);
             Debug.Log("[NeonCity CI] Reusable bake cache marked ready after validating all " +
-                      ExpectedChunkCount + " chunk bundles.");
+                      expectedChunkCount + " chunk bundles.");
 
             Directory.CreateDirectory(buildDirectory);
             BuildPlayerOptions buildOptions = new BuildPlayerOptions
@@ -340,11 +345,13 @@ namespace NeonCity.Editor
                 throw new InvalidOperationException("Bake cache hit, but WorldConfig is missing: " + configPath);
 
             BakedCityManifest manifest = config.bakedCity;
+            int expectedChunkCount = (config.maxChunkX - config.minChunkX + 1) *
+                                     (config.maxChunkZ - config.minChunkZ + 1);
             if (manifest == null || manifest.chunks == null ||
-                manifest.chunks.Length != ExpectedChunkCount ||
+                manifest.chunks.Length != expectedChunkCount ||
                 manifest.seed != config.seed ||
-                manifest.minChunkX != -7 || manifest.maxChunkX != 7 ||
-                manifest.minChunkZ != -7 || manifest.maxChunkZ != 7 ||
+                manifest.minChunkX != config.minChunkX || manifest.maxChunkX != config.maxChunkX ||
+                manifest.minChunkZ != config.minChunkZ || manifest.maxChunkZ != config.maxChunkZ ||
                 string.IsNullOrWhiteSpace(manifest.buildId))
             {
                 throw new InvalidOperationException(
@@ -356,8 +363,8 @@ namespace NeonCity.Editor
             foreach (BakedChunkEntry chunk in manifest.chunks)
             {
                 if (chunk == null || string.IsNullOrWhiteSpace(chunk.address) ||
-                    chunk.coordinate.x < -7 || chunk.coordinate.x > 7 ||
-                    chunk.coordinate.y < -7 || chunk.coordinate.y > 7 ||
+                    chunk.coordinate.x < config.minChunkX || chunk.coordinate.x > config.maxChunkX ||
+                    chunk.coordinate.y < config.minChunkZ || chunk.coordinate.y > config.maxChunkZ ||
                     !coordinates.Add(chunk.coordinate) || !addresses.Add(chunk.address))
                 {
                     throw new InvalidOperationException(
@@ -369,9 +376,9 @@ namespace NeonCity.Editor
             AddressableAssetGroup chunkGroup = settings != null
                 ? settings.FindGroup(ChunkGroupName)
                 : null;
-            if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Bake cache hit, but the chunk Addressables group does not contain exactly 225 entries. " +
+                    "Bake cache hit, but the chunk Addressables group does not contain exactly " + expectedChunkCount + " entries. " +
                     DescribeChunkGroup(chunkGroup));
 
             HashSet<string> registeredAddresses = new HashSet<string>();
@@ -431,8 +438,8 @@ namespace NeonCity.Editor
             }
 
             Debug.Log("[NeonCity CI][1/4] Cache validation passed: " +
-                      manifest.chunks.Length + " unique chunks, 225 persisted prefabs, " +
-                      "and 225 matching Addressables entries.");
+                      manifest.chunks.Length + " unique chunks, " + manifest.chunks.Length +
+                      " persisted prefabs, and matching Addressables entries.");
             return manifest;
         }
 
