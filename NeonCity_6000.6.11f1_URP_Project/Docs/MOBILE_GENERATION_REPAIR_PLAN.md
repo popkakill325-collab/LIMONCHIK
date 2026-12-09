@@ -257,3 +257,55 @@ The active repair milestone is desktop-first: the generated city must reach acce
 
 **Commit:** `1737e84341be8e6535463edda00a9c796aa0a9a4`.  
 **PR #13:** оставлен без изменений и в Draft.
+
+---
+
+## Follow-up senior review — correctness defects found and repaired (2026-12-09)
+
+**Branch:** `fix/neoncity-senior-pass-2026-12-09`  
+**Previous review checkpoint:** `f14d427ef149265f1f23bcd94f0a3f7183ec2078`
+
+### Finding SR-01 — nearest road candidate was accidentally skipped (P0 / correctness)
+
+In the first `RoadF` lookup optimization, `lanePosition` served two roles:
+1. the immutable sampled coordinate for the central candidate `i`;
+2. the mutable coordinate of the currently best candidate.
+
+The loop examines `i - 1` first and updates `lanePosition`. When it then reaches `k == i`, the expression read the already-overwritten `lanePosition`, so it evaluated `i - 1` a second time and did not evaluate the central road line at all.
+
+**Impact:** `NearX/NearZ` could choose the wrong road index; this changes `RoadF`, road masks, and the terrain height blend. This is a real correctness defect, not merely a performance concern.
+
+**Fix:** keep an immutable `centerPosition` sample and use that value when `k == i`; `lanePosition` remains only the mutable best-candidate output. Strict `<` tie behavior and the original candidate order are retained.
+
+**Commit:** `1f84119bff72cbf19583242904dbb9d0a1e937ac`.
+
+The existing `RoadFMatchesOriginalNearestLineSampling` EditMode regression compares 675 deterministic combinations against the original loop. It has not been run, per the no-test instruction. Manual source comparison confirms the corrected loop evaluates exactly `i-1, i, i+1` and returns the coordinate belonging to the selected index.
+
+### Finding SR-02 — storefront optimization cached the predicate, not the prefab (P3)
+
+The prior change cached `HasStorefrontPrefab(building)`, but the actual `Spawn` still called `cfg.StorefrontPrefabFor(...)` again. The lookup was therefore still repeated.
+
+**Fix:** resolve the `GameObject storefrontPrefab` once for the building; derive the boolean from that reference and pass the same reference to `Spawn`. The selection/fallback behavior is unchanged.
+
+**Commit:** `b34b007c31d72618be387e242bceea58f788580e`.
+
+### Review verdict after corrections
+
+- The P0 nearest-road correctness defect is repaired in source but remains uncompiled/unexecuted.
+- Storefront lookup now actually reuses the prefab reference.
+- HLOD renderer assignment no longer performs a redundant `GetComponent` after `AddComponent`.
+- `MeshBuilder.Grid` still performs five height samples per vertex; no normal-sampling shortcut was accepted because it changes the established 0.4 m normal semantics.
+- Facade window geometry, terrain collision mesh, HLOD geometry/thresholds, full traffic height sampling and district lookup are not fully optimized.
+- These source changes are not a completed performance repair. No Unity compile, tests, Bake, Addressables build, Player run, or performance measurement has been performed.
+
+### Static-only validation
+
+- Verified the corrected `Near` source: immutable centre sample is used at `k == i`; mutable output is updated only when a candidate becomes the current best.
+- Verified `RoadF` consumes the selected centre-line coordinates returned by `Near`.
+- Verified `BuildBuilding` resolves the storefront prefab once and reuses the same reference for `Spawn`.
+- Unity compile: NOT RUN.
+- EditMode / PlayMode: NOT RUN.
+- Bake / Addressables / Player: NOT RUN.
+- Performance measurements: NOT MEASURED.
+
+**Current branch head before this report:** `b34b007c31d72618be387e242bceea58f788580e`.
