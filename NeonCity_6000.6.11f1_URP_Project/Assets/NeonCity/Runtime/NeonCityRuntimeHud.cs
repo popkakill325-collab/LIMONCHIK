@@ -20,6 +20,7 @@ namespace NeonCity
         string frameTimeText = "16.7 мс";
         NeonCityExplorer explorer;
         NeonCityGameplay gameplay;
+        float gameplaySearchTimer;
         bool showControls = true;
 
         GUIStyle panelStyle;
@@ -53,7 +54,14 @@ namespace NeonCity
             }
 
             if (gameplay == null)
-                gameplay = FindAnyObjectByType<NeonCityGameplay>();
+            {
+                gameplaySearchTimer -= delta;
+                if (gameplaySearchTimer <= 0f)
+                {
+                    gameplay = FindAnyObjectByType<NeonCityGameplay>();
+                    gameplaySearchTimer = .5f;
+                }
+            }
 
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.f2Key.wasPressedThisFrame)
@@ -87,12 +95,12 @@ namespace NeonCity
             GUI.Label(new Rect(left + 13f, top + 36f, fpsWidth - 24f, 18f), frameTimeText, bodyStyle);
 
             if (showControls && gameplay != null && gameplay.Car != null)
-                DrawDrivingControls(left, top, scale);
+                DrawDrivingControls(scale);
 
             GUI.matrix = previousMatrix;
         }
 
-        void DrawDrivingControls(float left, float top, float scale)
+        void DrawDrivingControls(float scale)
         {
             Rect safe = Screen.safeArea;
             const float panelWidth = 354f;
