@@ -325,15 +325,22 @@ namespace NeonCity.Tests
             };
 
             int unloadRadius = Mathf.Clamp(streamer.config.unloadRadius, loadRadius + 1, 6);
+
+            // Initialize before the short-circuit expression: when prefetch is disabled,
+            // TryChoosePrefetchSweep is intentionally skipped and its out parameters
+            // would otherwise be considered potentially unassigned by the compiler.
+            Vector2Int newCenter = Vector2Int.zero;
+            Vector2Int forwardPrefetch = Vector2Int.zero;
+            Vector2 localDirection = Vector2.zero;
             bool canExercisePrefetch = streamer.directionalPrefetchRings > 0 &&
                 TryChoosePrefetchSweep(
                     manifest,
                     initialCenter,
                     loadRadius,
                     unloadRadius,
-                    out Vector2Int newCenter,
-                    out Vector2Int forwardPrefetch,
-                    out Vector2 localDirection);
+                    out newCenter,
+                    out forwardPrefetch,
+                    out localDirection);
 
             if (canExercisePrefetch)
             {
