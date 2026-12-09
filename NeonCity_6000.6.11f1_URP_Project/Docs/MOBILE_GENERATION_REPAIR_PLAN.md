@@ -309,3 +309,97 @@ The prior change cached `HasStorefrontPrefab(building)`, but the actual `Spawn` 
 - Performance measurements: NOT MEASURED.
 
 **Current branch head before this report:** `b34b007c31d72618be387e242bceea58f788580e`.
+
+---
+
+## Senior optimization pass — exact road-sample reuse in procedural grids (2026-12-09)
+
+**Implementation commit:** `2917315974cdb3eaf9cfbc8ca1592cf94a8f255e`  
+**Allocation refinement:** `7499e653bdd5fb93e1ec0b8f9f7e0f916fd11b46`
+
+### Engineering basis
+
+Unity's production guidance says to profile the actual workload, distinguish CPU from GPU limits, and avoid assuming that batching/combining is always beneficial. Static batching can increase memory and reduce culling efficiency; mobile GPU/CPU costs must be considered separately.
+
+References consulted:
+- Unity Studio Production engineers, mobile profiling, frame budgets, thermal headroom and CPU/GPU diagnosis: https://unity.com/blog/games/optimize-your-mobile-game-performance-tips-on-profiling-memory-and-code-architecture-from
+- Unity + Arm, mobile game profiling, LOD and asset costs: https://unity.com/blog/games/tackling-profiling-for-mobile-games-with-unity-and-arm
+- Unity rendering guidance, batching trade-offs and Frame Debugger: https://unity.com/how-to/gpu-optimization
+- Unity profiling guidance: https://unity.com/how-to/best-practices-for-profiling-game-performance
+
+### Problem confirmed in this codebase
+
+`ChunkBuilder.Build` calls `MeshBuilder.Grid` with `WorldMath.Ground` for:
+- the chunk terrain grid (4 m step);
+- every block sidewalk/forest grid (4 m step);
+- every lot surface grid (4 m step);
+- each road surface grid (2 m step).
+
+For every vertex, `Grid` evaluates Ground at the centre and at four offsets (`±0.4 m`) to preserve the established finite-difference normal. Each Ground call independently resolves the nearest X and Z road lines. The X nearest-road result depends only on X, and the Z result only on Z, but the old implementation repeated both searches for every vertex and all five samples.
+
+This is redundant work with a separable dependency; it does not require changing terrain resolution or normal semantics.
+
+### Implementation
+
+- Added `WorldMath.RoadSample`, `SampleRoadX` and `SampleRoadZ`. Each sample contains the exact selected road index and exact selected centre-line coordinate from the existing `Near` algorithm.
+- Added the specialized `WorldMath.RoadF/Ground` overloads that consume those pre-resolved samples. They use the same road-width lookup, blend formula, noise functions and branch conditions as the original methods.
+- Added `MeshBuilder.GridGround`. It precomputes three X road samples per grid column (centre, -0.4 m, +0.4 m) and three Z samples per row (centre, -0.4 m, +0.4 m), then reuses them for every vertex in the corresponding row/column.
+- Switched all four `ChunkBuilder` Ground-grid call sites to `GridGround`.
+- Packed the three samples for each axis coordinate into a readonly struct. This uses two arrays per grid rather than six arrays and avoids a dictionary/hash-table cache.
+
+### What this preserves
+
+- Same `Near` function and candidate order.
+- Same exact road index and centre-line position for each queried coordinate.
+- Same `RoadF` distance and blend.
+- Same `HgtB` and `BumpF` evaluations.
+- Same five Ground positions per vertex.
+- Same 0.4 m finite-difference normal sampling.
+- Same vertex positions, UVs, normals and triangle indices by construction of the source path.
+- Generic `Grid(Func<float,float,float>, ...)` remains available for non-Ground callers.
+
+### Deterministic source-level work reduction (not a timing claim)
+
+For a grid with `nx × nz` cells:
+- Old road candidate evaluations: `30 × (nx + 1) × (nz + 1)`.
+- New road candidate evaluations: `9 × (nx + nz + 2)`.
+
+Example, a 24×24-cell grid:
+- Old: 18,750 candidate evaluations.
+- New: 450 candidate evaluations.
+- 41.7× fewer nearest-road candidate evaluations for this part of Ground.
+
+A 48×48-cell grid:
+- Old: 72,030.
+- New: 882.
+- 81.7× fewer.
+
+This is an operation-count comparison derived from the loops, **not measured Bake-time or frame-time improvement**. Ground still runs five times per vertex; the repeated road search work is what is removed.
+
+### Static review and remaining verification
+
+- All four ChunkBuilder Ground grid call sites use the specialized path.
+- No `Grid(Ground, ...)` call remains in ChunkBuilder.
+- The generic Grid path remains unchanged in behavior.
+- Both Ground overloads increment the same Editor call counter and use the same ProfilerMarker.
+- Source inspection confirms the specialized RoadF computes the same expression using the selected indices/positions.
+- Unity import/compile: NOT RUN.
+- EditMode/PlayMode: NOT RUN (owner instruction).
+- Bake/Addressables/Player: NOT RUN.
+- Numerical vertex/normal equivalence: not executed in Unity.
+- Bake time and allocations: NOT MEASURED.
+
+### Deliberately not changed in this pass
+
+- **Facade windows:** each rectangle already uses the minimum four unique vertices and six indices for a standalone quad and is accumulated into a shared material mesh. Reducing the quad count without changing appearance requires a facade atlas/procedural shader or a reviewed density/LOD policy; blindly dropping windows would be a visual downgrade, while a shader replacement is a material/rendering redesign. No speculative conversion was made.
+- **Traffic Ground:** the two front/back samples determine pitch and the centre sample determines exact vehicle height. Replacing the centre sample with an average changes vertical placement on non-linear terrain. No such approximation was introduced.
+- **District lookup:** the current loaded chunk contains only a small baked block list (four in the reviewed layout). A spatial index would add persistent memory and maintenance for a tiny bounded scan; not justified without a measured hotspot.
+- **Terrain collision and HLOD:** visual/physics fidelity and renderer cost still need measured evidence before reducing collision resolution or changing LOD thresholds.
+
+### Status
+
+- P1 terrain road-search redundancy: **SOURCE IMPLEMENTED; static-reviewed; runtime unverified**.
+- P1 five Ground/noise evaluations per vertex: **STILL PRESENT**; not falsely marked solved.
+- Facade geometry: **NOT CHANGED**; requires visual/material strategy.
+- Traffic Ground and district lookup: **NOT CHANGED**; current shortcuts would alter placement or add unjustified complexity.
+- Performance result: **NOT MEASURED**.
