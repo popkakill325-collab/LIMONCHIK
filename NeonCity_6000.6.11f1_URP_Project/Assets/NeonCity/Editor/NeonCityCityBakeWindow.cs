@@ -458,20 +458,21 @@ namespace NeonCity.Editor
                 minChunkZ = EditorGUILayout.IntField("Min Z", minChunkZ);
                 maxChunkZ = EditorGUILayout.IntField("Max Z", maxChunkZ);
 
-                long width = Math.Max(0L, (long)maxChunkX - minChunkX + 1L);
-                long depth = Math.Max(0L, (long)maxChunkZ - minChunkZ + 1L);
-                long total = width * depth;
+                bool validRegion = WorldConfig.TryGetBakeChunkCount(
+                    minChunkX, maxChunkX, minChunkZ, maxChunkZ,
+                    out int total, out string regionError);
+                long width = validRegion ? (long)maxChunkX - minChunkX + 1L : 0L;
+                long depth = validRegion ? (long)maxChunkZ - minChunkZ + 1L : 0L;
                 float chunkMeters = WorldMath.CH;
 
                 EditorGUILayout.Space(4);
-                EditorGUILayout.LabelField("Chunks", total.ToString());
+                EditorGUILayout.LabelField("Chunks", validRegion ? total.ToString() : "Invalid");
                 EditorGUILayout.LabelField(
                     "Approximate footprint",
                     (width * chunkMeters).ToString("0") + " × " +
                     (depth * chunkMeters).ToString("0") + " m");
 
-                if (total > 0 && total <= 4096 && minChunkX >= -4096 && maxChunkX <= 4096 &&
-                    minChunkZ >= -4096 && maxChunkZ <= 4096 && maxChunkX >= minChunkX && maxChunkZ >= minChunkZ)
+                if (validRegion)
                 {
                     EditorGUILayout.HelpBox(
                         "Bake bounds are configurable in WorldConfig; use a smaller region for quick validation.",
@@ -479,14 +480,12 @@ namespace NeonCity.Editor
                 }
                 else
                 {
-                    EditorGUILayout.HelpBox("Choose a valid region containing 1–4096 chunks.", MessageType.Warning);
+                    EditorGUILayout.HelpBox(regionError, MessageType.Warning);
                 }
 
                 EditorGUILayout.Space(8);
                 using (new EditorGUI.DisabledScope(
-                           config == null || total <= 0 || total > 4096 ||
-                           minChunkX < -4096 || maxChunkX > 4096 || minChunkZ < -4096 || maxChunkZ > 4096 ||
-                           maxChunkX < minChunkX || maxChunkZ < minChunkZ ||
+                           config == null || !validRegion ||
                            EditorApplication.isPlayingOrWillChangePlaymode))
                 {
                     if (GUILayout.Button("BAKE CITY", GUILayout.Height(34)))
