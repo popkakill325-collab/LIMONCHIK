@@ -520,22 +520,23 @@ namespace NeonCity
             if (car == null) car = go.AddComponent<TrafficCar>();
             car.sys = this;
 
-            // Take one hierarchy snapshot instead of allocating separate arrays for
-            // Behaviour, WheelCollider, Rigidbody, Renderer, Collider and Transform scans.
-            // Keep the original setup phases: disabling scripts can run OnDisable callbacks
-            // that affect renderer state, so bounds are collected only after that phase.
-            Component[] components = go.GetComponentsInChildren<Component>(true);
+            // Disable scripts first. Their OnDisable callbacks can alter the hierarchy,
+            // so collect the remaining components only after those callbacks have run.
+            Behaviour[] behaviours = go.GetComponentsInChildren<Behaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                Behaviour behaviour = behaviours[i];
+                if (behaviour != null && behaviour != car)
+                    behaviour.enabled = false;
+            }
 
+            // One post-callback component snapshot replaces the separate nested-body,
+            // renderer, collider and transform scans used by the old setup path.
+            Component[] components = go.GetComponentsInChildren<Component>(true);
             for (int i = 0; i < components.Length; i++)
             {
-                Component component = components[i];
-                if (component == null)
-                    continue;
-
-                if (component is Behaviour behaviour && behaviour != car)
-                    behaviour.enabled = false;
-
-                if (component is WheelCollider wheelCollider)
+                WheelCollider wheelCollider = components[i] as WheelCollider;
+                if (wheelCollider != null)
                     wheelCollider.enabled = false;
             }
 
@@ -621,8 +622,13 @@ namespace NeonCity
 
             car.length = Mathf.Max(bounds.size.x, bounds.size.z);
 
+            // Identify wheel pivots once, then collect each wheel's descendant renderer
+            // bounds in a single hierarchy pass. Avoid scanning every component once per wheel.
             List<Transform> wheelMeshes = new List<Transform>();
-            float detectedWheelRadius = 0f;
+            Dictionary<Transform, int> wheelMeshIndices = new Dictionary<Transform, int>();
+            List<Bounds> wheelBounds = new List<Bounds>();
+            List<bool> hasWheelBounds = new List<bool>();
+
             for (int i = 0; i < components.Length; i++)
             {
                 Transform child = components[i] as Transform;
@@ -632,31 +638,54 @@ namespace NeonCity
                     HasWheelVisualAncestor(child, go.transform))
                     continue;
 
-                Bounds wheelBounds = default;
-                bool hasWheelBounds = false;
-                for (int j = 0; j < components.Length; j++)
+                int wheelIndex = wheelMeshes.Count;
+                wheelMeshes.Add(child);
+                wheelMeshIndices.Add(child, wheelIndex);
+                wheelBounds.Add(default);
+                hasWheelBounds.Add(false);
+            }
+
+            for (int i = 0; i < components.Length; i++)
+            {
+                Renderer wheelRenderer = components[i] as Renderer;
+                if (wheelRenderer == null)
+                    continue;
+
+                Bounds rendererBounds = wheelRenderer.bounds;
+                for (Transform ancestor = wheelRenderer.transform;
+                     ancestor != null && ancestor != go.transform;
+                     ancestor = ancestor.parent)
                 {
-                    Renderer wheelRenderer = components[j] as Renderer;
-                    if (wheelRenderer == null ||
-                        (wheelRenderer.transform != child && !wheelRenderer.transform.IsChildOf(child)))
+                    if (!wheelMeshIndices.TryGetValue(ancestor, out int wheelIndex))
                         continue;
 
-                    if (!hasWheelBounds)
+                    if (hasWheelBounds[wheelIndex])
                     {
-                        wheelBounds = wheelRenderer.bounds;
-                        hasWheelBounds = true;
+                        Bounds accumulated = wheelBounds[wheelIndex];
+                        accumulated.Encapsulate(rendererBounds);
+                        wheelBounds[wheelIndex] = accumulated;
                     }
                     else
                     {
-                        wheelBounds.Encapsulate(wheelRenderer.bounds);
+                        wheelBounds[wheelIndex] = rendererBounds;
+                        hasWheelBounds[wheelIndex] = true;
                     }
                 }
+            }
 
-                if (!hasWheelBounds)
+            float detectedWheelRadius = 0f;
+            for (int i = wheelMeshes.Count - 1; i >= 0; i--)
+            {
+                if (!hasWheelBounds[i])
+                {
+                    wheelMeshes.RemoveAt(i);
+                    wheelBounds.RemoveAt(i);
+                    hasWheelBounds.RemoveAt(i);
                     continue;
+                }
 
-                wheelMeshes.Add(child);
-                float radius = Mathf.Max(wheelBounds.extents.y, wheelBounds.extents.z);
+                Bounds wheel = wheelBounds[i];
+                float radius = Mathf.Max(wheel.extents.y, wheel.extents.z);
                 if (radius > 0.05f && radius < 1.5f)
                     detectedWheelRadius = Mathf.Max(detectedWheelRadius, radius);
             }
