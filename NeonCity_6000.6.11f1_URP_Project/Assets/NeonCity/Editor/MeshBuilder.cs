@@ -153,34 +153,17 @@ namespace NeonCity
                             float x = x0 + ix * dx;
                             int index = row + ix;
 
-                            float left = ix == 0
-                                ? height(x - .4f, z)
-                                : v[index - 1].y;
-                            float right = ix == nx
-                                ? height(x + .4f, z)
-                                : v[index + 1].y;
-                            float down = iz == 0
-                                ? height(x, z - .4f)
-                                : v[index - rowStride].y;
-                            float up = iz == nz
-                                ? height(x, z + .4f)
-                                : v[index + rowStride].y;
+                            bool edgeX = ix == 0 || ix == nx;
+                            bool edgeZ = iz == 0 || iz == nz;
 
-                            float normalY = 4f;
-                            float normalX = left - right;
-                            float normalZ = down - up;
+                            float left = edgeX ? height(x - .4f, z) : v[index - 1].y;
+                            float right = edgeX ? height(x + .4f, z) : v[index + 1].y;
+                            float down = edgeZ ? height(x, z - .4f) : v[index - rowStride].y;
+                            float up = edgeZ ? height(x, z + .4f) : v[index + rowStride].y;
 
-                            if (ix > 0 && ix < nx)
-                                normalY = 2f * dx;
-                            if (iz > 0 && iz < nz)
-                            {
-                                if (ix > 0 && ix < nx)
-                                    normalY = Mathf.Min(2f * dx, 2f * dz);
-                                else
-                                    normalY = 2f * dz;
-                            }
-
-                            n.Add(new Vector3(normalX, normalY, normalZ).normalized);
+                            float slopeX = (right - left) / (edgeX ? .8f : 2f * dx);
+                            float slopeZ = (up - down) / (edgeZ ? .8f : 2f * dz);
+                            n.Add(new Vector3(-slopeX, 5f, -slopeZ).normalized);
                         }
                     }
                 }
