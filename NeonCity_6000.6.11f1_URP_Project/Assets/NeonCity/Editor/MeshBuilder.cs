@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Unity.Profiling;
@@ -17,6 +18,22 @@ namespace NeonCity
             new ProfilerMarker("GBC.MeshBuilder.Grid.BuildIndices");
         static readonly ProfilerMarker ToMeshMarker =
             new ProfilerMarker("GBC.MeshBuilder.ToMesh");
+
+#if UNITY_EDITOR
+        // Editor-only totals are reset once per chunk before ChunkBuilder.Build().
+        public static long GridCallCount;
+        public static long GridElapsedTicks;
+        public static long GridSamplesElapsedTicks;
+        public static long GridIndicesElapsedTicks;
+
+        public static void ResetProfilerStats()
+        {
+            GridCallCount = 0;
+            GridElapsedTicks = 0;
+            GridSamplesElapsedTicks = 0;
+            GridIndicesElapsedTicks = 0;
+        }
+#endif
 
         readonly List<Vector3> v = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
@@ -80,6 +97,10 @@ namespace NeonCity
         /// <summary>Плотная сетка по рельефу (тротуары, дороги, участки). Мировые UV: текстура тайлится одинаково везде.</summary>
         public void Grid(Func<float, float, float> height, float x0, float z0, float x1, float z1, float step, float yOff)
         {
+#if UNITY_EDITOR
+            long gridStart = Stopwatch.GetTimestamp();
+            GridCallCount++;
+#endif
             using (GridMarker.Auto())
             {
                 if (height == null)
@@ -103,6 +124,9 @@ namespace NeonCity
                 EnsureAdditionalCapacity(uv, addedVertices);
                 EnsureAdditionalCapacity(t, addedIndices);
 
+#if UNITY_EDITOR
+                long samplesStart = Stopwatch.GetTimestamp();
+#endif
                 using (GridSamplesMarker.Auto())
                 {
                     for (int iz = 0; iz <= nz; iz++)
@@ -122,6 +146,10 @@ namespace NeonCity
                         }
                     }
                 }
+#if UNITY_EDITOR
+                GridSamplesElapsedTicks += Stopwatch.GetTimestamp() - samplesStart;
+                long indicesStart = Stopwatch.GetTimestamp();
+#endif
 
                 using (GridIndicesMarker.Auto())
                 {
@@ -140,7 +168,13 @@ namespace NeonCity
                         }
                     }
                 }
+#if UNITY_EDITOR
+                GridIndicesElapsedTicks += Stopwatch.GetTimestamp() - indicesStart;
+#endif
             }
+#if UNITY_EDITOR
+            GridElapsedTicks += Stopwatch.GetTimestamp() - gridStart;
+#endif
         }
 
         static void EnsureAdditionalCapacity<T>(List<T> list, int additionalCount)

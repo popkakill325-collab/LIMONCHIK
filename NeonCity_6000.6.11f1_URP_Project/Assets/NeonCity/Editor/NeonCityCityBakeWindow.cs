@@ -5,6 +5,7 @@ using System.IO;
 using System.Globalization;
 using System.Text;
 using System.Diagnostics;
+using System.Diagnostics;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
@@ -611,6 +612,9 @@ namespace NeonCity.Editor
             BakedCityManifest previousManifest = config.bakedCity;
             int previousSeed = config.seed;
             bool bakeCommitted = false;
+            StringBuilder profileCsv = new StringBuilder(2048);
+            profileCsv.AppendLine(
+                "chunkX,chunkZ,stage,elapsedMs,groundCalls,meshCount,gridCalls,gridElapsedMs,gridSamplesMs,gridIndicesMs");
 
             previousActiveScene = SceneManager.GetActiveScene();
 
@@ -645,9 +649,14 @@ namespace NeonCity.Editor
                         while (MoveNextMarked(generation, GeneratorRunMarker, ref generatorTicks))
                             yield return null;
                         long generatorGroundCalls = NeonCity.WorldMath.GroundCallCount;
+                        double generatorMs = TicksToMilliseconds(generatorTicks);
                         Debug.LogFormat(
                             "[NeonCity Bake Profile] chunk=({0},{1}) stage=Generator moveNextMs={2:F2} groundCalls={3}",
-                            cx, cz, TicksToMilliseconds(generatorTicks), generatorGroundCalls);
+                            cx, cz, generatorMs, generatorGroundCalls);
+                        profileCsv.AppendFormat(
+                            CultureInfo.InvariantCulture,
+                            "{0},{1},Generator,{2:F3},{3},0,0,0,0,0\n",
+                            cx, cz, generatorMs, generatorGroundCalls);
 
                         string contentHash = ComputeChunkContentHash(data, config, seed, bakeSourceHash, sharedAssetHash, districtAssetHashes);
                         string contentFolderName = "Chunk_" + cx + "_" + cz + "_" + contentHash;
@@ -655,6 +664,13 @@ namespace NeonCity.Editor
                         string prefabPath = contentFolder + "/Chunk.prefab";
 
                         bool reused = CanReuseChunk(prefabPath, cx, cz, contentHash);
+                        if (reused)
+                        {
+                            profileCsv.AppendFormat(
+                                CultureInfo.InvariantCulture,
+                                "{0},{1},Reuse,0,0,0,0,0,0,0\n",
+                                cx, cz);
+                        }
                         if (AssetDatabase.IsValidFolder(contentFolder) && !reused)
                         {
                             // Preserve old immutable content until the new Manifest is committed.
@@ -681,13 +697,25 @@ namespace NeonCity.Editor
                             status = "Building meshes for chunk " + cx + ", " + cz;
                             IEnumerator build = new ChunkBuilder(config).Build(data, view);
                             long builderTicks = 0;
+                            NeonCity.MeshBuilder.ResetProfilerStats();
                             NeonCity.WorldMath.GroundCallCount = 0;
                             while (MoveNextMarked(build, BuilderBuildMarker, ref builderTicks))
                                 yield return null;
                             long builderGroundCalls = NeonCity.WorldMath.GroundCallCount;
+                            double builderMs = TicksToMilliseconds(builderTicks);
+                            double gridMs = TicksToMilliseconds(NeonCity.MeshBuilder.GridElapsedTicks);
+                            double gridSamplesMs = TicksToMilliseconds(NeonCity.MeshBuilder.GridSamplesElapsedTicks);
+                            double gridIndicesMs = TicksToMilliseconds(NeonCity.MeshBuilder.GridIndicesElapsedTicks);
+                            long gridCalls = NeonCity.MeshBuilder.GridCallCount;
                             Debug.LogFormat(
-                                "[NeonCity Bake Profile] chunk=({0},{1}) stage=Builder moveNextMs={2:F2} groundCalls={3} meshes={4}",
-                                cx, cz, TicksToMilliseconds(builderTicks), builderGroundCalls, view.meshes.Count);
+                                "[NeonCity Bake Profile] chunk=({0},{1}) stage=Builder moveNextMs={2:F2} groundCalls={3} meshes={4} gridCalls={5} gridMs={6:F2} gridSamplesMs={7:F2} gridIndicesMs={8:F2}",
+                                cx, cz, builderMs, builderGroundCalls, view.meshes.Count,
+                                gridCalls, gridMs, gridSamplesMs, gridIndicesMs);
+                            profileCsv.AppendFormat(
+                                CultureInfo.InvariantCulture,
+                                "{0},{1},Builder,{2:F3},{3},{4},{5},{6:F3},{7:F3},{8:F3}\n",
+                                cx, cz, builderMs, builderGroundCalls, view.meshes.Count,
+                                gridCalls, gridMs, gridSamplesMs, gridIndicesMs);
 
                             string chunkMeshFolder = contentFolder + "/Meshes";
                             string chunkMaterialsFolder = contentFolder + "/Materials";
@@ -700,17 +728,27 @@ namespace NeonCity.Editor
                                     view,
                                     chunkMeshFolder,
                                     chunkMaterialsFolder);
+                            double persistMs = TicksToMilliseconds(Stopwatch.GetTimestamp() - persistStart);
                             Debug.LogFormat(
                                 "[NeonCity Bake Profile] chunk=({0},{1}) stage=PersistMeshesAndMaterials elapsedMs={2:F2}",
-                                cx, cz, TicksToMilliseconds(Stopwatch.GetTimestamp() - persistStart));
+                                cx, cz, persistMs);
+                            profileCsv.AppendFormat(
+                                CultureInfo.InvariantCulture,
+                                "{0},{1},PersistMeshesAndMaterials,{2:F3},0,{3},0,0,0,0\n",
+                                cx, cz, persistMs, view.meshes.Count);
 
                             long saveStart = Stopwatch.GetTimestamp();
                             bool saved;
                             using (SavePrefabMarker.Auto())
                                 PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out saved);
+                            double saveMs = TicksToMilliseconds(Stopwatch.GetTimestamp() - saveStart);
                             Debug.LogFormat(
                                 "[NeonCity Bake Profile] chunk=({0},{1}) stage=SaveAsPrefabAsset elapsedMs={2:F2}",
-                                cx, cz, TicksToMilliseconds(Stopwatch.GetTimestamp() - saveStart));
+                                cx, cz, saveMs);
+                            profileCsv.AppendFormat(
+                                CultureInfo.InvariantCulture,
+                                "{0},{1},SaveAsPrefabAsset,{2:F3},0,{3},0,0,0,0\n",
+                                cx, cz, saveMs, view.meshes.Count);
                             if (!saved)
                                 throw new InvalidOperationException("Failed to save baked prefab: " + prefabPath);
 
@@ -851,6 +889,22 @@ namespace NeonCity.Editor
 
                 temporaryMaterials.Clear();
                 materialAssets.Clear();
+
+                try
+                {
+                    string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+                    string reportDirectory = Path.Combine(projectRoot, "Library");
+                    Directory.CreateDirectory(reportDirectory);
+                    string reportPath = Path.Combine(reportDirectory, "NeonCityBakeProfile.csv");
+                    File.WriteAllText(reportPath, profileCsv.ToString(), new UTF8Encoding(false));
+                    Debug.Log("[NeonCity Bake Profile] CSV report: " + reportPath);
+                }
+                catch (Exception profileException)
+                {
+                    Debug.LogWarning("[NeonCity Bake Profile] Could not write CSV report: " +
+                                     profileException.Message);
+                }
+
                 EditorUtility.ClearProgressBar();
             }
         }
