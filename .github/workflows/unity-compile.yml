@@ -19,6 +19,15 @@ on:
       - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
       - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
       - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/unity-compile.yml'
+      - '.gitattributes'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
   workflow_dispatch:
 
 permissions:
@@ -34,7 +43,7 @@ jobs:
   compile:
     # Full validation already compiles the project and runs packed PlayMode tests.
     # Avoid starting a second Unity editor/license session for the same push.
-    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-validation]')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-validation]'))
     name: Fast feedback - compile and cache-gated ChunkStreamer PlayMode
     runs-on: ubuntu-latest
     timeout-minutes: 45

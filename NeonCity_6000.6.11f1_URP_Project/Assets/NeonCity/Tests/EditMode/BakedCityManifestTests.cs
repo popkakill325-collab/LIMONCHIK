@@ -59,6 +59,40 @@ namespace NeonCity.Tests
         }
 
         [Test]
+        public void WorldConfigRejectsInvertedBounds()
+        {
+            WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();
+            try
+            {
+                config.minChunkX = 2;
+                config.maxChunkX = 1;
+                Assert.That(config.TryGetBakeChunkCount(out _, out string error), Is.False);
+                Assert.That(error, Does.Contain("inverted"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void WorldConfigRejectsCoordinatesOutsideSupportedRange()
+        {
+            WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();
+            try
+            {
+                config.minChunkX = -4097;
+                config.maxChunkX = -4097;
+                Assert.That(config.TryGetBakeChunkCount(out _, out string error), Is.False);
+                Assert.That(error, Does.Contain("-4096..4096"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
         public void WorldConfigRejectsRegionAboveChunkLimit()
         {
             WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();

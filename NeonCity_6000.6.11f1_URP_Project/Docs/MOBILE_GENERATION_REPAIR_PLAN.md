@@ -57,7 +57,7 @@ Status: active engineering plan. This document records the audit findings and th
 - Avoid invalidating large caches for unrelated files; scope cache keys to actual bake inputs.
 
 ## Validation gates
-1. Unity compile/import must pass.
+1. Unity compile/import must pass (fast feedback runs on pull requests and configured branch pushes).
 2. 3×3 bake: 9 manifest entries, 9 unique Addressables addresses, valid chunk prefabs and collision metadata.
 3. 5×5 bake: 25 entries and matching bounds.
 4. 15×15 bake: 225 entries and matching bounds.
