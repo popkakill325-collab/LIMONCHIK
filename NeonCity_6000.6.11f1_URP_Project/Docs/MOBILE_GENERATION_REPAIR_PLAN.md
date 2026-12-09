@@ -38,6 +38,8 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - Height evaluation includes road/terrain shaping and noise work. This is a likely Editor bake CPU hotspot, not yet a measured one.
 - A plain coordinate dictionary is not automatically a win: the four ±0.4 m normal samples generally do not coincide with the 4 m grid vertices, so most keys are unique. Replacing them with neighboring grid heights changes the normal sampling distance and can change terrain appearance.
 - `WorldMath.Ground` now has exact boundary fast paths: on the road interior (`RoadF == 1`) it skips `BumpF` entirely; outside the road blend (`RoadF == 0`) it skips the final blend/clamp expression. An EditMode regression compares the optimized result against the original formula across 675 deterministic coordinate/seed combinations. This is a mathematically equivalent reduction in noise work; no bake-time speedup is claimed until CI timing is available.
+- The current source pass reuses the already-selected road-line coordinate inside `RoadF` instead of evaluating `LnX/LnZ` a second time after the nearest-line search. The nearest-line tie rule and returned road-distance calculation are retained. A 675-case regression against the previous formula was added; it has **not** been run.
+- This is a source-level reduction in repeated line/noise lookup, not a measured Bake-time improvement. `MeshBuilder.Grid` still performs five height samples per vertex, and the 0.4 m normal sampling distance remains unchanged.
 - Keep profiling `GBC.MeshBuilder.Grid` and `WorldMath.Ground` as the next measurement step. Do not change the 0.4 m normal sampling distance.
 
 ### P1 — Separate visual and collision complexity
@@ -55,6 +57,8 @@ The active repair milestone is desktop-first: the generated city must reach acce
 ### P2 — Simplify background traffic simulation
 - Background traffic is already kinematic: `TrafficSystem.Build` sets `Rigidbody.isKinematic = true`, movement uses `MovePosition`/`MoveRotation`, and a car becomes dynamic only after a crash. The gameplay config currently sets `maxTraffic: 14` (the component fallback is 18, capped at 40).
 - Do not rewrite traffic into a kinematic system; that recommendation is already implemented. Profile `FixedUpdate`, `GapAhead` (pairwise car checks), district lookups and crash debris before changing it.
+- The current source pass changes vehicle setup to disable behaviours, then take one post-OnDisable component snapshot for nested bodies, renderers, colliders and wheel transforms. Wheel renderer bounds are accumulated by walking renderer ancestors once, avoiding a full component scan for every candidate wheel. This is a source-level reduction in repeated hierarchy queries/temporary component arrays; it has not been profiled, compiled or runtime-tested.
+- The two-car warm start remains. Remaining pool capacity is lazy, so first-use Instantiate hitches are not solved.
 - Keep the existing crash transition unless profiling or gameplay tests identify a real problem.
 
 ### P2 — Verify HLOD value
@@ -87,6 +91,7 @@ The active repair milestone is desktop-first: the generated city must reach acce
 - The bake region is a `WorldConfig` setting, validated centrally by `TryGetBakeChunkCount`; manual/automatic bake, CI, cache validation and PlayMode assertions use the same bounds.
 - Fresh CI bake and restored-cache validation both call `BakedCityManifest.TryValidate`, so count/bounds checks are supplemented by complete coordinate coverage, unique addresses and non-empty content hashes. PlayMode uses the same validated chunk-count helper instead of duplicating arithmetic.
 - Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
+- Reworked the PlayMode streaming test to derive its initial preload, destination sweep, forward-prefetch slot and out-of-bounds destination from the manifest bounds and streamer-local coordinates. Small regions that cannot support both a full unload-radius sweep and an outer prefetch ring validate bounded unload rather than inventing out-of-region coordinates. The test also waits for all previous-area unload events before asserting them. This source change is **NOT RUN**.
 - Connected `WorldConfig.chunkBudgetMs` to the interactive Editor update scheduler; one generator step may exceed the cooperative slice, while CI remains synchronous.
 - Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.
 - Building collision is already box-simplified and background traffic is already kinematic except during crashes; those audit recommendations are closed by existing implementation, not by new code.
@@ -118,3 +123,56 @@ The active repair milestone is desktop-first: the generated city must reach acce
 
 - A local-normal reuse variant was briefly explored, then reverted because it changed the established 0.4 m normal sampling behavior, which the senior review explicitly requires preserving as the baseline.
 - `MeshBuilder.Grid()` remains unchanged. Terrain sampling optimization is NOT STARTED; it requires a solution that preserves the 0.4 m sampling semantics or an explicitly reviewed visual trade-off.
+
+
+### Source review pass — 2026-12-09 (PARTIAL; no Unity execution)
+
+**1. План**
+- P0: remove the remaining hard-coded region assumptions from the PlayMode streaming regression.
+- P1 terrain: remove repeated road-line coordinate evaluation without altering terrain normal sampling.
+- P2 traffic: reduce repeated prefab hierarchy queries during vehicle setup.
+
+**2. Исходное состояние**
+- `ChunkStreamerPlayModeTests` assumed a fixed destination at X=5, a forward-prefetch coordinate two cells beyond that, and a final unload position at X=12. Those coordinates were not derived from the baked manifest, so the test was not valid for arbitrary small, offset, or rotated configured regions.
+- `WorldMath.RoadF` resolved the nearest road index and then evaluated the selected road centre line again to compute the road distance.
+- `TrafficSystem.Build` made separate `GetComponentsInChildren` calls for behaviour, wheel collider, nested rigidbody, renderer, collider and transform arrays, and queried descendant renderers again for each wheel candidate.
+
+**3. Реализация**
+- `WorldMath.Near` now returns the selected centre-line coordinate with the selected index. `RoadF` reuses it, retaining the original strict comparison/tie rule and road-distance formula.
+- Added `RoadFMatchesOriginalNearestLineSampling`: 675 deterministic combinations (3 seeds × 15 × 15 positions) compare the new result against the previous nearest-line formula. Test added, not run.
+- `TrafficSystem.Build` disables the original Behaviour snapshot first, preserving the `OnDisable` phase, then takes a post-callback component snapshot for wheel colliders, nested bodies, render bounds and colliders. Wheel candidates are indexed once; renderer bounds are accumulated by walking each renderer's ancestor chain once rather than scanning the full component array per wheel. The vehicle movement, wheel rotation, collision and crash logic were not changed.
+- `ChunkStreamerPlayModeTests` now derives initial coverage and sweep coordinates from manifest bounds in streamer-local space, transforms movement through the streamer's orientation, and handles small regions that cannot provide a full directional-prefetch route. It waits until the previous region is actually unloaded before checking unload events.
+
+**4. Проверки**
+- Source inspection: PARTIAL; manual static review only.
+- Unity import/compile: NOT RUN.
+- EditMode: NOT RUN.
+- PlayMode: NOT RUN.
+- Bake 3×3 / 5×5 / 15×15: NOT RUN.
+- Addressables/cache: NOT RUN.
+- Linux Player: NOT RUN.
+- Android Player/device profiling: DEFERRED for this desktop-first milestone; NOT RUN.
+
+**5. Измерения**
+- Before/after Bake time: not measured.
+- Before/after CPU/GPU frame time: not measured.
+- Before/after allocations, traffic Build time, component traversal time: not measured.
+- The RoadF source now avoids two repeated selected-line evaluations per Ground/RoadF call (one X and one Z); this is a source-level operation count, not a timing result.
+- Traffic setup uses fewer separate hierarchy-query result arrays and avoids the old per-wheel full component scan; no measured performance claim is made.
+
+**6. Риски**
+- The new RoadF regression has not been executed in Unity; compilation and the full 675-case result remain unverified.
+- Traffic component snapshot and wheel-bound aggregation preserve the old phase order by source inspection, but must be checked against actual vehicle prefabs, including nested wheel hierarchies and `OnDisable` side effects.
+- PlayMode region-sweep logic has not been run against 3×3, 5×5 or 15×15 Addressables builds; its coroutine/timing behavior remains unverified.
+- Terrain Grid five-sample normal calculation, facade vertex budget, lazy traffic instantiation, terrain MeshCollider, HLOD memory/quality and actual PC runtime performance remain unresolved measurement work.
+- No city visual output or generated assets were changed.
+
+**7. Статус / commits**
+- P0 configurable region test assumptions: PARTIAL — source corrected, PlayMode unrun.
+- P1 redundant RoadF selected-line evaluation: PARTIAL — source corrected and regression added, test unrun; no measured gain.
+- P2 traffic vehicle setup scans: PARTIAL — source corrected, compile/runtime/profile unverified.
+- Terrain Grid normal sampling: NOT STARTED; no safe measured approach available.
+- Facade geometry and HLOD budgets: NOT STARTED pending geometry/profile/visual baseline.
+- Desktop runtime performance and quality: BLOCKED pending permitted execution/profile evidence.
+- Android profile/device validation: DEFERRED by current milestone scope.
+- Commits: `ecd44a5419f7351e791477e4fc095b726c804d63` (RoadF); `08dc688816a97e1f365b9abb1e9ebd29c748f207` (RoadF regression); `41d813d7f27f22b27d7574fac8a5bba642f22562` and `d06a2f22181c2677768547f96369f2fd9b82a469` (Traffic Build hierarchy); `6c9f544db3e619ce24686bde150fe4212551d52b` and `98244eea5720cd6b464ff12b0f497e04cf89539e` (region-aware PlayMode regression).
