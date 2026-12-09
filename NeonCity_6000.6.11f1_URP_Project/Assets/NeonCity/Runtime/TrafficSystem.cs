@@ -128,7 +128,10 @@ namespace NeonCity
         IEnumerator PrewarmPool()
         {
             prewarming = true;
-            int warmCount = Mathf.Max(0, maxCars);
+            // Warm only the first two vehicles. The remaining capacity is created
+            // lazily when traffic actually needs it, avoiding a maxCars-sized
+            // scene-startup burst and unnecessary resident objects in quiet scenes.
+            int warmCount = Mathf.Min(Mathf.Max(0, maxCars), 2);
 
             for (int i = 0; i < warmCount; i++)
             {
