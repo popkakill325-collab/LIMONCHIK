@@ -21,8 +21,6 @@ namespace NeonCity.Editor
         const string BakedRoot = "Assets/NeonCity/BakedCity";
         const string ConfigPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
         const string StarterScenePath = "Assets/Scenes/NeonCity.unity";
-        const int DefaultMinChunk = -7;
-        const int DefaultMaxChunk = 7;
 
         static bool automaticBakePending;
         bool resumePlayAfterAutomaticBake;
@@ -438,8 +436,17 @@ namespace NeonCity.Editor
 
             using (new EditorGUI.DisabledScope(baking))
             {
-                config = (WorldConfig)EditorGUILayout.ObjectField(
+                WorldConfig selectedConfig = (WorldConfig)EditorGUILayout.ObjectField(
                     "World Config", config, typeof(WorldConfig), false);
+                if (selectedConfig != config)
+                {
+                    config = selectedConfig;
+                    if (config != null)
+                    {
+                        seed = config.seed;
+                        LoadBoundsFromConfig();
+                    }
+                }
 
                 if (config != null)
                     seed = EditorGUILayout.IntField("Generation Seed", seed);
@@ -450,7 +457,6 @@ namespace NeonCity.Editor
                 maxChunkX = EditorGUILayout.IntField("Max X", maxChunkX);
                 minChunkZ = EditorGUILayout.IntField("Min Z", minChunkZ);
                 maxChunkZ = EditorGUILayout.IntField("Max Z", maxChunkZ);
-                SaveBoundsToConfig();
 
                 long width = Math.Max(0L, (long)maxChunkX - minChunkX + 1L);
                 long depth = Math.Max(0L, (long)maxChunkZ - minChunkZ + 1L);
@@ -556,7 +562,7 @@ namespace NeonCity.Editor
             SaveBoundsToConfig();
             config.seed = seed;
             EditorUtility.SetDirty(config);
-            if (!config.TryGetBakeChunkCount(out int total, out string regionError))
+            if (!config.TryGetBakeChunkCount(out _, out string regionError))
             {
                 status = regionError;
                 Debug.LogError("Neon City: " + regionError);
