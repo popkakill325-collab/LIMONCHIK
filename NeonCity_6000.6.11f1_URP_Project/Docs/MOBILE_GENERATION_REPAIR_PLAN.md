@@ -1,5 +1,8 @@
 # Neon City — mobile generation repair plan
 
+> **Mandatory for every agent:** read [AGENTS.md](../AGENTS.md) and [SENIOR_ENGINEERING_REVIEW.md](SENIOR_ENGINEERING_REVIEW.md) before making changes. Every task must end with the point-by-point report defined in the senior review, section 7.
+
+
 Status: active engineering plan. This document records the audit findings and the order in which they must be fixed. Do not mark an item complete until the corresponding Unity validation or device measurement exists.
 
 ## Guardrails
