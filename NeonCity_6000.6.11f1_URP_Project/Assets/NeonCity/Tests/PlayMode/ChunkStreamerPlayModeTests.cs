@@ -171,9 +171,9 @@ namespace NeonCity.Tests
                 "The baked manifest must identify the build that produced its chunk assets.");
             Assert.That(manifest.seed, Is.EqualTo(streamer.config.seed),
                 "The baked world must match the seed selected in WorldConfig.");
-            int expectedChunkCount =
-                (streamer.config.maxChunkX - streamer.config.minChunkX + 1) *
-                (streamer.config.maxChunkZ - streamer.config.minChunkZ + 1);
+            Assert.That(
+                streamer.config.TryGetBakeChunkCount(out int expectedChunkCount, out string configError),
+                Is.True, configError);
             Assert.That(manifest.chunks, Has.Length.EqualTo(expectedChunkCount),
                 "The baked region must match the bounds selected in WorldConfig.");
             Assert.That(manifest.TryValidate(out string manifestError), Is.True, manifestError);

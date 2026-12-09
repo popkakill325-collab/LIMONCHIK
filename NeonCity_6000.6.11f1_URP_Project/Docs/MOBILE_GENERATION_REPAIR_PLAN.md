@@ -68,6 +68,7 @@ Status: active engineering plan. This document records the audit findings and th
 
 ## Current implementation status
 - The bake region is a `WorldConfig` setting, validated centrally by `TryGetBakeChunkCount`; manual/automatic bake, CI, cache validation and PlayMode assertions use the same bounds.
+- Fresh CI bake and restored-cache validation both call `BakedCityManifest.TryValidate`, so count/bounds checks are supplemented by complete coordinate coverage, unique addresses and non-empty content hashes. PlayMode uses the same validated chunk-count helper instead of duplicating arithmetic.
 - Added EditMode cases for 3×3, 5×5, 15×15 and rejection above the 4096-chunk cap.
 - Connected `WorldConfig.chunkBudgetMs` to the interactive Editor update scheduler; one generator step may exceed the cooperative slice, while CI remains synchronous.
 - Android defaults to Medium (index 2); the shared URP asset also has MSAA and shadow settings that are not represented by the quality tier alone. No rendering settings are changed without an Android Player check.

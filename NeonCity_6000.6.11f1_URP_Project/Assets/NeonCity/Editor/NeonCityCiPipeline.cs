@@ -354,6 +354,8 @@ namespace NeonCity.Editor
                 throw new InvalidOperationException(
                     "Bake cache hit, but its manifest is incomplete or incompatible with the configured city region.");
             }
+            if (!manifest.TryValidate(out string manifestError))
+                throw new InvalidOperationException("Bake cache manifest failed structural validation: " + manifestError);
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
             HashSet<string> addresses = new HashSet<string>();

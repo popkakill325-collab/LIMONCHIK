@@ -305,6 +305,8 @@ namespace NeonCity.Editor
                 manifest.minChunkZ != bakeConfig.minChunkZ || manifest.maxChunkZ != bakeConfig.maxChunkZ)
                 throw new InvalidOperationException(
                     "CI bake region does not match WorldConfig bounds (" + expectedChunks + " chunks).");
+            if (!manifest.TryValidate(out string manifestError))
+                throw new InvalidOperationException("CI bake produced an invalid manifest: " + manifestError);
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
             HashSet<string> addresses = new HashSet<string>();
