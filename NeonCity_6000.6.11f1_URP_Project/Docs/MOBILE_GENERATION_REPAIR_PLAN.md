@@ -31,7 +31,8 @@ Status: active engineering plan. This document records the audit findings and th
 
 ### P1 — Establish a real low-end Android profile
 - Current repository evidence does not establish FPS, frame time, memory, thermal stability, or GPU load on a weak Android device.
-- Audit Android quality overrides and render pipeline settings; do not infer Android settings from the Editor's active quality level.
+- `QualitySettings.asset` selects quality index 2 (Medium) by default on Android; `m_CurrentQuality: 5` is not the Android default. The Medium tier has shadows enabled, 20 m shadow distance, no quality-level MSAA, and LOD bias 0.7.
+- The active `NeonCity_URP.asset` is shared by all quality tiers (per-tier `customRenderPipeline` references are empty). It enables HDR, serializes MSAA as 2, supports a 2048 main-light shadow map, and has a 50 m pipeline shadow distance. These overlapping settings need validation in an Android Player; do not assume the QualitySettings values fully describe the effective URP configuration.
 - Candidate measurements: shadows/distance, MSAA, reflection probes, LOD bias, texture formats, overdraw, draw calls, CPU main-thread time, GPU frame time, memory and thermal throttling.
 - Test on a representative low-end physical Android device. Linux Player success is not Android validation.
 
@@ -46,9 +47,10 @@ Status: active engineering plan. This document records the audit findings and th
 - Keep the simpler far representation unless measurements justify more tiers.
 
 ### P2 — Clarify bake scheduling and budget
-- `WorldConfig.chunkBudgetMs` and the Editor bake window's independent time budget must not imply a budget that CI does not honor.
-- Editor interactive bake may time-slice over Editor updates; batch CI may execute synchronously and should report stage timings.
-- Remove unused budget settings or connect them to a real scheduler. Never claim that iterator yields create frame boundaries in synchronous batch execution.
+- `WorldConfig.chunkBudgetMs` was serialized and clamped but ignored; the Editor window instead used a separate fixed 8 ms constant.
+- The Editor window now uses `chunkBudgetMs` as a cooperative per-Editor-update time slice. A single iterator step can exceed the target; the scheduler yields only between steps.
+- CI still consumes the iterator synchronously. Its `yield return` points are progress boundaries, not frame boundaries; the setting does not throttle batch CI.
+- Keep Editor scheduling and batch execution explicitly separate; do not describe the target as a hard per-chunk deadline.
 
 ### P3 — Reduce maintenance friction without broad refactors
 - `ChunkBuilder` is large and coordinates geometry, batching, HLOD and collision output. Do not split it into many classes without a concrete testability or ownership benefit.

@@ -232,7 +232,6 @@ namespace NeonCity.Editor
         }
         const string AddressableGroupName = "NeonCity Baked Chunks";
         const string SharedAddressableGroupName = "NeonCity Shared Assets";
-        const double EditorWorkBudgetMs = 8.0;
 
         WorldConfig config;
         int seed = 314159;
@@ -1483,6 +1482,11 @@ namespace NeonCity.Editor
                 return;
 
             double start = EditorApplication.timeSinceStartup;
+            // This is a cooperative per-Editor-update slice: one MoveNext may exceed it,
+            // but the editor yields between generator/build steps. CI intentionally runs synchronously.
+            double workBudgetMs = config != null
+                ? Mathf.Clamp(config.chunkBudgetMs, 0.1f, 10f)
+                : 2.0f;
 
             try
             {
@@ -1494,7 +1498,7 @@ namespace NeonCity.Editor
                         return;
                     }
                 }
-                while ((EditorApplication.timeSinceStartup - start) * 1000.0 < EditorWorkBudgetMs);
+                while ((EditorApplication.timeSinceStartup - start) * 1000.0 < workBudgetMs);
 
                 if (EditorUtility.DisplayCancelableProgressBar("Baking Neon City", status, progress))
                     FinishBake(false, null);

@@ -47,7 +47,7 @@ namespace NeonCity
         public int minChunkZ = -7;
         public int maxChunkZ = 7;
 
-        [Tooltip("Бюджет генерации/построения чанка на кадр, миллисекунды.")]
+        [Tooltip("Целевой бюджет работы интерактивного Editor Bake на один Editor update, мс. Отдельный шаг генерации может превысить бюджет; CI выполняет Bake синхронно.")]
         [Range(0.1f, 10f)]
         public float chunkBudgetMs = 2f;
 
