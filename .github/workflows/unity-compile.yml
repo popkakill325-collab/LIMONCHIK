@@ -10,6 +10,7 @@ on:
       - work/neoncity-jp-unified
       - fix/world-units-96m
       - work/world-streaming-runtime-integrity-2026-12-06
+      - fix/neoncity-mobile-generation-baseline
     # Unity CI is expensive: skip documentation, archive and repository-only changes.
     # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
     paths:
@@ -157,7 +158,7 @@ jobs:
         if: steps.baked-city-cache.outputs.cache-hit != 'true'
         run: |
           echo '::warning::No bake cache matches the current generator/configuration inputs.'
-          echo 'Run this workflow manually once to bake 225 chunks, build Addressables and seed the cache.'
+          echo 'Run full validation to bake the configured region, build Addressables and seed the cache.'
           echo 'No stale bake was used; streamer PlayMode will run automatically on subsequent code pushes.'
 
       - name: Publish fast validation summary
@@ -188,7 +189,7 @@ jobs:
           if-no-files-found: warn
 
   bake-build-playmode:
-    name: Full validation - bake 225 chunks, Addressables, Linux Player, EditMode and PlayMode
+    name: Full validation - configured city bake, Addressables, Linux Player, EditMode and PlayMode
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -244,9 +245,9 @@ jobs:
           rm -f "$marker" "NeonCity_6000.6.11f1_URP_Project/.neoncity-bake-cache-ready"
           if [[ "$BAKE_CACHE_HIT" == "true" ]]; then
             printf 'true' > "$marker"
-            echo "Unity will validate and reuse the compatible 225-chunk bake cache."
+            echo "Unity will validate and reuse the compatible configured-region bake cache."
           else
-            echo "No compatible bake cache; Unity will generate all 225 chunks."
+            echo "No compatible bake cache; Unity will generate the configured region."
           fi
 
       - name: Diagnose restored Addressables chunk group
@@ -421,7 +422,7 @@ jobs:
         run: |
           {
             echo '## Full validation result'
-            echo "- 225-chunk bake + Addressables + Linux Player: ${BAKE_BUILD_OUTCOME:-unknown}"
+            echo "- Configured-region bake + Addressables + Linux Player: ${BAKE_BUILD_OUTCOME:-unknown}"
             echo "- EditMode regression suite: ${EDITMODE_OUTCOME:-unknown}"
             echo "- Packed Addressables ChunkStreamer PlayMode: ${PLAYMODE_OUTCOME:-unknown}"
             echo "- Compatible baked-city cache before validation: ${BAKE_CACHE_HIT:-false}"

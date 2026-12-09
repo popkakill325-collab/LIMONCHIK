@@ -355,7 +355,7 @@ namespace NeonCity.Editor
                 string.IsNullOrWhiteSpace(manifest.buildId))
             {
                 throw new InvalidOperationException(
-                    "Bake cache hit, but its manifest is incomplete or incompatible with the expected 15x15 city.");
+                    "Bake cache hit, but its manifest is incomplete or incompatible with the configured city region.");
             }
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();

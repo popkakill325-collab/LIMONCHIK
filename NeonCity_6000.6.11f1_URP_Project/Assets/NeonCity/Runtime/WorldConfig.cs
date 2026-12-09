@@ -198,11 +198,15 @@ namespace NeonCity
             maxChunkZ = Mathf.Clamp(maxChunkZ, minChunkZ, 4096);
             long width = (long)maxChunkX - minChunkX + 1L;
             long depth = (long)maxChunkZ - minChunkZ + 1L;
-            if (width > 4096L || depth > 4096L || width > 4096L / depth)
+            if (width > 4096L)
             {
-                maxChunkX = minChunkX + 14;
-                maxChunkZ = minChunkZ + 14;
+                maxChunkX = minChunkX + 4095;
+                width = 4096L;
             }
+
+            long maxDepth = Math.Max(1L, 4096L / width);
+            if (depth > maxDepth)
+                maxChunkZ = minChunkZ + (int)maxDepth - 1;
         }
 
         static Material Make(string key, Color color)
