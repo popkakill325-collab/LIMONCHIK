@@ -520,15 +520,24 @@ namespace NeonCity
             if (car == null) car = go.AddComponent<TrafficCar>();
             car.sys = this;
 
-            // Reuse vehicle visuals, not its player controller, cameras, audio, UI or wheel physics.
-            foreach (Behaviour behaviour in go.GetComponentsInChildren<Behaviour>(true))
-            {
-                if (behaviour != car)
-                    behaviour.enabled = false;
-            }
+            // Take one hierarchy snapshot instead of allocating separate arrays for
+            // Behaviour, WheelCollider, Rigidbody, Renderer, Collider and Transform scans.
+            // Keep the original setup phases: disabling scripts can run OnDisable callbacks
+            // that affect renderer state, so bounds are collected only after that phase.
+            Component[] components = go.GetComponentsInChildren<Component>(true);
 
-            foreach (WheelCollider wheelCollider in go.GetComponentsInChildren<WheelCollider>(true))
-                wheelCollider.enabled = false;
+            for (int i = 0; i < components.Length; i++)
+            {
+                Component component = components[i];
+                if (component == null)
+                    continue;
+
+                if (component is Behaviour behaviour && behaviour != car)
+                    behaviour.enabled = false;
+
+                if (component is WheelCollider wheelCollider)
+                    wheelCollider.enabled = false;
+            }
 
             Rigidbody rb = go.GetComponent<Rigidbody>();
             if (rb == null) rb = go.AddComponent<Rigidbody>();
@@ -540,9 +549,10 @@ namespace NeonCity
 
             // Traffic uses one root body. Nested vehicle bodies would otherwise
             // simulate independently and detach from the kinematic traffic controller.
-            foreach (Rigidbody nestedBody in go.GetComponentsInChildren<Rigidbody>(true))
+            for (int i = 0; i < components.Length; i++)
             {
-                if (nestedBody == rb)
+                Rigidbody nestedBody = components[i] as Rigidbody;
+                if (nestedBody == null || nestedBody == rb)
                     continue;
 
                 nestedBody.isKinematic = true;
@@ -552,8 +562,9 @@ namespace NeonCity
 
             Bounds bounds = default;
             bool hasBounds = false;
-            foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>(true))
+            for (int i = 0; i < components.Length; i++)
             {
+                Renderer renderer = components[i] as Renderer;
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeSelf)
                     continue;
 
@@ -576,8 +587,12 @@ namespace NeonCity
             }
 
             bool hasSolidCollider = false;
-            foreach (Collider collider in go.GetComponentsInChildren<Collider>(true))
+            for (int i = 0; i < components.Length; i++)
             {
+                Collider collider = components[i] as Collider;
+                if (collider == null)
+                    continue;
+
                 if (collider is WheelCollider || collider.isTrigger)
                 {
                     collider.enabled = false;
@@ -608,20 +623,37 @@ namespace NeonCity
 
             List<Transform> wheelMeshes = new List<Transform>();
             float detectedWheelRadius = 0f;
-            foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
+            for (int i = 0; i < components.Length; i++)
             {
-                if (child == go.transform ||
+                Transform child = components[i] as Transform;
+                if (child == null ||
+                    child == go.transform ||
                     !HasWheelVisualName(child.name) ||
                     HasWheelVisualAncestor(child, go.transform))
                     continue;
 
-                Renderer[] wheelRenderers = child.GetComponentsInChildren<Renderer>(true);
-                if (wheelRenderers.Length == 0)
-                    continue;
+                Bounds wheelBounds = default;
+                bool hasWheelBounds = false;
+                for (int j = 0; j < components.Length; j++)
+                {
+                    Renderer wheelRenderer = components[j] as Renderer;
+                    if (wheelRenderer == null ||
+                        (wheelRenderer.transform != child && !wheelRenderer.transform.IsChildOf(child)))
+                        continue;
 
-                Bounds wheelBounds = wheelRenderers[0].bounds;
-                for (int i = 1; i < wheelRenderers.Length; i++)
-                    wheelBounds.Encapsulate(wheelRenderers[i].bounds);
+                    if (!hasWheelBounds)
+                    {
+                        wheelBounds = wheelRenderer.bounds;
+                        hasWheelBounds = true;
+                    }
+                    else
+                    {
+                        wheelBounds.Encapsulate(wheelRenderer.bounds);
+                    }
+                }
+
+                if (!hasWheelBounds)
+                    continue;
 
                 wheelMeshes.Add(child);
                 float radius = Mathf.Max(wheelBounds.extents.y, wheelBounds.extents.z);
