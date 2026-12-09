@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Profiling;
 using static NeonCity.WorldMath;
 using Object = UnityEngine.Object;
 
@@ -39,6 +40,15 @@ namespace NeonCity
             public bool canBatch;
             public PrefabBatchTemplateEntry[] entries;
         }
+
+        static readonly ProfilerMarker BuildBuildingMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.BuildBuilding");
+        static readonly ProfilerMarker AddBuildingWindowsMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.AddBuildingWindows");
+        static readonly ProfilerMarker BuildPrefabBatchesMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.BuildPrefabBatches");
+        static readonly ProfilerMarker BuildHlodMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.BuildHlod");
 
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
@@ -166,7 +176,8 @@ namespace NeonCity
             int count = 0;
             foreach (var building in data.buildings)
             {
-                BuildBuilding(building);
+                using (BuildBuildingMarker.Auto())
+                    BuildBuilding(building);
                 if (++count % 4 == 0) yield return null;
             }
 
@@ -215,8 +226,10 @@ namespace NeonCity
                 collisionObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
             }
 
-            BuildPrefabBatches(view);
-            BuildHlod(view);
+            using (BuildPrefabBatchesMarker.Auto())
+                BuildPrefabBatches(view);
+            using (BuildHlodMarker.Auto())
+                BuildHlod(view);
 
             layers = null;
             lodLayers = null;
@@ -797,7 +810,8 @@ namespace NeonCity
                 building.height + 0.6f,
                 building.rect.d);
 
-            AddBuildingWindows(building);
+            using (AddBuildingWindowsMarker.Auto())
+                AddBuildingWindows(building);
             AddRoofEdge(building);
             AddDistrictRoofDetails(building);
 

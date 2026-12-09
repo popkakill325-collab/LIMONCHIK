@@ -2,6 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Unity.Profiling;
+#endif
 using static NeonCity.WorldMath;
 using Random = UnityEngine.Random;
 
@@ -130,7 +133,13 @@ namespace NeonCity
 
             for (int i = 0; i < warmCount; i++)
             {
-                TrafficCar car = Build();
+                TrafficCar car;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                using (PrewarmBuildMarker.Auto())
+                    car = Build();
+#else
+                car = Build();
+#endif
                 if (car == null)
                     break;
 
@@ -233,8 +242,22 @@ namespace NeonCity
         }
 
         // ------------------------------------------------------------ главный цикл
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        static readonly ProfilerMarker FixedUpdateMarker =
+            new ProfilerMarker("GBC.Traffic.FixedUpdate");
+        static readonly ProfilerMarker StepMarker =
+            new ProfilerMarker("GBC.Traffic.Step");
+        static readonly ProfilerMarker BuildMarker =
+            new ProfilerMarker("GBC.Traffic.BuildVehicle");
+        static readonly ProfilerMarker PrewarmBuildMarker =
+            new ProfilerMarker("GBC.Traffic.PrewarmBuildVehicle");
+#endif
+
         void FixedUpdate()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var fixedUpdateScope = FixedUpdateMarker.Auto();
+#endif
             if (target == null) return;
             float dt = Time.fixedDeltaTime;
             Vector2 pl = ToMeters(target.position);
@@ -267,6 +290,9 @@ namespace NeonCity
 
         void Step(TrafficCar c, float dt, Vector2 pl, Quaternion cityRotation)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var stepScope = StepMarker.Auto();
+#endif
             // District limits change as a vehicle crosses block boundaries, even
             // when it remains on the same road segment.
             UpdateDistrictSpeed(c);
@@ -473,6 +499,9 @@ namespace NeonCity
 
         TrafficCar Build()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var buildScope = BuildMarker.Auto();
+#endif
             if (carPrefabs == null || carPrefabs.Length == 0)
             {
                 WarnMissingPrefabs();

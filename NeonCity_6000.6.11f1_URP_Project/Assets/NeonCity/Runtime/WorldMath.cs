@@ -1,3 +1,6 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Unity.Profiling;
+#endif
 using UnityEngine;
 namespace NeonCity
 {
@@ -55,7 +58,31 @@ namespace NeonCity
         }
         public static float HgtB(float x, float z) => Mathf.Max(1.2f, (NoiseUtil.Fbm(x * .003f, z * .003f) - .32f) * 23f);
         public static float BumpF(float x, float z) => (NoiseUtil.Vn(x * .07f + 3, z * .07f + 9) - .5f) * 1.4f;
+
+#if UNITY_EDITOR
+        /// <summary>Editor Bake instrumentation; excluded from Player builds.</summary>
+        public static long GroundCallCount;
+#endif
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        static readonly ProfilerMarker GroundMarker =
+            new ProfilerMarker("GBC.WorldMath.Ground");
+#endif
+
         public static float Ground(float x, float z)
+        {
+#if UNITY_EDITOR
+            GroundCallCount++;
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using (GroundMarker.Auto())
+                return GroundUnprofiled(x, z);
+#else
+            return GroundUnprofiled(x, z);
+#endif
+        }
+
+        static float GroundUnprofiled(float x, float z)
         {
             float r = RoadF(x, z);
             float baseHeight = HgtB(x, z);

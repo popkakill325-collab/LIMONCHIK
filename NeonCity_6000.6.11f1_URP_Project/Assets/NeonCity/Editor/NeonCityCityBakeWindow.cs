@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Globalization;
 using System.Text;
+using System.Diagnostics;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
@@ -11,6 +12,7 @@ using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.SceneManagement;
 
 namespace NeonCity.Editor
@@ -638,8 +640,14 @@ namespace NeonCity.Editor
 
                         ChunkData data = new ChunkData(cx, cz, seed);
                         IEnumerator generation = new ChunkGenerator(data).Run();
-                        while (generation.MoveNext())
+                        long generatorTicks = 0;
+                        NeonCity.WorldMath.GroundCallCount = 0;
+                        while (MoveNextMarked(generation, GeneratorRunMarker, ref generatorTicks))
                             yield return null;
+                        long generatorGroundCalls = NeonCity.WorldMath.GroundCallCount;
+                        Debug.LogFormat(
+                            "[NeonCity Bake Profile] chunk=({0},{1}) stage=Generator moveNextMs={2:F2} groundCalls={3}",
+                            cx, cz, TicksToMilliseconds(generatorTicks), generatorGroundCalls);
 
                         string contentHash = ComputeChunkContentHash(data, config, seed, bakeSourceHash, sharedAssetHash, districtAssetHashes);
                         string contentFolderName = "Chunk_" + cx + "_" + cz + "_" + contentHash;
@@ -672,20 +680,37 @@ namespace NeonCity.Editor
 
                             status = "Building meshes for chunk " + cx + ", " + cz;
                             IEnumerator build = new ChunkBuilder(config).Build(data, view);
-                            while (build.MoveNext())
+                            long builderTicks = 0;
+                            NeonCity.WorldMath.GroundCallCount = 0;
+                            while (MoveNextMarked(build, BuilderBuildMarker, ref builderTicks))
                                 yield return null;
+                            long builderGroundCalls = NeonCity.WorldMath.GroundCallCount;
+                            Debug.LogFormat(
+                                "[NeonCity Bake Profile] chunk=({0},{1}) stage=Builder moveNextMs={2:F2} groundCalls={3} meshes={4}",
+                                cx, cz, TicksToMilliseconds(builderTicks), builderGroundCalls, view.meshes.Count);
 
                             string chunkMeshFolder = contentFolder + "/Meshes";
                             string chunkMaterialsFolder = contentFolder + "/Materials";
                             EnsureAssetFolder(chunkMeshFolder);
                             EnsureAssetFolder(chunkMaterialsFolder);
-                            PersistMeshesAndMaterials(
-                                temporaryRoot,
-                                view,
-                                chunkMeshFolder,
-                                chunkMaterialsFolder);
+                            long persistStart = Stopwatch.GetTimestamp();
+                            using (PersistMeshesMarker.Auto())
+                                PersistMeshesAndMaterials(
+                                    temporaryRoot,
+                                    view,
+                                    chunkMeshFolder,
+                                    chunkMaterialsFolder);
+                            Debug.LogFormat(
+                                "[NeonCity Bake Profile] chunk=({0},{1}) stage=PersistMeshesAndMaterials elapsedMs={2:F2}",
+                                cx, cz, TicksToMilliseconds(Stopwatch.GetTimestamp() - persistStart));
 
-                            PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out bool saved);
+                            long saveStart = Stopwatch.GetTimestamp();
+                            bool saved;
+                            using (SavePrefabMarker.Auto())
+                                PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath, out saved);
+                            Debug.LogFormat(
+                                "[NeonCity Bake Profile] chunk=({0},{1}) stage=SaveAsPrefabAsset elapsedMs={2:F2}",
+                                cx, cz, TicksToMilliseconds(Stopwatch.GetTimestamp() - saveStart));
                             if (!saved)
                                 throw new InvalidOperationException("Failed to save baked prefab: " + prefabPath);
 
@@ -1476,6 +1501,30 @@ namespace NeonCity.Editor
 
             DestroyImmediate(temporaryRoot);
             temporaryRoot = null;
+        }
+
+        static readonly ProfilerMarker GeneratorRunMarker =
+            new ProfilerMarker("GBC.ChunkGenerator.Run");
+        static readonly ProfilerMarker BuilderBuildMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.Build");
+        static readonly ProfilerMarker PersistMeshesMarker =
+            new ProfilerMarker("GBC.Bake.PersistMeshesAndMaterials");
+        static readonly ProfilerMarker SavePrefabMarker =
+            new ProfilerMarker("GBC.Bake.SaveAsPrefabAsset");
+
+        static bool MoveNextMarked(IEnumerator routine, ProfilerMarker marker, ref long elapsedTicks)
+        {
+            long start = Stopwatch.GetTimestamp();
+            bool hasNext;
+            using (marker.Auto())
+                hasNext = routine.MoveNext();
+            elapsedTicks += Stopwatch.GetTimestamp() - start;
+            return hasNext;
+        }
+
+        static double TicksToMilliseconds(long ticks)
+        {
+            return ticks * 1000.0 / Stopwatch.Frequency;
         }
 
         void EditorTick()
