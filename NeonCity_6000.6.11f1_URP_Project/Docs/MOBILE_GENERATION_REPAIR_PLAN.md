@@ -13,7 +13,7 @@ The active repair milestone is desktop-first: the generated city must reach acce
 
 - Keep the existing editor-baked chunk pipeline and runtime Addressables streaming. Do not move mesh generation into runtime.
 - Do not rewrite the generator, introduce ECS/DOTS/Burst, or split classes merely for architectural fashion.
-- No asset-pack work is in scope. Existing procedural geometry remains replaceable presentation.
+- Owner-approved source-art integration is in scope for the 2026-12-11 repair pass. Selected source models are imported from `ASSET_LIBRARY/SourcePacks`; the source library and licence records remain untouched.
 - Preserve the current world output unless a measured optimization proves the change safe.
 - Separate source inspection, automated validation, and Android device measurements. Static inspection is not proof of performance.
 
@@ -465,3 +465,20 @@ The prefab's serialized driveType: -1 is not invalid: DriveTypes.RWD = -1. Its c
 - Action names and controller callback names: matched.
 - Enum serialization values: checked.
 - Unity import/compile and in-game driving: NOT RUN. The source fix resolves the missing asset reference, but actual motion still requires a Unity runtime check.
+
+
+## Source-art migration — 2026-12-11
+
+- [x] Mirror a curated 38-model FBX/GLB set from the private source library into `Assets/NeonCity/Art/Models`.
+- [x] Add Unity glTFast 6.21.0 for the Japanese Town GLB-only source pack.
+- [x] Add the source palettes and configure FBX material import to URP Lit.
+- [x] Replace procedural box building/tree/prop visuals with imported prefab placement.
+- [x] Remove stale `BakedCity/Content` chunk outputs and clear the stale baked-chunk Addressables group.
+- [x] Remove the generated box HLOD substitute. Authored source LOD variants are not yet wired to runtime LODGroups.
+- [ ] Unity package resolution and full asset import.
+- [ ] Visual inspection of model pivots, dimensions, palette appearance and city composition.
+- [ ] Fresh 3×3 Bake, Addressables validation, 5×5 and 15×15 Bake gates.
+- [ ] Runtime/PlayMode verification of chunk streaming, building collisions and traffic.
+- [ ] Authored LOD integration and profiling before any performance claim.
+
+The source model migration is **source-implemented but not Unity-validated**. Do not mark the desktop milestone complete until the validation gates above pass.

@@ -31,8 +31,8 @@ namespace NeonCity
     }
 
     /// <summary>
-    /// Материалы и необязательные модели города.
-    /// При пустых слотах используется встроенный процедурный low-poly набор.
+    /// Материалы и импортированные source-art модели города.
+    /// Для зданий, деревьев и декора процедурная box-геометрия не используется.
     /// </summary>
     [CreateAssetMenu(menuName = "NeonCity/World Config", fileName = "WorldConfig")]
     public sealed class WorldConfig : ScriptableObject
@@ -95,6 +95,9 @@ namespace NeonCity
         public ModularBuilding[] modularLow;
         public ModularBuilding[] modularTall;
 
+        [Tooltip("Импортированные полноценные модели зданий. Индексы закреплены в BuildingPrefabFor.")]
+        public GameObject[] buildingPrefabs;
+
         [Tooltip("Готовые дома фиксированного размера.")]
         public GameObject[] housePrefabs;
 
@@ -106,6 +109,8 @@ namespace NeonCity
 
         [Tooltip("Порядок соответствует PropKind: Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter, Fountain, TrafficLight.")]
         public GameObject[] propPrefabs;
+        [Tooltip("Импортированные модели автомобилей для парковок, выбираются по стабильному индексу генератора.")]
+        public GameObject[] parkedVehiclePrefabs;
 
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
         static Shader fallbackShader;
@@ -457,6 +462,76 @@ namespace NeonCity
             return districtPrefab != null ? districtPrefab : PickVariantPrefab(housePrefabs, index);
         }
 
+        static readonly int[] StorefrontBuildingChoices = { 3, 4 };
+        static readonly int[] DowntownTallBuildingChoices = { 6, 7, 9, 10, 11, 12 };
+        static readonly int[] DowntownLowBuildingChoices = { 5, 6, 10, 11, 12 };
+        static readonly int[] CommercialTallBuildingChoices = { 5, 6, 10, 11, 12 };
+        static readonly int[] CommercialLowBuildingChoices = { 3, 4, 5, 11 };
+        static readonly int[] IndustrialBuildingChoices = { 13, 14 };
+        static readonly int[] ResidentialTallBuildingChoices = { 8, 9, 5, 6 };
+        static readonly int[] ResidentialLowBuildingChoices = { 0, 1, 2, 8 };
+        static readonly int[] SuburbanTallBuildingChoices = { 8, 5, 6 };
+        static readonly int[] SuburbanLowBuildingChoices = { 0, 1, 2, 8 };
+
+        GameObject PickBuildingModel(int[] choices, int index)
+        {
+            if (buildingPrefabs == null || choices == null || choices.Length == 0)
+                return null;
+
+            int start = SafeIndex(index, choices.Length);
+            for (int offset = 0; offset < choices.Length; offset++)
+            {
+                int assetIndex = choices[(start + offset) % choices.Length];
+                if (assetIndex >= 0 && assetIndex < buildingPrefabs.Length &&
+                    buildingPrefabs[assetIndex] != null)
+                    return buildingPrefabs[assetIndex];
+            }
+
+            return PickVariantPrefab(buildingPrefabs, index);
+        }
+
+        public GameObject BuildingPrefabFor(
+            DistrictType district,
+            bool tall,
+            bool isHouse,
+            bool isStorefront,
+            int index)
+        {
+            if (isHouse)
+                return HousePrefabFor(district, index);
+
+            int[] choices;
+            if (isStorefront)
+            {
+                choices = StorefrontBuildingChoices;
+            }
+            else
+            {
+                switch (district)
+                {
+                    case DistrictType.Downtown:
+                        choices = tall ? DowntownTallBuildingChoices : DowntownLowBuildingChoices;
+                        break;
+                    case DistrictType.Commercial:
+                        choices = tall ? CommercialTallBuildingChoices : CommercialLowBuildingChoices;
+                        break;
+                    case DistrictType.Industrial:
+                        choices = IndustrialBuildingChoices;
+                        break;
+                    case DistrictType.Residential:
+                        choices = tall ? ResidentialTallBuildingChoices : ResidentialLowBuildingChoices;
+                        break;
+                    case DistrictType.GreenBelt:
+                    case DistrictType.Suburban:
+                    default:
+                        choices = tall ? SuburbanTallBuildingChoices : SuburbanLowBuildingChoices;
+                        break;
+                }
+            }
+
+            return PickBuildingModel(choices, index);
+        }
+
         public GameObject StorefrontPrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
@@ -466,12 +541,31 @@ namespace NeonCity
         public GameObject TreePrefabFor(DistrictType district, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return PickPrefab(set != null ? set.treePrefabs : null, treePrefabs, index);
+            GameObject districtPrefab = PickVariantPrefab(set != null ? set.treePrefabs : null, index);
+            return districtPrefab != null ? districtPrefab : PickVariantPrefab(treePrefabs, index);
         }
 
         public GameObject PropPrefabFor(DistrictType district, int index)
         {
+            return PropPrefabFor(district, index, 0);
+        }
+
+        public GameObject PropPrefabFor(DistrictType district, int index, int variantIndex)
+        {
             DistrictAssetSet set = FindDistrictAssets(district);
+
+            if (index == (int)PropKind.ParkedCar)
+            {
+                GameObject districtOverride =
+                    PickPrefab(set != null ? set.propPrefabs : null, null, index);
+                if (districtOverride != null)
+                    return districtOverride;
+
+                GameObject vehicle = PickVariantPrefab(parkedVehiclePrefabs, variantIndex);
+                if (vehicle != null)
+                    return vehicle;
+            }
+
             return PickPrefab(set != null ? set.propPrefabs : null, propPrefabs, index);
         }
 
