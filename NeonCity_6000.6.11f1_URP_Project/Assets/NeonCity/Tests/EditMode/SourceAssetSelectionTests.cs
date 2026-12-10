@@ -11,6 +11,8 @@ namespace NeonCity.Tests
         GameObject[] trees;
         GameObject[] props;
         GameObject[] vehicles;
+        GameObject[] suburbanProps;
+        GameObject industrialDumpster;
 
         [SetUp]
         public void SetUp()
@@ -20,7 +22,11 @@ namespace NeonCity.Tests
             houses = CreateNamedObjects("house", 2);
             trees = CreateNamedObjects("tree", 4);
             props = CreateNamedObjects("prop", 12);
-            vehicles = CreateNamedObjects("vehicle", 4);
+            vehicles = CreateNamedObjects("vehicle", 5);
+            suburbanProps = new GameObject[12];
+            suburbanProps[(int)PropKind.Lamp] = new GameObject("suburban_lamp");
+            suburbanProps[(int)PropKind.Bin] = new GameObject("suburban_bin");
+            industrialDumpster = new GameObject("industrial_dumpster");
 
             config.buildingPrefabs = buildings;
             config.housePrefabs = houses;
@@ -28,6 +34,23 @@ namespace NeonCity.Tests
             config.propPrefabs = props;
             config.parkedVehiclePrefabs = vehicles;
             config.storefrontPrefabs = new[] { buildings[3], buildings[4] };
+            config.districtAssetSets = new[]
+            {
+                new DistrictAssetSet
+                {
+                    district = DistrictType.Suburban,
+                    propPrefabs = suburbanProps
+                },
+                new DistrictAssetSet
+                {
+                    district = DistrictType.Industrial,
+                    propPrefabs = new GameObject[(int)PropKind.TrafficLight + 1]
+                    {
+                        null, null, null, null, null, null, null, null,
+                        industrialDumpster, null, null, null
+                    }
+                }
+            };
         }
 
         [TearDown]
@@ -38,6 +61,8 @@ namespace NeonCity.Tests
             DestroyAll(trees);
             DestroyAll(props);
             DestroyAll(vehicles);
+            DestroyAll(suburbanProps);
+            if (industrialDumpster != null) Object.DestroyImmediate(industrialDumpster);
             if (config != null)
                 Object.DestroyImmediate(config);
         }
@@ -84,8 +109,22 @@ namespace NeonCity.Tests
                 props[(int)PropKind.Bench],
                 config.PropPrefabFor(DistrictType.Downtown, (int)PropKind.Bench));
             Assert.AreSame(
-                vehicles[2],
-                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.ParkedCar, 2));
+                vehicles[4],
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.ParkedCar, 4));
+        }
+
+        [Test]
+        public void DistrictPropOverridesTakePrecedenceAndFallBackToSharedAssets()
+        {
+            Assert.AreSame(
+                suburbanProps[(int)PropKind.Lamp],
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Lamp));
+            Assert.AreSame(
+                props[(int)PropKind.Bench],
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Bench));
+            Assert.AreSame(
+                industrialDumpster,
+                config.PropPrefabFor(DistrictType.Industrial, (int)PropKind.Container));
         }
 
         [Test]

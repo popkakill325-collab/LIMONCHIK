@@ -69,7 +69,8 @@ namespace NeonCity.Editor
                 Load("Vehicles/Vehicle_Hatchback.fbx"),
                 Load("Vehicles/Vehicle_Sedan.fbx"),
                 Load("Vehicles/Vehicle_SUV.fbx"),
-                Load("Vehicles/Vehicle_Van.fbx")
+                Load("Vehicles/Vehicle_Van.fbx"),
+                Load("SuburbStreet/Suburb_Car_Hatch_Mint.fbx")
             };
             GameObject[] props =
             {
@@ -86,6 +87,31 @@ namespace NeonCity.Editor
                 null,                               // Fountain: no source model in the library
                 null                                // TrafficLight: no source model in the library
             };
+
+            GameObject[] suburbanProps = (GameObject[])props.Clone();
+            suburbanProps[(int)PropKind.Lamp] = Load("SuburbStreet/Suburb_Street_Lamp.fbx");
+            suburbanProps[(int)PropKind.Mailbox] = Load("SuburbStreet/Suburb_Mailbox_White.fbx");
+            suburbanProps[(int)PropKind.Bin] = Load("SuburbStreet/Suburb_Bin_Green.fbx");
+            suburbanProps[(int)PropKind.ParkedCar] = null;
+
+            GameObject[] industrialProps = (GameObject[])props.Clone();
+            industrialProps[(int)PropKind.Container] = Load("CityStreetProps/City_Prop_Dumpster.fbx");
+            industrialProps[(int)PropKind.ParkedCar] = null;
+
+            DistrictAssetSet[] districtSets =
+            {
+                new DistrictAssetSet
+                {
+                    district = DistrictType.Suburban,
+                    propPrefabs = suburbanProps,
+                    treePrefabs = new[] { trees[0], trees[1] }
+                },
+                new DistrictAssetSet
+                {
+                    district = DistrictType.Industrial,
+                    propPrefabs = industrialProps
+                }
+            };
             GameObject[] storefronts =
             {
                 Load("JapaneseTown/JP_ShopHouse_3F.glb"),
@@ -94,7 +120,11 @@ namespace NeonCity.Editor
 
             if (!AllAssigned(houses) || !AllAssigned(buildings) ||
                 !AllAssigned(trees) || !AllAssigned(storefronts) ||
-                !AllAssigned(parkedVehicles))
+                !AllAssigned(parkedVehicles) ||
+                suburbanProps[(int)PropKind.Lamp] == null ||
+                suburbanProps[(int)PropKind.Mailbox] == null ||
+                suburbanProps[(int)PropKind.Bin] == null ||
+                industrialProps[(int)PropKind.Container] == null)
             {
                 Debug.LogError(
                     "[NeonCity] Source art is not fully imported. Check glTFast installation and " +
@@ -107,7 +137,8 @@ namespace NeonCity.Editor
                 Same(config.treePrefabs, trees) &&
                 Same(config.propPrefabs, props) &&
                 Same(config.parkedVehiclePrefabs, parkedVehicles) &&
-                Same(config.storefrontPrefabs, storefronts))
+                Same(config.storefrontPrefabs, storefronts) &&
+                SameDistrictSets(config.districtAssetSets, districtSets))
                 return;
 
             Undo.RecordObject(config, "Configure Neon City Source Art");
@@ -117,6 +148,7 @@ namespace NeonCity.Editor
             config.propPrefabs = props;
             config.parkedVehiclePrefabs = parkedVehicles;
             config.storefrontPrefabs = storefronts;
+            config.districtAssetSets = districtSets;
             config.modularLow = Array.Empty<ModularBuilding>();
             config.modularTall = Array.Empty<ModularBuilding>();
             EditorUtility.SetDirty(config);
@@ -227,6 +259,11 @@ namespace NeonCity.Editor
                 "Vehicles/Vehicle_Sedan.fbx",
                 "Vehicles/Vehicle_SUV.fbx",
                 "Vehicles/Vehicle_Van.fbx",
+                "SuburbStreet/Suburb_Car_Hatch_Mint.fbx",
+                "SuburbStreet/Suburb_Street_Lamp.fbx",
+                "SuburbStreet/Suburb_Mailbox_White.fbx",
+                "SuburbStreet/Suburb_Bin_Green.fbx",
+                "CityStreetProps/City_Prop_Dumpster.fbx",
                 "Construction/Construction_Container.fbx"
             };
 
@@ -276,11 +313,35 @@ namespace NeonCity.Editor
             return true;
         }
 
+        static bool SameDistrictSets(DistrictAssetSet[] left, DistrictAssetSet[] right)
+        {
+            if (left == null || right == null || left.Length != right.Length)
+                return false;
+
+            for (int i = 0; i < left.Length; i++)
+            {
+                DistrictAssetSet a = left[i];
+                DistrictAssetSet b = right[i];
+                if (a == null || b == null || a.district != b.district ||
+                    !Same(a.propPrefabs, b.propPrefabs) ||
+                    !Same(a.treePrefabs, b.treePrefabs))
+                    return false;
+            }
+
+            return true;
+        }
+
         static bool Same(GameObject[] left, GameObject[] right)
         {
-            if (left == null || left.Length != right.Length) return false;
+            if (left == null || right == null)
+                return left == right;
+            if (left.Length != right.Length)
+                return false;
+
             for (int i = 0; i < left.Length; i++)
-                if (left[i] != right[i]) return false;
+                if (left[i] != right[i])
+                    return false;
+
             return true;
         }
     }
