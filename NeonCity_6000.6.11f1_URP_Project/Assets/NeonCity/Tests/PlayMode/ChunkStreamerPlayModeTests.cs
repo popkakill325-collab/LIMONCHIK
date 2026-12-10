@@ -12,17 +12,52 @@ namespace NeonCity.Tests
 {
     public sealed class ChunkStreamerPlayModeTests
     {
+        InputSettings.BackgroundBehavior previousBackgroundBehavior;
+        InputSettings.EditorInputBehaviorInPlayMode previousEditorInputBehavior;
+        bool previousAutoStart;
+        Keyboard testKeyboard;
+
         [SetUp]
         public void DisableGameplayAutoStart()
         {
+            previousAutoStart = NeonCityGameplay.AutoStart;
             NeonCityGameplay.AutoStart = false;
+            testKeyboard = null;
+
+            // Batch-mode PlayMode runs have no focused Game view, so the Input System routes
+            // keyboard state to the editor and the game never observes it. Real builds always
+            // have focused input, so only the test environment needs to opt out of that filter.
+            InputSettings settings = InputSystem.settings;
+            previousBackgroundBehavior = settings.backgroundBehavior;
+            previousEditorInputBehavior = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
         }
 
         [TearDown]
         public void KeepGameplayAutoStartDisabled()
         {
-            // Prevent the sceneLoaded bootstrap from starting gameplay between test cases.
-            NeonCityGameplay.AutoStart = false;
+            // Always remove the synthetic device, including when an assertion fails midway
+            // through the coroutine. Restore all process-wide settings in the same cleanup.
+            Keyboard keyboard = testKeyboard;
+            testKeyboard = null;
+            try
+            {
+                if (keyboard != null && keyboard.added)
+                    InputSystem.RemoveDevice(keyboard);
+            }
+            finally
+            {
+                NeonCityGameplay.AutoStart = previousAutoStart;
+
+                InputSettings settings = InputSystem.settings;
+                if (settings != null)
+                {
+                    settings.backgroundBehavior = previousBackgroundBehavior;
+                    settings.editorInputBehaviorInPlayMode = previousEditorInputBehavior;
+                }
+            }
         }
 
         [UnityTest]
@@ -53,6 +88,8 @@ namespace NeonCity.Tests
             Assert.That(streamer.enabled, Is.True);
             Assert.That(streamer.target, Is.SameAs(gameplay.Car.transform),
                 "Streaming must follow the player vehicle after the gameplay handoff.");
+            Assert.That(gameplay.Car.GetComponent<Rigidbody>(), Is.Not.Null,
+                "The Rigidbody must be on the gameplay root so streaming, traffic and shop checks track the moving vehicle.");
 
             Camera playerCamera = Camera.main;
             Assert.That(playerCamera, Is.Not.Null,
@@ -70,18 +107,30 @@ namespace NeonCity.Tests
             yield return new WaitForSecondsRealtime(0.75f);
             Vector3 settledPosition = gameplay.Car.transform.position;
             Vector3 startForward = gameplay.Car.transform.forward;
-            Keyboard testKeyboard = InputSystem.AddDevice<Keyboard>();
+            testKeyboard = InputSystem.AddDevice<Keyboard>();
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.W));
-            yield return null;
+            // QueueStateEvent is consumed by the next Input System update, which is not
+            // guaranteed to run between two coroutine steps. Wait for the action to observe
+            // the key instead of reading it after a single frame.
+            float inputDeadline = Time.realtimeSinceStartup + 2f;
+            while (accelerate.ReadValue<float>() <= 0.5f &&
+                   Time.realtimeSinceStartup < inputDeadline)
+            {
+                yield return null;
+            }
+
             Assert.That(accelerate.ReadValue<float>(), Is.GreaterThan(0.5f),
-                "The W key must reach the active Accelerate action.");
+                "The W key must reach the active Accelerate action. Action enabled: " +
+                accelerate.enabled + ", action map enabled: " + accelerate.actionMap.enabled +
+                ", player input active: " + playerInput.inputIsActive +
+                ", test keyboard enabled: " + testKeyboard.enabled +
+                ", W pressed: " + testKeyboard.wKey.isPressed + ".");
             yield return new WaitForSecondsRealtime(1.5f);
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
             yield return new WaitForFixedUpdate();
             float forwardDistance = Vector3.Dot(
                 gameplay.Car.transform.position - settledPosition,
                 startForward);
-            InputSystem.RemoveDevice(testKeyboard);
             Assert.That(forwardDistance, Is.GreaterThan(0.5f),
                 "Holding W must move the player vehicle forward through its PlayerInput action map.");
 

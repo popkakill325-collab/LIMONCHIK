@@ -412,10 +412,32 @@ namespace NeonCity
                           streamer.transform.up * 1.2f;
             Quaternion startRotation = streamer.transform.rotation;
             Car = Instantiate(config.carPrefab, pos, startRotation);
+
+            // The supplied vehicle prefab has an empty container root and keeps its
+            // Rigidbody, controller, cameras and overlay as sibling children. The
+            // Rigidbody object must be the gameplay root: every world system consumes
+            // Car.transform as the player's authoritative position.
+            Rigidbody body = Car.GetComponent<Rigidbody>();
+            if (body == null)
+            {
+                body = Car.GetComponentInChildren<Rigidbody>();
+                if (body != null && body.transform != Car.transform)
+                {
+                    Transform container = Car.transform;
+                    body.transform.SetParent(container.parent, true);
+
+                    // Keep the existing prefab hierarchy and every serialized reference,
+                    // but make cameras, PlayerInput/controller and UI follow the physics body.
+                    while (container.childCount > 0)
+                        container.GetChild(0).SetParent(body.transform, true);
+
+                    Destroy(container.gameObject);
+                    Car = body.gameObject;
+                }
+            }
+
             Car.name = "Player Car";
-            playerBody = Car.GetComponent<Rigidbody>();
-            if (playerBody == null)
-                playerBody = Car.GetComponentInChildren<Rigidbody>();
+            playerBody = body;
             previousPlayerPosition = Car.transform.position;
             hasPreviousPlayerPosition = true;
 
