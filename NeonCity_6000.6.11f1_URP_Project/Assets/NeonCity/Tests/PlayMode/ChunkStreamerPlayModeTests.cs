@@ -318,7 +318,7 @@ namespace NeonCity.Tests
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
                 image.Apply(false, false);
-                byte[] png = image.EncodeToPNG();
+                byte[] png = ImageConversion.EncodeToPNG(image);
                 Assert.That(png, Is.Not.Null.And.Not.Empty, "Camera capture did not produce PNG data.");
                 File.WriteAllBytes(path, png);
             }
@@ -338,6 +338,7 @@ namespace NeonCity.Tests
                 Assert.That(stream.Read(header, 0, header.Length), Is.EqualTo(8));
             CollectionAssert.AreEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, header, "Screenshot must be a valid PNG.");
             Debug.Log("[NeonCity Gameplay CI] Screenshot captured from " + captureCamera.name + ": " + path);
+            yield return null;
         }
 
         static string DescribeLoadedChunks(ChunkStreamer streamer)
