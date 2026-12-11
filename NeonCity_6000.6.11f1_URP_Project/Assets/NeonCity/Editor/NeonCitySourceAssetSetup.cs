@@ -136,7 +136,7 @@ namespace NeonCity.Editor
                 (Path.GetFileName(file).StartsWith("KSK_Bld_", StringComparison.OrdinalIgnoreCase) ||
                  Path.GetFileName(file).StartsWith("KSK_Prop_", StringComparison.OrdinalIgnoreCase)));
             CopyFlat(Path.Combine(alleyRoot, "textures"), "KSKAlley/Textures", file =>
-                file.StartsWith("KSK_Palette", StringComparison.OrdinalIgnoreCase) &&
+                Path.GetFileName(file).StartsWith("KSK_Palette", StringComparison.OrdinalIgnoreCase) &&
                 file.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
 
             string constructionRoot = Path.Combine(sourceRoot, "Low Poly Construction/Low Poly Construction");
