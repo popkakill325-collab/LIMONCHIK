@@ -46,6 +46,12 @@ jobs:
           restore-keys: |
             unity-library-${{ runner.os }}-6000.6.11f1-
 
+      - name: Prepare visual CI report directory
+        shell: bash
+        run: |
+          mkdir -p CI_REPORTS/screenshots
+          find CI_REPORTS/screenshots -type f -name "*.png" -delete
+
       - name: Validate Unity license configuration
         shell: bash
         env:
@@ -121,7 +127,18 @@ jobs:
           dockerCpuLimit: 2
           allowDirtyBuild: true
 
-      - name: Upload Player and test reports
+      - name: Generate CI report and validate visual evidence
+        if: always()
+        shell: bash
+        env:
+          EDITMODE_OUTCOME: ${{ steps.editmode.outcome }}
+          PLAYMODE_OUTCOME: ${{ steps.playmode.outcome }}
+          PLAYER_OUTCOME: ${{ steps.player.outcome }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 CI_REPORTS/generate_report.py
+
+      - name: Upload Player, tests, screenshots and CI report
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -130,6 +147,7 @@ jobs:
             build/StandaloneLinux64/NeonCity/**
             artifacts-editmode/**
             artifacts-playmode/**
+            CI_REPORTS/**
             NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json
           if-no-files-found: warn
           retention-days: 30

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -179,6 +180,8 @@ namespace NeonCity.Tests
             Assert.That(traffic.Cars.Count, Is.GreaterThan(0),
                 "At least one real traffic prefab must be active around the player.");
 
+            yield return CaptureGameplayScreenshot("01-gameplay-with-traffic.png");
+
             GameObject firstPlayerCar = gameplay.Car;
             Debug.Log("[NeonCity Gameplay CI] Reloading the starter scene to verify runtime-generation restart.");
             AsyncOperation reload = SceneManager.LoadSceneAsync("NeonCity", LoadSceneMode.Single);
@@ -209,7 +212,9 @@ namespace NeonCity.Tests
                 30f,
                 () => "AI traffic did not restart after the scene reload. " + DescribeLoadedChunks(streamer));
 
-            Debug.Log("[NeonCity Gameplay CI] PASS: player vehicle, input, camera, runtime chunks, traffic and restart.");
+            yield return CaptureGameplayScreenshot("02-gameplay-after-restart.png");
+
+            Debug.Log("[NeonCity Gameplay CI] PASS: player vehicle, input, camera, runtime chunks, traffic, restart and screenshots.");
         }
 
         [UnityTest]
@@ -250,6 +255,13 @@ namespace NeonCity.Tests
             Assert.That(origin.meshes.Count, Is.GreaterThan(0),
                 "Generated chunks must own runtime-created terrain and surface meshes.");
 
+            MeshFilter[] generatedMeshes = origin.GetComponentsInChildren<MeshFilter>(true);
+            Assert.That(generatedMeshes.Length, Is.GreaterThan(0), "Generated chunk must contain renderable mesh filters.");
+            for (int i = 0; i < generatedMeshes.Length; i++)
+                Assert.That(generatedMeshes[i].sharedMesh, Is.Not.Null, "Generated chunk contains a MeshFilter without a mesh at index " + i + ".");
+            Renderer[] generatedRenderers = origin.GetComponentsInChildren<Renderer>(true);
+            Assert.That(generatedRenderers.Length, Is.GreaterThan(0), "Generated chunk must contain visible renderers.");
+
             Vector3 positiveDestination = streamer.WorldPosition(
                 WorldMath.CH * 4f + 18f,
                 WorldMath.CH * 4f + 18f);
@@ -285,6 +297,25 @@ namespace NeonCity.Tests
             Assert.That(streamer.Chunks.ContainsKey(negativeChunk), Is.True,
                 "The world must continue generating beyond the origin in negative coordinates.");
             Assert.That(streamer.LoadedChunkCount, Is.LessThanOrEqualTo(25));
+        }
+
+        static IEnumerator CaptureGameplayScreenshot(string fileName)
+        {
+            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "CI_REPORTS", "screenshots"));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, fileName);
+            if (File.Exists(path)) File.Delete(path);
+            ScreenCapture.CaptureScreenshot(path, 1);
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while ((!File.Exists(path) || new FileInfo(path).Length < 24) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(File.Exists(path), Is.True, "Unity did not write gameplay screenshot: " + path);
+            Assert.That(new FileInfo(path).Length, Is.GreaterThan(24), "Gameplay screenshot is empty: " + path);
+            byte[] header = new byte[8];
+            using (FileStream stream = File.OpenRead(path))
+                Assert.That(stream.Read(header, 0, header.Length), Is.EqualTo(8));
+            CollectionAssert.AreEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, header, "Screenshot must be a valid PNG.");
+            Debug.Log("[NeonCity Gameplay CI] Screenshot captured: " + path);
         }
 
         static string DescribeLoadedChunks(ChunkStreamer streamer)
