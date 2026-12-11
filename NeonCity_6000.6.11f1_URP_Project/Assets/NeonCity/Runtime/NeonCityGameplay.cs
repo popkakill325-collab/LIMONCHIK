@@ -356,32 +356,86 @@ namespace NeonCity
             startupRoutine = StartCoroutine(StartGameplay());
         }
 
+        static bool TryResolveStartPose(
+            BakedCityManifest manifest,
+            out float x,
+            out float z,
+            out float yaw)
+        {
+            x = 0f;
+            z = 0f;
+            yaw = 0f;
+
+            if (manifest == null || !manifest.Contains(0, 0))
+                return false;
+
+            int xSpan = manifest.maxChunkX - manifest.minChunkX;
+            int zSpan = manifest.maxChunkZ - manifest.minChunkZ;
+            bool alongX = xSpan >= zSpan;
+
+            if (alongX)
+            {
+                bool forwardPositive = manifest.maxChunkX >= -manifest.minChunkX;
+                x = LnX(0) + Rw(0) + 14f;
+                z = LnZ(0) + (forwardPositive ? -LANE : LANE);
+                yaw = forwardPositive ? 90f : 270f;
+            }
+            else
+            {
+                bool forwardPositive = manifest.maxChunkZ >= -manifest.minChunkZ;
+                x = LnX(0) + (forwardPositive ? LANE : -LANE);
+                z = LnZ(0) + Rw(0) + 14f;
+                yaw = forwardPositive ? 0f : 180f;
+            }
+
+            return manifest.Contains(
+                Mathf.FloorToInt(x / CH),
+                Mathf.FloorToInt(z / CH));
+        }
+
         IEnumerator StartGameplay()
         {
             // Let StartCoroutine return its handle before this routine can finish.
             yield return null;
 
-            // Стартовая полоса: правая полоса магистрали, сразу за перекрёстком.
-            float x = LnX(0) + LANE;
-            float z = LnZ(0) + Rw(0) + 14f;
-            Vector2Int chunk = new Vector2Int(
-                Mathf.FloorToInt(x / CH),
-                Mathf.FloorToInt(z / CH));
-
-            if (streamer == null || !streamer.enabled || config == null || config.carPrefab == null)
+            if (streamer == null || !streamer.enabled || streamer.config == null ||
+                streamer.config.bakedCity == null || config == null || config.carPrefab == null)
             {
-                Debug.LogError("[NeonCity] Gameplay startup aborted: streamer, config or player car prefab is unavailable.", this);
+                Debug.LogError(
+                    "[NeonCity] Gameplay startup aborted: streamer, baked manifest, config or player car prefab is unavailable.",
+                    this);
                 startupRoutine = null;
                 yield break;
             }
+
+            // Place the player on the longest baked highway axis and point toward the larger runway.
+            // This also keeps small validation regions playable without spawning outside their bounds.
+            if (!TryResolveStartPose(
+                    streamer.config.bakedCity,
+                    out float x,
+                    out float z,
+                    out float startYaw))
+            {
+                Debug.LogError(
+                    "[NeonCity] The baked manifest must contain chunk (0, 0) and the resolved spawn chunk.",
+                    this);
+                startupRoutine = null;
+                yield break;
+            }
+
+            Vector2Int chunk = new Vector2Int(
+                Mathf.FloorToInt(x / CH),
+                Mathf.FloorToInt(z / CH));
 
             // The explorer camera may be parked in a distant district. Anchor streaming
             // to the actual spawn point so the required start chunk is guaranteed to load.
             previousStreamingTarget = streamer.target;
             spawnAnchor = new GameObject("Player Spawn Anchor");
+            Quaternion startRotation =
+                streamer.transform.rotation * Quaternion.Euler(0f, startYaw, 0f);
             spawnAnchor.transform.SetPositionAndRotation(
                 streamer.WorldPosition(x, z),
-                streamer.transform.rotation);
+                startRotation);
             streamer.target = spawnAnchor.transform;
 
             float waited = 0f;
@@ -410,7 +464,6 @@ namespace NeonCity
 
             Vector3 pos = streamer.WorldPosition(x, z) +
                           streamer.transform.up * 1.2f;
-            Quaternion startRotation = streamer.transform.rotation;
             Car = Instantiate(config.carPrefab, pos, startRotation);
 
             // The supplied vehicle prefab has an empty container root and keeps its
