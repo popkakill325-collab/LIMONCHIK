@@ -305,17 +305,39 @@ namespace NeonCity.Tests
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, fileName);
             if (File.Exists(path)) File.Delete(path);
-            ScreenCapture.CaptureScreenshot(path, 1);
-            float deadline = Time.realtimeSinceStartup + 20f;
-            while ((!File.Exists(path) || new FileInfo(path).Length < 24) && Time.realtimeSinceStartup < deadline)
-                yield return null;
+            Camera captureCamera = Camera.main;
+            Assert.That(captureCamera, Is.Not.Null, "A live gameplay camera is required for CI capture.");
+            RenderTexture previousTarget = captureCamera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            RenderTexture target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+            Texture2D image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            try
+            {
+                captureCamera.targetTexture = target;
+                captureCamera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                image.Apply(false, false);
+                byte[] png = image.EncodeToPNG();
+                Assert.That(png, Is.Not.Null.And.Not.Empty, "Camera capture did not produce PNG data.");
+                File.WriteAllBytes(path, png);
+            }
+            finally
+            {
+                captureCamera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                target.Release();
+                UnityEngine.Object.Destroy(target);
+                UnityEngine.Object.Destroy(image);
+            }
+
             Assert.That(File.Exists(path), Is.True, "Unity did not write gameplay screenshot: " + path);
             Assert.That(new FileInfo(path).Length, Is.GreaterThan(24), "Gameplay screenshot is empty: " + path);
             byte[] header = new byte[8];
             using (FileStream stream = File.OpenRead(path))
                 Assert.That(stream.Read(header, 0, header.Length), Is.EqualTo(8));
             CollectionAssert.AreEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, header, "Screenshot must be a valid PNG.");
-            Debug.Log("[NeonCity Gameplay CI] Screenshot captured: " + path);
+            Debug.Log("[NeonCity Gameplay CI] Screenshot captured from " + captureCamera.name + ": " + path);
         }
 
         static string DescribeLoadedChunks(ChunkStreamer streamer)
