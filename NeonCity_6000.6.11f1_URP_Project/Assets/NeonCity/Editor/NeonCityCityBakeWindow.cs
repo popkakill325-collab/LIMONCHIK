@@ -23,6 +23,8 @@ namespace NeonCity.Editor
         const string BakedRoot = "Assets/NeonCity/BakedCity";
         const string ConfigPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
         const string StarterScenePath = "Assets/Scenes/NeonCity.unity";
+        // Large production bakes must be started explicitly; Play must never trigger a hidden multi-minute bake.
+        const int MaxAutomaticBakeChunkCount = 25;
 
         static bool automaticBakePending;
         bool resumePlayAfterAutomaticBake;
@@ -42,6 +44,39 @@ namespace NeonCity.Editor
                 return;
 
             WorldConfig currentConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath);
+            if (currentConfig == null)
+            {
+                EditorApplication.isPlaying = false;
+                Debug.LogError("Neon City: DefaultWorldConfig.asset is missing. Play Mode was stopped; restore the config before baking.");
+                return;
+            }
+
+            if (!currentConfig.TryGetBakeChunkCount(out int configuredChunkCount, out string regionError))
+            {
+                EditorApplication.isPlaying = false;
+                Debug.LogError("Neon City: Play Mode was stopped because the configured Bake region is invalid: " + regionError);
+                EditorApplication.delayCall += () => EditorUtility.DisplayDialog(
+                    "Neon City - Bake required",
+                    "The configured Bake region is invalid. Correct the bounds in DefaultWorldConfig and run Bake City.",
+                    "OK");
+                return;
+            }
+
+            if (configuredChunkCount > MaxAutomaticBakeChunkCount)
+            {
+                EditorApplication.isPlaying = false;
+                Debug.LogWarning(
+                    "Neon City: automatic Bake was blocked for " + configuredChunkCount +
+                    " chunks. Open Neon City > Bake City and start this production-sized Bake explicitly.");
+                EditorApplication.delayCall += () => EditorUtility.DisplayDialog(
+                    "Neon City - explicit Bake required",
+                    "The configured world contains " + configuredChunkCount + " chunks. " +
+                    "To avoid a hidden multi-minute generation when pressing Play, automatic Bake is limited to " +
+                    MaxAutomaticBakeChunkCount + " chunks. Review the region and start Bake City explicitly.",
+                    "OK");
+                return;
+            }
+
             if (IsBakedWorldReady(currentConfig))
                 return;
 
@@ -158,8 +193,7 @@ namespace NeonCity.Editor
 
                 BakedCityManifest manifest = candidate.bakedCity;
                 if (string.IsNullOrWhiteSpace(manifest.buildId) ||
-                    manifest.seed != candidate.seed ||
-                    !manifest.TryValidate(out _))
+                    !manifest.MatchesConfig(candidate, out _))
                     return false;
 
                 AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
@@ -540,16 +574,6 @@ namespace NeonCity.Editor
             maxChunkZ = config.maxChunkZ;
         }
 
-        void SaveBoundsToConfig()
-        {
-            if (config == null) return;
-            config.minChunkX = minChunkX;
-            config.maxChunkX = maxChunkX;
-            config.minChunkZ = minChunkZ;
-            config.maxChunkZ = maxChunkZ;
-            EditorUtility.SetDirty(config);
-        }
-
         void OnDisable()
         {
             if (baking)
@@ -570,10 +594,6 @@ namespace NeonCity.Editor
                 Repaint();
                 return;
             }
-
-            SaveBoundsToConfig();
-            config.seed = seed;
-            EditorUtility.SetDirty(config);
 
             materialAssets.Clear();
             temporaryMaterials.Clear();
@@ -610,6 +630,10 @@ namespace NeonCity.Editor
             List<string> newlyAddedSharedGuids = new List<string>();
             BakedCityManifest previousManifest = config.bakedCity;
             int previousSeed = config.seed;
+            int previousMinChunkX = config.minChunkX;
+            int previousMaxChunkX = config.maxChunkX;
+            int previousMinChunkZ = config.minChunkZ;
+            int previousMaxChunkZ = config.maxChunkZ;
             bool bakeCommitted = false;
             StringBuilder profileCsv = new StringBuilder(2048);
             profileCsv.AppendLine(
@@ -804,7 +828,12 @@ namespace NeonCity.Editor
                 manifest.chunks = manifestEntries.ToArray();
                 AssetDatabase.CreateAsset(manifest, manifestPath);
 
+                // Commit bounds and seed only after every chunk and Addressables registration succeeded.
                 config.seed = seed;
+                config.minChunkX = minChunkX;
+                config.maxChunkX = maxChunkX;
+                config.minChunkZ = minChunkZ;
+                config.maxChunkZ = maxChunkZ;
                 config.bakedCity = manifest;
                 EditorUtility.SetDirty(config);
                 EditorUtility.SetDirty(settings);
@@ -840,6 +869,10 @@ namespace NeonCity.Editor
                     // Roll back the manifest assignment and remove any partial Addressables entries.
                     config.bakedCity = previousManifest;
                     config.seed = previousSeed;
+                    config.minChunkX = previousMinChunkX;
+                    config.maxChunkX = previousMaxChunkX;
+                    config.minChunkZ = previousMinChunkZ;
+                    config.maxChunkZ = previousMaxChunkZ;
                     EditorUtility.SetDirty(config);
 
                     if (settings != null)
