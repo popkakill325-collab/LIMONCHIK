@@ -4,6 +4,12 @@
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
+
+# Keep city manifests and their GUID metadata under version control.
+!Assets/NeonCity/BakedCity/Builds/
+!Assets/NeonCity/BakedCity/Builds/**/
+!Assets/NeonCity/BakedCity/Builds/**/*.asset
+!Assets/NeonCity/BakedCity/Builds/**/*.meta
 UserSettings/
 MemoryCaptures/
 .vs/
