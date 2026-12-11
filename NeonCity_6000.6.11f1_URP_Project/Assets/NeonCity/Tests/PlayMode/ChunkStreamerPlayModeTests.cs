@@ -278,6 +278,8 @@ namespace NeonCity.Tests
             Vector2Int initialCenter = new Vector2Int(
                 Mathf.FloorToInt(initialLocalPosition.x / streamer.ChunkSize),
                 Mathf.FloorToInt(initialLocalPosition.z / streamer.ChunkSize));
+            Assert.That(manifest.Contains(initialCenter.x, initialCenter.y), Is.True,
+                "The bootstrap camera must start inside the baked region, not merely within one preload radius.");
             int loadRadius = Mathf.Clamp(streamer.config.loadRadius, 1, 4);
             int minInitialX = Mathf.Max(manifest.minChunkX, initialCenter.x - loadRadius);
             int maxInitialX = Mathf.Min(manifest.maxChunkX, initialCenter.x + loadRadius);
