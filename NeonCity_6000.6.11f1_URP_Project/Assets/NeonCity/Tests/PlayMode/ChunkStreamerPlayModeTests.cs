@@ -318,7 +318,16 @@ namespace NeonCity.Tests
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
                 image.Apply(false, false);
-                byte[] png = ImageConversion.EncodeToPNG(image);
+                Type imageConversionType = Type.GetType("UnityEngine.ImageConversion, UnityEngine.ImageConversionModule");
+                System.Reflection.MethodInfo encodeToPng = imageConversionType?.GetMethod(
+                    "EncodeToPNG",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                    null,
+                    new[] { typeof(Texture2D) },
+                    null);
+                Assert.That(encodeToPng, Is.Not.Null,
+                    "UnityEngine.ImageConversion.EncodeToPNG is unavailable in this Unity editor.");
+                byte[] png = (byte[])encodeToPng.Invoke(null, new object[] { image });
                 Assert.That(png, Is.Not.Null.And.Not.Empty, "Camera capture did not produce PNG data.");
                 File.WriteAllBytes(path, png);
             }
