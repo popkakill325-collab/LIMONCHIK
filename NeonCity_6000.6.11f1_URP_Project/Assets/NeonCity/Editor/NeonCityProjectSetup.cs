@@ -345,8 +345,8 @@ namespace NeonCity.Editor
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        [MenuItem("Neon City/Open Starter Scene")]
-        static void OpenStarterScene()
+        [MenuItem("Neon City/Открыть основную сцену")]
+        public static void OpenStarterScene()
         {
             EnsureStarterContent();
 
@@ -403,7 +403,39 @@ namespace NeonCity.Editor
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
 
-        [MenuItem("Neon City/Rebuild Starter Scene")]
+
+        /// <summary>Открывает основную сцену и переводит редактор в Play Mode.</summary>
+        public static void OpenMainSceneAndPlay()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += OpenMainSceneAndPlay;
+                return;
+            }
+
+            OpenStarterScene();
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (!activeScene.IsValid() || activeScene.path != ScenePath)
+            {
+                EditorUtility.DisplayDialog(
+                    "Neon City",
+                    "Не удалось запустить игру: основная сцена не открыта. Проверьте сообщения в Console.",
+                    "Понятно");
+                return;
+            }
+
+            EditorApplication.delayCall += () =>
+            {
+                if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                    EditorApplication.isPlaying = true;
+            };
+        }
+
+        [MenuItem("Neon City/Пересоздать основную сцену")]
         static void RebuildStarterScene()
         {
             EnsureFolder("Assets/NeonCity", "Config");
