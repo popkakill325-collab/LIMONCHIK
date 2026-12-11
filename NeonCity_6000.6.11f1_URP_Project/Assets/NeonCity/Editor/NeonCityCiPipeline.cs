@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
@@ -305,6 +306,160 @@ namespace NeonCity.Editor
             Debug.Log("Neon City CI: Addressables built (" + bundlePaths.Length +
                       " bundles, including " + chunkBundlePaths.Length +
                       " city chunks); Linux Player built (" + report.summary.totalSize + " bytes).");
+        }
+
+        public static void BuildAndroidPlayer()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new InvalidOperationException(
+                    "GameCI must activate the Android build target before calling BuildAndroidPlayer.");
+
+            if (!PlayerSettings.bakeCollisionMeshes)
+                throw new InvalidOperationException(
+                    "Player Settings > Optimization > Prebake Collision Meshes must be enabled.");
+
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string repositoryRoot = Directory.GetParent(projectRoot).FullName;
+            string buildDirectory = Path.Combine(repositoryRoot, "build", "Android");
+            string developmentApkPath = Path.Combine(buildDirectory, "NeonCity-Development.apk");
+            string releaseApkPath = Path.Combine(buildDirectory, "NeonCity-ARM64.apk");
+
+            EditorBuildSettingsScene[] enabledScenes =
+                EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
+            if (enabledScenes.Length == 0)
+                throw new InvalidOperationException("No enabled scenes are configured in Build Settings.");
+
+            string bootstrapScenePath = enabledScenes[0].path;
+            if (!File.Exists(Path.Combine(projectRoot, bootstrapScenePath)))
+                throw new FileNotFoundException(
+                    "The first enabled Build Settings scene is missing: " + bootstrapScenePath);
+            EditorSceneManager.OpenScene(bootstrapScenePath, OpenSceneMode.Single);
+
+            NeonCityGameplayConfig gameplay = AssetDatabase.LoadAssetAtPath<NeonCityGameplayConfig>(
+                "Assets/NeonCity/Resources/NeonCityGameplayConfig.asset");
+            if (gameplay == null || gameplay.carPrefab == null)
+                throw new InvalidOperationException(
+                    "NeonCityGameplayConfig is missing or has no player car prefab.");
+            if (gameplay.enableTraffic &&
+                (gameplay.trafficPrefabs == null ||
+                 gameplay.trafficPrefabs.Length == 0 ||
+                 gameplay.trafficPrefabs.Any(prefab => prefab == null)))
+                throw new InvalidOperationException(
+                    "Traffic is enabled, but one or more traffic vehicle prefabs are missing.");
+
+            WorldConfig worldConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(
+                "Assets/NeonCity/Config/DefaultWorldConfig.asset");
+            if (worldConfig == null)
+                throw new InvalidOperationException("DefaultWorldConfig is missing.");
+            if (!worldConfig.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("Android build region is invalid: " + regionError);
+
+            Debug.Log("[NeonCity Android CI][1/3] Baking " + expectedChunkCount +
+                      " chunks for configured bounds X[" + worldConfig.minChunkX + ".." +
+                      worldConfig.maxChunkX + "] Z[" + worldConfig.minChunkZ + ".." +
+                      worldConfig.maxChunkZ + "].");
+            BakedCityManifest manifest = NeonCityCityBakeWindow.BakeCityForCi();
+            if (manifest == null || !manifest.MatchesConfig(worldConfig, out string manifestError) ||
+                manifest.chunks == null || manifest.chunks.Length != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android bake does not match WorldConfig: " +
+                    (manifest == null ? "manifest is missing." : manifestError));
+
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            if (settings == null)
+                throw new InvalidOperationException("Addressables settings are missing after city bake.");
+            AddressableAssetGroup chunkGroup = settings.FindGroup(ChunkGroupName);
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android Addressables chunk group must contain " + expectedChunkCount + " entries.");
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[NeonCity Android CI][2/3] Building packed Addressables for Android.");
+            AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult addressablesResult);
+            if (addressablesResult == null || !string.IsNullOrEmpty(addressablesResult.Error))
+                throw new InvalidOperationException(
+                    "Android Addressables build failed: " +
+                    (addressablesResult != null ? addressablesResult.Error : "No build result."));
+
+            var bundleResults = addressablesResult.AssetBundleBuildResults;
+            int chunkBundleCount = bundleResults == null
+                ? 0
+                : bundleResults.Count(bundle => bundle != null &&
+                    bundle.SourceAssetGroup != null &&
+                    string.Equals(bundle.SourceAssetGroup.Name, chunkGroup.Name, StringComparison.Ordinal));
+            if (chunkBundleCount != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android Addressables produced " + chunkBundleCount +
+                    " chunk bundles; expected " + expectedChunkCount + ".");
+
+            if (bundleResults == null || bundleResults.Any(bundle => bundle == null ||
+                string.IsNullOrWhiteSpace(bundle.FilePath) ||
+                !File.Exists(Path.IsPathRooted(bundle.FilePath)
+                    ? bundle.FilePath
+                    : Path.Combine(projectRoot, bundle.FilePath))))
+                throw new FileNotFoundException(
+                    "Android Addressables reported one or more missing bundle files.");
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            AssetDatabase.SaveAssets();
+
+            Directory.CreateDirectory(buildDirectory);
+            BuildPlayerOptions buildOptions = new BuildPlayerOptions
+            {
+                scenes = enabledScenes.Select(scene => scene.path).ToArray(),
+                locationPathName = developmentApkPath,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.Development |
+                          BuildOptions.AllowDebugging
+            };
+
+            Debug.Log("[NeonCity Android CI][3/3] Building ARM64 IL2CPP Development APK for manual Profiler target selection.");
+            BuildReport report = BuildPipeline.BuildPlayer(buildOptions);
+            if (report == null || report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException(
+                    "Android Player build failed: " +
+                    (report != null ? report.summary.result.ToString() : "No BuildReport."));
+            if (!File.Exists(developmentApkPath))
+                throw new FileNotFoundException("Android Development APK was not created.", developmentApkPath);
+
+            long developmentApkBytes = new FileInfo(developmentApkPath).Length;
+            BuildPlayerOptions releaseOptions = buildOptions;
+            releaseOptions.locationPathName = releaseApkPath;
+            releaseOptions.options = BuildOptions.None;
+
+            Debug.Log("[NeonCity Android CI] Building ARM64 IL2CPP Release APK for device performance checks.");
+            BuildReport releaseReport = BuildPipeline.BuildPlayer(releaseOptions);
+            if (releaseReport == null || releaseReport.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException(
+                    "Android Release Player build failed: " +
+                    (releaseReport != null ? releaseReport.summary.result.ToString() : "No BuildReport."));
+            if (!File.Exists(releaseApkPath))
+                throw new FileNotFoundException("Android Release APK was not created.", releaseApkPath);
+
+            long releaseApkBytes = new FileInfo(releaseApkPath).Length;
+            string reportPath = Path.Combine(buildDirectory, "NeonCity-Android-validation.txt");
+            File.WriteAllText(reportPath,
+                "Neon City Android Player builds\n" +
+                "Unity: " + Application.unityVersion + "\n" +
+                "Target: Android ARM64 / IL2CPP\n" +
+                "Profiler APK: Development + AllowDebugging; select the running device manually in Profiler Target Selection\n" +
+                "Release APK: BuildOptions.None\n" +
+                "Bake bounds X: " + worldConfig.minChunkX + ".." + worldConfig.maxChunkX + "\n" +
+                "Bake bounds Z: " + worldConfig.minChunkZ + ".." + worldConfig.maxChunkZ + "\n" +
+                "Baked chunks: " + manifest.chunks.Length + "\n" +
+                "Addressables chunk bundles: " + chunkBundleCount + "\n" +
+                "Development APK: " + developmentApkPath + "\n" +
+                "Development APK bytes: " + developmentApkBytes + "\n" +
+                "Release APK: " + releaseApkPath + "\n" +
+                "Release APK bytes: " + releaseApkBytes + "\n" +
+                "Development build result: " + report.summary.result + "\n" +
+                "Release build result: " + releaseReport.summary.result + "\n");
+
+            Debug.Log("[NeonCity Android CI] PASS: Development APK (" +
+                      developmentApkBytes + " bytes) and Release APK (" +
+                      releaseApkBytes + " bytes) created.");
         }
 
         static string DescribeChunkGroup(AddressableAssetGroup group)
