@@ -5,6 +5,12 @@
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
+
+# Generated city manifests must remain versionable: WorldConfig references their GUIDs.
+!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/Builds/
+!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/Builds/**/
+!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/Builds/**/*.asset
+!NeonCity_6000.6.11f1_URP_Project/Assets/NeonCity/BakedCity/Builds/**/*.meta
 UserSettings/
 MemoryCaptures/
 
