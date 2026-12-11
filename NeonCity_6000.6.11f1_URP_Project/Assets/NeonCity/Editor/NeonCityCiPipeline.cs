@@ -359,11 +359,15 @@ namespace NeonCity.Editor
                       worldConfig.maxChunkX + "] Z[" + worldConfig.minChunkZ + ".." +
                       worldConfig.maxChunkZ + "].");
             BakedCityManifest manifest = NeonCityCityBakeWindow.BakeCityForCi();
-            if (manifest == null || !manifest.MatchesConfig(worldConfig, out string manifestError) ||
-                manifest.chunks == null || manifest.chunks.Length != expectedChunkCount)
+            if (manifest == null)
+                throw new InvalidOperationException("Android bake completed without a manifest.");
+            if (!manifest.MatchesConfig(worldConfig, out string manifestError))
                 throw new InvalidOperationException(
-                    "Android bake does not match WorldConfig: " +
-                    (manifest == null ? "manifest is missing." : manifestError));
+                    "Android bake does not match WorldConfig: " + manifestError);
+            if (manifest.chunks.Length != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android bake produced " + manifest.chunks.Length +
+                    " chunks; WorldConfig requires " + expectedChunkCount + ".");
 
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
             if (settings == null)
