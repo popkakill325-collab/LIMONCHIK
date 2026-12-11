@@ -1,75 +1,45 @@
-# Neon City — Unity 6.6 URP project
+# Neon City
 
-Проект использует собственную детерминированную генерацию города, но выполняет её заранее в Unity Editor. Во время игры устройство не генерирует дороги, здания и меши: оно только загружает готовые чанки и освобождает удалённые.
+Unity **6000.6.11f1**, URP **17.6.0**.
 
-## Среда
+The city is an infinite, deterministic runtime world. It is not baked in the Editor and does not use Addressables.
 
-- Unity Editor: **6000.6.11f1**.
-- URP: **17.6.0**.
-- Input System: **1.20.1**.
-- Addressables: **2.11.2**.
+## Run
 
-## Первый запуск
+1. Open `NeonCity_6000.6.11f1_URP_Project` in Unity 6000.6.11f1.
+2. Allow Unity to import the FBX/GLB source models.
+3. Open `Assets/Scenes/NeonCity.unity` and press Play.
 
-1. Открой проект в Unity **6000.6.11f1** и дождись импорта пакетов.
-2. Открой сцену **Assets/Scenes/NeonCity.unity**.
-3. Выбери **Neon City → Bake City**.
-4. По умолчанию выбран диапазон X/Z от -7 до 7: 15×15 = 225 чанков, примерно 1.44×1.44 км = **2.07 км²**.
-5. Нажми **BAKE CITY** и дождись завершения.
-6. Нажми **Play**.
+The scene starts the gameplay bootstrap. The streamer generates the chunk around the actual player spawn, then fills the nearby streaming radius. There is no Bake command or generated city asset to prepare.
 
-Если World Config не выбран автоматически, укажи **Assets/NeonCity/Config/DefaultWorldConfig.asset**.
+## World seed
 
-## Как устроен Bake
+Open `Assets/NeonCity/Config/DefaultWorldConfig.asset`.
 
-ChunkGenerator создаёт данные чанка, а ChunkBuilder один раз строит геометрию в Editor. Bake сохраняет:
+- `seed` is the world identity. The same seed and chunk coordinates reproduce the same roads, districts, lots, buildings, trees, street props and shop IDs.
+- `loadRadius` controls the nearby generation radius.
+- `unloadRadius` controls when distant chunks are destroyed. It must remain larger than `loadRadius`.
 
-- отдельный prefab для каждого чанка;
-- постоянные Mesh assets вместо временных runtime-мешей;
-- постоянные Material assets для процедурных fallback-материалов;
-- отдельный упрощённый объединённый MeshCollider для зданий в каждом чанке;
-- сериализованные данные дорожных сегментов и точек магазинов в ChunkView;
-- Addressables address для каждого prefab;
-- CityManifest.asset с координатами, адресами и seed.
+Chunk size is **96 × 96 metres** and the road rhythm is **48 metres**. The world has no configured min/max chunk bounds.
 
-Все результаты находятся в **Assets/NeonCity/BakedCity/Builds/**. Каждый запуск Bake создаёт отдельную сборку; предыдущая назначенная карта остаётся активной до успешного завершения новой.
+## Runtime pipeline
 
-Текущая сетка работает в нативных метрах: WorldMath.CH = 96, 1 Unity Unit = 1 метр, каждый чанк — 96 × 96 м; масштаб корневого объекта стримера должен оставаться (1, 1, 1), коэффициент worldScale не используется. Шаг дорожной сетки — 48 м. Карта по умолчанию 15×15 чанков, примерно 1.44×1.44 км = **2.07 км²** (225 prefab-чанков). Диапазон можно уменьшить для быстрых тестовых Bake.
+`ChunkStreamer` requests chunks around its target. For every coordinate it runs:
 
-Bake сохраняет геометрию и игровые данные, а не lightmap. Исходные пакеты моделей хранятся отдельно в `ASSET_LIBRARY/SourcePacks/` и не входят в текущий runtime-процесс. В сцене пока используются существующие заглушки окружения. Импортированные prefab-модели назначай в WorldConfig; они попадут в запечённые чанки как зависимости.
+1. `ChunkGenerator` — deterministic road/block/district/lot/gameplay data from seed and coordinate.
+2. `ChunkBuilder` — runtime terrain, roads, surfaces, imported building/prop instances, colliders and mesh batches.
+3. `ChunkView` — metadata used by road, district, shop and traffic queries.
 
-## Runtime streaming
+Generation is coroutine-driven and one chunk is built at a time. When the player moves away, the chunk root and its generated meshes are destroyed. The world can recreate the same content later from the same seed.
 
-Каждый чанк имеет коллайдер рельефа и один объединённый упрощённый MeshCollider для процедурных зданий. Префабы из внешних пакетов могут содержать собственные простые коллайдеры; FBX-модели без собственных коллайдеров получают общий bounding collider здания при Bake.
+## Assets
 
-ChunkStreamer больше не вызывает ChunkGenerator или ChunkBuilder. Он:
+Imported models are kept under `Assets/NeonCity/Art/Models`; original source packs remain in `ASSET_LIBRARY/SourcePacks`. `NeonCitySourceAssetSetup` is Editor-only import/assignment tooling. It assigns imported references to `DefaultWorldConfig`; it does not generate or bake the city.
 
-1. загружает основную область вокруг target;
-2. по смещению target между кадрами определяет направление и заранее ставит в очередь чанки впереди;
-3. асинхронно создаёт нужный prefab через Addressables;
-4. держит ссылку на загруженный handle;
-5. при выходе чанка за unloadRadius вызывает Addressables.ReleaseInstance.
+The runtime must use the authored source models. Do not replace missing buildings, trees or props with permanent primitive placeholders.
 
-При повторном Bake старые сборки удаляются только после успешного назначения новой карты. Отмена или ошибка откатывает manifest и удаляет незавершённую сборку вместе с её Addressables entries.
+## Validation
 
-Для каждого chunk prefab создаётся отдельный Addressables bundle (Pack Separately). Общие зависимости, найденные в prefab-чанках (материалы, повторно используемые модели и их ресурсы), автоматически регистрируются в отдельной группе **NeonCity Shared Assets**, тоже с Pack Separately. Так повторно используемые ресурсы не копируются в каждый chunk bundle и загружаются как общие зависимости. Уникальные baked Mesh assets остаются в bundle своего чанка. После подключения реальных ассетов проверь Build Layout и Analyze → Check Duplicate Bundle Dependencies. Радиусы Load Radius и Unload Radius находятся в DefaultWorldConfig.
+GitHub Actions compiles the project and runs EditMode determinism tests plus PlayMode tests that generate and unload chunks in a running Player scene.
 
-## Player build
-
-В Editor Play Mode Addressables использует выбранный Play Mode Script (обычно Use Asset Database). Для самостоятельной сборки игры:
-
-1. Выбери целевую платформу в Build Settings.
-2. Выполни **Neon City → Build Addressables Content for Active Platform**.
-3. После успешной сборки Addressables собери Player.
-
-После смены платформы Addressables Content нужно построить заново для активной платформы.
-
-## Инструменты
-
-- **Neon City → Open Starter Scene** — открыть стартовую сцену.
-- **Neon City → Bake City** — создать новую конечную карту из генератора.
-- **Neon City → Build Addressables Content for Active Platform** — создать Addressables bundles/catalog для активной платформы.
-
-## Ограничения текущей версии
-
-Эта работа переводит генерацию города на Editor bake и runtime Addressables streaming. Она сама по себе ещё не добавляет управляемую машину или AI-трафик. В ChunkView.roadSegments сохраняются дорожные сегменты для следующего этапа дорожного AI. В Unity Editor и на Android нужно отдельно проверить реальную производительность, расход памяти и поведение Addressables.
+A successful CI run is not a substitute for profiling a real low-end Android device. Record worst-frame chunk generation time, active chunks, runtime mesh count, allocations/GC and memory over long travel before claiming mobile performance.

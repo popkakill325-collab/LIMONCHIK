@@ -1,51 +1,33 @@
-# Neon City source-art integration
+# Source asset integration
 
-## Imported production models
+## Runtime model library
 
-The active Unity project imports a curated source set from the private `ASSET_LIBRARY/SourcePacks` library into `Assets/NeonCity/Art/Models`. The source archives and their licence records remain untouched.
+The curated source models live under:
 
-| Runtime group | Source pack | Imported content |
-|---|---|---|
-| Japanese buildings | Low Poly Japanese Town Buildings | 15 complete GLB buildings: houses, shop-houses, apartment blocks, offices, tower, warehouse and parking garage |
-| Homes and vegetation | Suburb Street Starter FREE v2 | Cottage, ranch house, birch, pine, suburban street lamp, green bin, white mailbox and mint hatchback |
-| Urban props | City Street Props FREE v2 | Bench, hydrant, mailbox, trash can, bus-stop sign, planter, street lamp and round tree; industrial district uses the dumpster model |
-| Construction | Low Poly Construction | Container |
-| Parked vehicles | Free Low Poly Vehicles Pack by Rgsdev | Hatchback, sedan, SUV and van; selected by the generator variant index |
+- `Assets/NeonCity/Art/Models/JapaneseTown`
+- `Assets/NeonCity/Art/Models/SuburbStreet`
+- `Assets/NeonCity/Art/Models/CityStreetProps`
+- `Assets/NeonCity/Art/Models/Vehicles`
+- `Assets/NeonCity/Art/Models/Construction`
+- `Assets/NeonCity/Art/Models/palette`
 
-The Japanese Town pack has no FBX export, so its original GLB models are retained. The other selected categories use FBX. The Japanese palette folder is mirrored at `Art/Models/palette` to preserve the original GLB-relative texture paths.
+The original packs remain preserved under `ASSET_LIBRARY/SourcePacks`. Runtime references point at the imported Unity assets in `Assets/NeonCity/Art/Models`; the original source packs are not copied or rewritten by generation.
 
-## Runtime placement
+## Assignment
 
-- Building model selection is deterministic by district, height class and generator variant index.
-- Imported renderer bounds define the building footprint and ground alignment.
-- The model keeps its authored proportions and is uniformly scaled to fit the lot footprint. Its source-authored height controls the visible silhouette.
-- Building collision is a separate, invisible combined mesh based on the imported model bounds. It is not rendered as a proxy building.
-- Trees and supported street props are spawned from imported models. No procedural box fallback is generated.
-- Missing visual models are skipped with a one-time warning rather than fabricated from primitive boxes.
+`NeonCitySourceAssetSetup` is editor-only import/setup tooling. It assigns the curated building, house, tree, vehicle and prop prefabs to `DefaultWorldConfig` after Unity has imported the models. It is not part of the world-generation runtime.
 
-## Unsupported procedural prop types
+The runtime generator uses the same `WorldConfig` references for every generated chunk. A chunk is not an asset or prefab: `ChunkGenerator` creates deterministic data from (seed, chunkX, chunkZ), and `ChunkBuilder` creates meshes and visual instances in the running Player.
 
-The current source library has no matching model for `PhoneBox`, `Fountain` or `TrafficLight`. These three decorative prop kinds are intentionally omitted by this pass. They are not replaced with primitive geometry.
+## Model placement and LOD
 
-## HLOD / distance quality
+- Buildings are positioned from imported renderer bounds and the generated lot footprint.
+- Trees, street furniture and vehicles are selected from the imported model arrays.
+- Reusable static meshes are combined into spatial batches where the prefab hierarchy permits it.
+- Distant buildings currently use their imported source model. Authored LOD variants are not yet mapped into runtime LODGroups.
 
-The previous generated box HLOD for buildings, trees and props was removed because it represented the city with substitute box geometry. This pass does not yet bind the source pack's separate LOD GLB variants into runtime LODGroups. Distant buildings therefore use their imported source model until a real authored LOD mapping is added and validated. No performance claim is made for this change.
+No substitute box buildings or box trees should be introduced as a permanent fallback. Missing source models should be reported explicitly rather than silently replaced with primitive geometry.
 
-## Import and validation
+## Validation still required
 
-The project pins Unity glTFast `com.unity.cloud.gltfast` 6.21.0 for GLB import. FBX palettes are attached to imported materials through an Editor `AssetPostprocessor` and converted to URP Lit materials. Palette textures use point filtering.
-
-District overrides use Suburb Street props in the Suburban district and the dumpster model in Industrial; all other districts inherit the shared City Street Props set unless a matching source model is absent.
-
-Editor commands:
-- `Neon City > Configure Source Art` binds the imported model references to `DefaultWorldConfig.asset`.
-- `Neon City > Validate Source Art` checks the required model and palette imports.
-- `Neon City > Reimport Source Models and Palette Materials` reimports the FBX models after palette texture changes.
-
-## Cleanup performed
-
-The stale `Assets/NeonCity/BakedCity/Content` tree was removed. It contained 7,852 tracked generated chunk/prefab/mesh files but no current manifest in `DefaultWorldConfig`. The stale nine-entry `NeonCity Baked Chunks` Addressables group was cleared. The next Editor Bake must create a fresh manifest/content set from the configured source models.
-
-## Verification status
-
-Git tree and source mapping were statically inspected. Unity package resolution, FBX/GLB import, material appearance, model bounds, new Bake output, Addressables build, PlayMode and runtime LOD behaviour have not yet been executed. Keep this branch out of main until those gates pass.
+Unity must import the FBX/GLB assets without missing importer dependencies. Verify material/palette appearance, front orientation, pivot/bounds and scale in the running scene. Then profile chunk creation and destruction on a low-end Android device. No performance gain is claimed until measured.

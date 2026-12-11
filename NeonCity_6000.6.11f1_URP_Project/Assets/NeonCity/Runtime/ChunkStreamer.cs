@@ -3,16 +3,14 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Profiling;
-using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.AsyncOperations;
 using static NeonCity.WorldMath;
 using Debug = UnityEngine.Debug;
 
 namespace NeonCity
 {
     /// <summary>
-    /// Loads pre-baked chunk prefabs around the target. No procedural geometry is generated at runtime.
-    /// Each chunk is an independent Addressables instance and releases its dependencies when unloaded.
+    /// Generates deterministic chunks from WorldConfig.seed around the target.
+    /// Geometry is built progressively at runtime; distant chunks are destroyed.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ChunkStreamer : MonoBehaviour
@@ -23,8 +21,8 @@ namespace NeonCity
             new ProfilerMarker("GBC.ChunkStreamer.UnloadScan");
         static readonly ProfilerMarker CandidateSelectionMarker =
             new ProfilerMarker("GBC.ChunkStreamer.SelectCandidate");
-        static readonly ProfilerMarker StartLoadMarker =
-            new ProfilerMarker("GBC.ChunkStreamer.StartAddressablesInstantiate");
+        static readonly ProfilerMarker GenerateChunkStepMarker =
+            new ProfilerMarker("GBC.ChunkStreamer.GenerateChunkStep");
 
         const int MaxUnloadChecksPerFrame = 32;
         const float TeleportDisplacement = CH * 0.75f;
@@ -32,20 +30,16 @@ namespace NeonCity
         public WorldConfig config;
         public Transform target;
 
-        [Tooltip("Load the start area from the baked manifest after the scene starts.")]
+        [Tooltip("Generate the initial area around the target when the scene starts.")]
         public bool preloadAtStart = true;
 
         public event Action<ChunkView> ChunkLoaded;
         public event Action<ChunkView> ChunkUnloaded;
 
         readonly Dictionary<Vector2Int, ChunkView> chunks = new Dictionary<Vector2Int, ChunkView>();
-        readonly Dictionary<Vector2Int, AsyncOperationHandle<GameObject>> handles =
-            new Dictionary<Vector2Int, AsyncOperationHandle<GameObject>>();
         readonly List<Vector2Int> unloadCandidates = new List<Vector2Int>(32);
         int unloadCandidateIndex;
 
-        AsyncOperationHandle<GameObject> pendingHandle;
-        bool hasPendingHandle;
         bool initialized;
         bool busy;
         bool preloading;
@@ -79,7 +73,7 @@ namespace NeonCity
 
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
-        public int ActiveSeed => config != null && config.bakedCity != null ? config.bakedCity.seed : 0;
+        public int ActiveSeed => config != null ? config.seed : 0;
         public float ChunkSize => CH;
 
         public Vector3 WorldPosition(float x, float z)
@@ -93,7 +87,7 @@ namespace NeonCity
             return transform.TransformPoint(new Vector3(x, groundHeight, z));
         }
 
-        /// <summary>Resolves the baked district for a world-space position.</summary>
+        /// <summary>Resolves the generated district for a world-space position.</summary>
         public bool TryGetDistrictAt(Vector3 worldPosition, out DistrictType district)
         {
             Vector3 local = transform.InverseTransformPoint(worldPosition);
@@ -116,7 +110,7 @@ namespace NeonCity
                    view.TryGetDistrict(localX, localZ, out district);
         }
 
-        /// <summary>Resolves the baked road surface under a world-space position.</summary>
+        /// <summary>Resolves the generated road surface under a world-space position.</summary>
         public bool TryGetRoadAt(
             Vector3 worldPosition,
             out RoadLine road,
@@ -127,7 +121,7 @@ namespace NeonCity
         }
 
         /// <summary>
-        /// Resolves a road from the loaded chunk's baked road graph.
+        /// Resolves a road from the loaded chunk's generated road graph.
         /// lateralOffset is signed from the road centre line (X for vertical roads, Z for horizontal roads).
         /// </summary>
         public bool TryGetRoadAtLocal(
@@ -336,35 +330,6 @@ namespace NeonCity
                 return;
             }
 
-            if (config.bakedCity == null)
-            {
-                Debug.LogError(
-                    "ChunkStreamer: WorldConfig has no BakedCityManifest assigned. " +
-                    "Assign a valid baked manifest before starting gameplay.",
-                    this);
-                enabled = false;
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(config.bakedCity.buildId))
-            {
-                Debug.LogError(
-                    "ChunkStreamer: the assigned BakedCityManifest has no build ID. Bake the city again before starting gameplay.",
-                    config.bakedCity);
-                enabled = false;
-                return;
-            }
-
-            if (!config.bakedCity.MatchesConfig(config, out string manifestError))
-            {
-                Debug.LogError(
-                    "ChunkStreamer: the assigned BakedCityManifest does not match WorldConfig or is invalid: " +
-                    manifestError,
-                    config.bakedCity);
-                enabled = false;
-                return;
-            }
-
             if ((transform.lossyScale - Vector3.one).sqrMagnitude > 0.0001f)
             {
                 Debug.LogError(
@@ -374,10 +339,9 @@ namespace NeonCity
                 return;
             }
 
-
             loadRadius = Mathf.Clamp(config.loadRadius, 1, 4);
             unloadRadius = Mathf.Clamp(config.unloadRadius, loadRadius + 1, 6);
-            NoiseUtil.Seed = config.bakedCity.seed;
+            NoiseUtil.Seed = config.seed;
             initialized = true;
         }
 
@@ -450,7 +414,7 @@ namespace NeonCity
 
             // Keep the default one-ring prefetch inexpensive. Projects that allow two
             // rings can expand the look-ahead only when the vehicle is moving fast
-            // enough to cross a chunk before the next Addressables load completes.
+            // enough to cross a chunk before the next chunk generation completes.
             int prefetchRings = movingFast && directionalPrefetchRings > 0 ? 1 : 0;
             if (prefetchRings > 0 && directionalPrefetchRings > 1 &&
                 planarSpeed >= prefetchSpeedThreshold * 1.75f)
@@ -518,7 +482,6 @@ namespace NeonCity
             Vector2Int best = default;
             int bestDistance = int.MaxValue;
             float bestScore = float.MaxValue;
-            string bestAddress = null;
             int scanRadius = Mathf.Min(loadRadius + prefetchRings, unloadRadius);
 
             using (CandidateSelectionMarker.Auto())
@@ -540,8 +503,7 @@ namespace NeonCity
                             continue;
 
                         Vector2Int candidate = new Vector2Int(center.x + dx, center.y + dz);
-                        if (chunks.ContainsKey(candidate) ||
-                            !config.bakedCity.TryGetAddress(candidate.x, candidate.y, out string address))
+                        if (chunks.ContainsKey(candidate))
                             continue;
 
                         int distance = dx * dx + dz * dz;
@@ -557,129 +519,156 @@ namespace NeonCity
                             bestScore = score;
                             bestDistance = distance;
                             best = candidate;
-                            bestAddress = address;
                         }
                     }
                 }
             }
 
             if (bestDistance != int.MaxValue)
-                StartCoroutine(LoadRoutine(best, bestAddress));
+                StartCoroutine(LoadRoutine(best));
         }
 
         IEnumerator PreloadRoutine()
         {
             Transform preloadTarget = target;
-            Vector2Int center = ChunkAt(preloadTarget.position);
-
-            for (int ring = 0; ring <= loadRadius; ring++)
+            if (preloadTarget == null)
             {
-                for (int dx = -ring; dx <= ring; dx++)
+                preloading = false;
+                yield break;
+            }
+
+            Vector2Int center = ChunkAt(preloadTarget.position);
+            try
+            {
+                for (int ring = 0; ring <= loadRadius; ring++)
                 {
-                    for (int dz = -ring; dz <= ring; dz++)
+                    for (int dx = -ring; dx <= ring; dx++)
                     {
-                        if (target == null || target != preloadTarget)
+                        for (int dz = -ring; dz <= ring; dz++)
                         {
-                            preloading = false;
-                            needsSchedule = true;
-                            yield break;
+                            if (target == null || target != preloadTarget)
+                                yield break;
+
+                            if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
+                                continue;
+
+                            Vector2Int coordinate = new Vector2Int(center.x + dx, center.y + dz);
+                            if (chunks.ContainsKey(coordinate))
+                                continue;
+
+                            yield return StartCoroutine(LoadRoutine(coordinate));
                         }
-
-                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
-                            continue;
-
-                        Vector2Int coordinate = new Vector2Int(center.x + dx, center.y + dz);
-                        if (chunks.ContainsKey(coordinate) ||
-                            !config.bakedCity.TryGetAddress(coordinate.x, coordinate.y, out string address))
-                            continue;
-
-                        yield return StartCoroutine(LoadRoutine(coordinate, address));
                     }
                 }
             }
-
-            preloading = false;
-            needsSchedule = true;
+            finally
+            {
+                preloading = false;
+                needsSchedule = true;
+            }
         }
 
-        IEnumerator LoadRoutine(Vector2Int coordinate, string address)
+        IEnumerator LoadRoutine(Vector2Int coordinate)
         {
-            busy = true;
-            using (StartLoadMarker.Auto())
-                pendingHandle = Addressables.InstantiateAsync(address, transform, false, false);
-            hasPendingHandle = true;
-
-            yield return pendingHandle;
-
-            AsyncOperationHandle<GameObject> completedHandle = pendingHandle;
-            pendingHandle = default;
-            hasPendingHandle = false;
-
-            if (completedHandle.Status != AsyncOperationStatus.Succeeded ||
-                completedHandle.Result == null)
-            {
-                Exception exception = completedHandle.OperationException;
-                ReleaseHandle(completedHandle);
-                if (exception != null)
-                    Debug.LogException(exception, this);
-                else
-                    Debug.LogError("ChunkStreamer: failed to load chunk " + coordinate + " (" + address + ").", this);
-
-                busy = false;
-                ScheduleLoadRetry();
+            if (busy || chunks.ContainsKey(coordinate))
                 yield break;
-            }
 
-            if (!StillNeeded(coordinate))
+            busy = true;
+            GameObject chunkRoot = null;
+            bool committed = false;
+            try
             {
-                ReleaseHandle(completedHandle);
+                NoiseUtil.Seed = ActiveSeed;
+                chunkRoot = new GameObject("Chunk " + coordinate.x + ", " + coordinate.y);
+                chunkRoot.transform.SetParent(transform, false);
+
+                ChunkView view = chunkRoot.AddComponent<ChunkView>();
+                view.cx = coordinate.x;
+                view.cz = coordinate.y;
+                view.contentHash = Hash128.Compute(
+                    ActiveSeed.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                    coordinate.x.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                    coordinate.y.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToString();
+
+                ChunkData data = new ChunkData(coordinate.x, coordinate.y, ActiveSeed);
+                IEnumerator generation = new ChunkGenerator(data).Run();
+                object step;
+                Exception generationError;
+                while (MoveNextSafely(generation, out step, out generationError))
+                    yield return step;
+
+                if (generationError != null)
+                {
+                    Debug.LogException(generationError, this);
+                    ScheduleLoadRetry();
+                    yield break;
+                }
+
+                if (!StillNeeded(coordinate))
+                    yield break;
+
+                view.roadSegments = data.roads.ToArray();
+                view.shops = data.shops.ToArray();
+
+                IEnumerator build = new ChunkBuilder(config).Build(data, view);
+                Exception buildError;
+                while (MoveNextSafely(build, out step, out buildError))
+                    yield return step;
+
+                if (buildError != null)
+                {
+                    Debug.LogException(buildError, this);
+                    ScheduleLoadRetry();
+                    yield break;
+                }
+
+                if (!view.TryValidate(coordinate.x, coordinate.y, out string chunkError))
+                {
+                    Debug.LogError(
+                        "ChunkStreamer: generated chunk " + coordinate +
+                        " failed validation: " + chunkError,
+                        view);
+                    ScheduleLoadRetry();
+                    yield break;
+                }
+
+                if (!StillNeeded(coordinate))
+                    yield break;
+
+                hasLoadRetry = false;
+                retryDelay = InitialRetryDelay;
+                chunks.Add(coordinate, view);
+                committed = true;
+                RaiseLoaded(view);
+            }
+            finally
+            {
+                if (!committed && chunkRoot != null)
+                    Destroy(chunkRoot);
+
                 busy = false;
                 needsSchedule = true;
-                yield break;
             }
+        }
 
-            ChunkView view = completedHandle.Result.GetComponent<ChunkView>();
-            if (view == null)
+        static bool MoveNextSafely(IEnumerator routine, out object current, out Exception error)
+        {
+            try
             {
-                Debug.LogError("Chunk prefab has no ChunkView: " + address, completedHandle.Result);
-                ReleaseHandle(completedHandle);
-                busy = false;
-                ScheduleLoadRetry();
-                yield break;
+                using (GenerateChunkStepMarker.Auto())
+                {
+                    bool hasNext = routine.MoveNext();
+                    current = hasNext ? routine.Current : null;
+                    error = null;
+                    return hasNext;
+                }
             }
-
-            if (!config.bakedCity.TryGetChunk(coordinate.x, coordinate.y, out BakedChunkEntry manifestEntry) ||
-                !string.Equals(view.contentHash, manifestEntry.contentHash, StringComparison.Ordinal))
+            catch (Exception exception)
             {
-                Debug.LogError(
-                    "ChunkStreamer: loaded prefab content hash does not match the baked manifest for chunk " +
-                    coordinate + " (" + address + ").",
-                    view);
-                ReleaseHandle(completedHandle);
-                busy = false;
-                enabled = false;
-                yield break;
+                current = null;
+                error = exception;
+                return false;
             }
-
-            if (!view.TryValidate(coordinate.x, coordinate.y, out string chunkError))
-            {
-                Debug.LogError(
-                    "ChunkStreamer: loaded prefab for chunk " + coordinate +
-                    " failed road/metadata validation: " + chunkError,
-                    view);
-                ReleaseHandle(completedHandle);
-                busy = false;
-                enabled = false;
-                yield break;
-            }
-
-            hasLoadRetry = false;
-            retryDelay = InitialRetryDelay;
-            chunks[coordinate] = view;
-            handles[coordinate] = completedHandle;
-            RaiseLoaded(view);
-            busy = false;
-            needsSchedule = true;
         }
 
         void ScheduleLoadRetry()
@@ -732,22 +721,18 @@ namespace NeonCity
 
         void UnloadChunk(Vector2Int coordinate)
         {
-            if (chunks.TryGetValue(coordinate, out ChunkView view))
-            {
-                RaiseUnloaded(view);
-                chunks.Remove(coordinate);
-            }
+            if (!chunks.TryGetValue(coordinate, out ChunkView view))
+                return;
 
-            if (handles.TryGetValue(coordinate, out AsyncOperationHandle<GameObject> handle))
-            {
-                handles.Remove(coordinate);
-                ReleaseHandle(handle);
-            }
+            RaiseUnloaded(view);
+            chunks.Remove(coordinate);
+            if (view != null)
+                Destroy(view.gameObject);
         }
 
         bool StillNeeded(Vector2Int coordinate)
         {
-            if (target == null || !config.bakedCity.Contains(coordinate.x, coordinate.y))
+            if (target == null)
                 return false;
 
             Vector2Int center = ChunkAt(target.position);
@@ -775,22 +760,6 @@ namespace NeonCity
             catch (Exception exception) { Debug.LogException(exception, this); }
         }
 
-        static void ReleaseHandle(AsyncOperationHandle<GameObject> handle)
-        {
-            if (!handle.IsValid())
-                return;
-
-            if (handle.Status == AsyncOperationStatus.Succeeded && handle.Result != null)
-                Addressables.ReleaseInstance(handle);
-            else
-                Addressables.Release(handle);
-        }
-
-        static void ReleaseCancelledHandle(AsyncOperationHandle<GameObject> handle)
-        {
-            ReleaseHandle(handle);
-        }
-
         static bool IsFinite(float value)
         {
             return !float.IsNaN(value) && !float.IsInfinity(value);
@@ -799,32 +768,15 @@ namespace NeonCity
         void ReleaseAllLoadedChunks()
         {
             foreach (KeyValuePair<Vector2Int, ChunkView> pair in chunks)
+            {
+                if (pair.Value == null)
+                    continue;
+
                 RaiseUnloaded(pair.Value);
+                Destroy(pair.Value.gameObject);
+            }
 
             chunks.Clear();
-
-            foreach (KeyValuePair<Vector2Int, AsyncOperationHandle<GameObject>> pair in handles)
-                ReleaseHandle(pair.Value);
-
-            handles.Clear();
-        }
-
-        void ReleasePendingHandle()
-        {
-            if (!hasPendingHandle)
-                return;
-
-            AsyncOperationHandle<GameObject> handle = pendingHandle;
-            pendingHandle = default;
-            hasPendingHandle = false;
-
-            if (!handle.IsValid())
-                return;
-
-            if (handle.IsDone)
-                ReleaseHandle(handle);
-            else
-                handle.Completed += ReleaseCancelledHandle;
         }
 
         void OnDisable()
@@ -845,13 +797,11 @@ namespace NeonCity
             hasLoadRetry = false;
             retryAt = 0f;
             retryDelay = InitialRetryDelay;
-            ReleasePendingHandle();
             ReleaseAllLoadedChunks();
         }
 
         void OnDestroy()
         {
-            ReleasePendingHandle();
             ReleaseAllLoadedChunks();
         }
 

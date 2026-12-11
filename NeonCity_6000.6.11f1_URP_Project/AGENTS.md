@@ -1,9 +1,13 @@
-# NeonCity agent instructions
+# NeonCity project instructions
 
-Before touching this Unity project, read:
-1. `Docs/SENIOR_ENGINEERING_REVIEW.md` — mandatory senior engineering audit, priorities, constraints, validation gates and required report format.
-2. `Docs/MOBILE_GENERATION_REPAIR_PLAN.md` — active ordered implementation plan.
+Architecture decision: deterministic, seed-based runtime generation.
 
-Follow both documents exactly. Do not claim DONE without the required evidence. Never push directly to main. Preserve Editor Bake + Addressables runtime streaming. Do not create assets or rewrite architecture unless explicitly requested and justified by measurements.
-
-Every task must end with the point-by-point report defined in section 7 of `Docs/SENIOR_ENGINEERING_REVIEW.md`.
+- Read `Docs/SENIOR_ENGINEERING_REVIEW.md` and `Docs/MOBILE_GENERATION_REPAIR_PLAN.md` before major changes.
+- Work on the branch explicitly requested by the owner. For the current task, that is `main` only.
+- Generate each chunk at runtime from `WorldConfig.seed` and integer chunk coordinates.
+- Keep `ChunkGenerator`, `ChunkBuilder` and `MeshBuilder` in the runtime assembly.
+- Stream generated chunks around the player; unload distant chunks and release their runtime meshes.
+- No Editor Bake, Addressables, baked manifests, generated chunk prefabs, bake cache or finite world bounds.
+- Preserve the imported source models and use them in generated geometry. No permanent box placeholders.
+- Maintain seam consistency, stable IDs and reproducible generation. Save the seed and player/world modifications as gameplay state.
+- Do not claim compile, test, build or device-profile success unless the exact validation ran and passed.

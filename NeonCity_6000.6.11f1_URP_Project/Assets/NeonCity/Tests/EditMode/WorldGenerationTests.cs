@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using System.Reflection;
 using NeonCity;
 using NUnit.Framework;
@@ -218,6 +220,66 @@ namespace NeonCity.Tests
                 Object.DestroyImmediate(gameplayObject);
                 Object.DestroyImmediate(config);
             }
+        }
+
+        [Test]
+        public void ChunkGeneratorIsDeterministicForSeedAndCoordinate()
+        {
+            int previousSeed = NoiseUtil.Seed;
+            try
+            {
+                string first = GenerateChunkSignature(314159, -3, 5);
+                string repeated = GenerateChunkSignature(314159, -3, 5);
+                string otherSeed = GenerateChunkSignature(271828, -3, 5);
+                string otherCoordinate = GenerateChunkSignature(314159, -2, 5);
+
+                Assert.That(first, Is.EqualTo(repeated),
+                    "The same world seed and chunk coordinate must reproduce identical content.");
+                Assert.That(first, Is.Not.EqualTo(otherSeed),
+                    "Changing the world seed must change generated content.");
+                Assert.That(first, Is.Not.EqualTo(otherCoordinate),
+                    "Different chunk coordinates must own different generated content.");
+            }
+            finally
+            {
+                NoiseUtil.Seed = previousSeed;
+            }
+        }
+
+        static string GenerateChunkSignature(int seed, int cx, int cz)
+        {
+            NoiseUtil.Seed = seed;
+            ChunkData data = new ChunkData(cx, cz, seed);
+            IEnumerator generation = new ChunkGenerator(data).Run();
+            while (generation.MoveNext()) { }
+
+            var signature = new StringBuilder(4096);
+            signature.Append(data.roads.Count).Append('|')
+                .Append(data.blocks.Count).Append('|')
+                .Append(data.lots.Count).Append('|')
+                .Append(data.buildings.Count).Append('|')
+                .Append(data.trees.Count).Append('|')
+                .Append(data.props.Count).Append('|')
+                .Append(data.shops.Count).Append('|');
+
+            foreach (RoadLine road in data.roads)
+                signature.Append(road.alongZ).Append(':').Append(road.index).Append(':')
+                    .Append(road.pos.ToString("R")).Append('|');
+            foreach (LotData lot in data.lots)
+                signature.Append((int)lot.type).Append(':').Append(lot.rect.x.ToString("R"))
+                    .Append(':').Append(lot.rect.z.ToString("R")).Append('|');
+            foreach (BuildingData building in data.buildings)
+                signature.Append(building.district).Append(':').Append(building.rect.x.ToString("R"))
+                    .Append(':').Append(building.rect.z.ToString("R")).Append(':')
+                    .Append(building.floors).Append('|');
+            foreach (TreeData tree in data.trees)
+                signature.Append(tree.pos.x.ToString("R")).Append(':')
+                    .Append(tree.pos.z.ToString("R")).Append(':').Append(tree.species).Append('|');
+            foreach (PropData prop in data.props)
+                signature.Append((int)prop.kind).Append(':').Append(prop.pos.x.ToString("R"))
+                    .Append(':').Append(prop.pos.z.ToString("R")).Append('|');
+
+            return Hash128.Compute(signature.ToString()).ToString();
         }
 
         static void SetBackingField<T>(object instance, string propertyName, T value)

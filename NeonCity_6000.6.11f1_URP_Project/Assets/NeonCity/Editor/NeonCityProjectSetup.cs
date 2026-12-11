@@ -67,7 +67,6 @@ namespace NeonCity.Editor
                 {
                     config = ScriptableObject.CreateInstance<WorldConfig>();
                     config.seed = 314159;
-                    config.chunkBudgetMs = 2f;
                     config.loadRadius = 1;
                     config.unloadRadius = 2;
                     config.uvScale = .1f;
@@ -273,7 +272,7 @@ namespace NeonCity.Editor
                 GameObject worldObject = new GameObject("Neon City World");
                 ChunkStreamer streamer = worldObject.AddComponent<ChunkStreamer>();
                 streamer.config = config;
-                streamer.preloadAtStart = true;
+                streamer.preloadAtStart = false;
 
                 GameObject cameraObject = new GameObject("Explorer Camera");
                 cameraObject.tag = "MainCamera";
@@ -298,7 +297,6 @@ namespace NeonCity.Editor
                 explorer.lookSensitivity = 2.2f;
                 explorer.showHud = true;
 
-                streamer.target = cameraObject.transform;
 
                 if (!EditorSceneManager.SaveScene(scene, ScenePath, false))
                     throw new InvalidOperationException("Unity не смог сохранить стартовую сцену: " + ScenePath);

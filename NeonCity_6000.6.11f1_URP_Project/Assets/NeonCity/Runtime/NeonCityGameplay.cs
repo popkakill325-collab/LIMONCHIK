@@ -356,41 +356,15 @@ namespace NeonCity
             startupRoutine = StartCoroutine(StartGameplay());
         }
 
-        static bool TryResolveStartPose(
-            BakedCityManifest manifest,
-            out float x,
-            out float z,
-            out float yaw)
+        static bool TryResolveStartPose(out float x, out float z, out float yaw)
         {
-            x = 0f;
-            z = 0f;
-            yaw = 0f;
-
-            if (manifest == null || !manifest.Contains(0, 0))
-                return false;
-
-            int xSpan = manifest.maxChunkX - manifest.minChunkX;
-            int zSpan = manifest.maxChunkZ - manifest.minChunkZ;
-            bool alongX = xSpan >= zSpan;
-
-            if (alongX)
-            {
-                bool forwardPositive = manifest.maxChunkX >= -manifest.minChunkX;
-                x = LnX(0) + Rw(0) + 14f;
-                z = LnZ(0) + (forwardPositive ? -LANE : LANE);
-                yaw = forwardPositive ? 90f : 270f;
-            }
-            else
-            {
-                bool forwardPositive = manifest.maxChunkZ >= -manifest.minChunkZ;
-                x = LnX(0) + (forwardPositive ? LANE : -LANE);
-                z = LnZ(0) + Rw(0) + 14f;
-                yaw = forwardPositive ? 0f : 180f;
-            }
-
-            return manifest.Contains(
-                Mathf.FloorToInt(x / CH),
-                Mathf.FloorToInt(z / CH));
+            // Fixed eastbound lane on the origin chunk. The streamer generates this
+            // chunk on demand, so every seed has a playable deterministic start.
+            x = LnX(0) + Rw(0) + 14f;
+            z = LnZ(0) - LANE;
+            yaw = 90f;
+            return !float.IsNaN(x) && !float.IsInfinity(x) &&
+                   !float.IsNaN(z) && !float.IsInfinity(z);
         }
 
         IEnumerator StartGameplay()
@@ -399,25 +373,24 @@ namespace NeonCity
             yield return null;
 
             if (streamer == null || !streamer.enabled || streamer.config == null ||
-                streamer.config.bakedCity == null || config == null || config.carPrefab == null)
+                config == null || config.carPrefab == null)
             {
                 Debug.LogError(
-                    "[NeonCity] Gameplay startup aborted: streamer, baked manifest, config or player car prefab is unavailable.",
+                    "[NeonCity] Gameplay startup aborted: streamer, world config or player car prefab is unavailable.",
                     this);
                 startupRoutine = null;
                 yield break;
             }
 
-            // Place the player on the longest baked highway axis and point toward the larger runway.
-            // This also keeps small validation regions playable without spawning outside their bounds.
+            // Spawn at the same origin-road position for every run. World geometry is
+            // generated from the configured seed as the spawn anchor requests its chunk.
             if (!TryResolveStartPose(
-                    streamer.config.bakedCity,
                     out float x,
                     out float z,
                     out float startYaw))
             {
                 Debug.LogError(
-                    "[NeonCity] The baked manifest must contain chunk (0, 0) and the resolved spawn chunk.",
+                    "[NeonCity] The deterministic spawn position could not be resolved.",
                     this);
                 startupRoutine = null;
                 yield break;

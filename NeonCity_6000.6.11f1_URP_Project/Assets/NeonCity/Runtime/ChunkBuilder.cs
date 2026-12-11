@@ -590,7 +590,7 @@ namespace NeonCity
 
                         if (mesh.vertexCount == 0)
                         {
-                            Object.DestroyImmediate(mesh);
+                            Object.Destroy(mesh);
                             continue;
                         }
 

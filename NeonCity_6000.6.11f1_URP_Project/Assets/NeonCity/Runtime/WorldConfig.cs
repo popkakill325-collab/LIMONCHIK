@@ -38,19 +38,10 @@ namespace NeonCity
     public sealed class WorldConfig : ScriptableObject
     {
         [Header("Мир")]
-        [Tooltip("Set to 0 to generate a new seed on the next Bake. The resolved seed is written back here and into the manifest.")]
+        [Tooltip("World seed. The same seed and chunk coordinates always generate the same city content.")]
         public int seed = 314159;
 
-        [Header("Bake region (inclusive chunk coordinates)")]
-        public int minChunkX = -7;
-        public int maxChunkX = 7;
-        public int minChunkZ = -7;
-        public int maxChunkZ = 7;
-
-        [Tooltip("Целевой бюджет работы интерактивного Editor Bake на один Editor update, мс. Отдельный шаг генерации может превысить бюджет; CI выполняет Bake синхронно.")]
-        [Range(0.1f, 10f)]
-        public float chunkBudgetMs = 2f;
-
+        [Header("Runtime streaming")]
         [Range(1, 4)]
         public int loadRadius = 1;
 
@@ -62,10 +53,6 @@ namespace NeonCity
         public float uvScale = .5f;
 
         public bool terrainCollider = true;
-
-        [Header("Запечённый город")]
-        [Tooltip("Manifest готовых Addressables-чанков. Создаётся командой Neon City > Bake City.")]
-        public BakedCityManifest bakedCity;
 
         [Header("Материалы классов дорог")]
         public Material localRoadMaterial;
@@ -185,10 +172,6 @@ namespace NeonCity
 
         void OnValidate()
         {
-            if (float.IsNaN(chunkBudgetMs) || float.IsInfinity(chunkBudgetMs))
-                chunkBudgetMs = 2f;
-
-            chunkBudgetMs = Mathf.Clamp(chunkBudgetMs, .1f, 10f);
             loadRadius = Mathf.Clamp(loadRadius, 1, 4);
             unloadRadius = Mathf.Clamp(unloadRadius, loadRadius + 1, 6);
 
@@ -198,42 +181,6 @@ namespace NeonCity
             uvScale = Mathf.Clamp(uvScale, .001f, 10f);
 
 
-        }
-
-        public bool TryGetBakeChunkCount(out int count, out string error)
-        {
-            return TryGetBakeChunkCount(
-                minChunkX, maxChunkX, minChunkZ, maxChunkZ, out count, out error);
-        }
-
-        public static bool TryGetBakeChunkCount(
-            int minX, int maxX, int minZ, int maxZ, out int count, out string error)
-        {
-            count = 0;
-            if (minX < -4096 || minX > 4096 || maxX < -4096 || maxX > 4096 ||
-                minZ < -4096 || minZ > 4096 || maxZ < -4096 || maxZ > 4096)
-            {
-                error = "Bake bounds must stay within chunk coordinates -4096..4096.";
-                return false;
-            }
-
-            if (maxX < minX || maxZ < minZ)
-            {
-                error = "Bake bounds are inverted.";
-                return false;
-            }
-
-            long width = (long)maxX - minX + 1L;
-            long depth = (long)maxZ - minZ + 1L;
-            if (width > 4096L || depth > 4096L || width > 4096L / depth)
-            {
-                error = "Bake region exceeds the supported 4096-chunk limit.";
-                return false;
-            }
-
-            count = (int)(width * depth);
-            error = null;
-            return true;
         }
 
         static Material Make(string key, Color color)

@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NeonCity
 {
     /// <summary>
-    /// Runtime handle for a baked chunk. Geometry and materials are persistent prefab assets;
-    /// only the small road graph is retained as gameplay metadata.
+    /// Runtime handle for a generated chunk. It owns generated meshes and retains road, shop and district metadata.
     /// </summary>
     public sealed class ChunkView : MonoBehaviour
     {
@@ -28,13 +27,13 @@ namespace NeonCity
             if (cx != expectedCx || cz != expectedCz)
             {
                 error = "ChunkView coordinates (" + cx + ", " + cz +
-                        ") do not match the manifest coordinate (" + expectedCx + ", " + expectedCz + ").";
+                        ") do not match the requested coordinate (" + expectedCx + ", " + expectedCz + ").";
                 return false;
             }
 
             if (string.IsNullOrWhiteSpace(contentHash))
             {
-                error = "Baked chunk has no content hash.";
+                error = "Generated chunk has no deterministic content hash.";
                 return false;
             }
 
@@ -97,7 +96,7 @@ namespace NeonCity
 
             if (districtBlocks == null || districtBlocks.Length != 4)
             {
-                error = "Expected four district blocks in baked gameplay metadata.";
+                error = "Expected four generated district blocks.";
                 return false;
             }
 
@@ -217,7 +216,7 @@ namespace NeonCity
 
         void OnDestroy()
         {
-            // Baked prefabs have no transient meshes in this list. Legacy-built chunks can own them.
+            // Generated chunks own these transient meshes; release them with the chunk root.
             foreach (Mesh mesh in meshes)
                 if (mesh != null) Destroy(mesh);
 
