@@ -17,7 +17,7 @@ namespace NeonCity.Editor
         const string ConfigPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
         const string ModelRoot = "Assets/NeonCity/Art/Models/";
         const string CatalogMarker = "Library/NeonCitySourceArtCatalog.version";
-        const int CatalogVersion = 4;
+        const int CatalogVersion = 5;
 
         static bool configuring;
 
@@ -81,7 +81,11 @@ namespace NeonCity.Editor
                            File.ReadAllText(markerPath).Trim() == CatalogVersion.ToString() &&
                            File.Exists(requiredModel) &&
                            File.Exists(Path.Combine(AbsoluteModelRoot, "Vehicles/Sedan.fbx")) &&
-                           File.Exists(Path.Combine(AbsoluteModelRoot, "Vegetation/_bush_1.fbx"));
+                           File.Exists(Path.Combine(AbsoluteModelRoot, "Vegetation/_bush_1.fbx")) &&
+                           File.Exists(Path.Combine(AbsoluteModelRoot, "StoreSimulator/SSK_Wall_2m.fbx")) &&
+                           File.Exists(Path.Combine(AbsoluteModelRoot, "RealisticCars/NormalCar1.fbx")) &&
+                           File.Exists(Path.Combine(AbsoluteModelRoot, "EverythingLibrary/EverythingLibrary_Furnishings_001.fbx")) &&
+                           File.Exists(Path.Combine(AbsoluteModelRoot, "Construction/Bolts.fbx"));
 
             if (current)
                 return false;
@@ -139,23 +143,29 @@ namespace NeonCity.Editor
                 Path.GetFileName(file).StartsWith("KSK_Palette", StringComparison.OrdinalIgnoreCase) &&
                 file.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
 
+            // Import the complete construction catalogue, not a hand-picked subset.
+            // Source filenames are unique within this pack; keep the original filenames.
             string constructionRoot = Path.Combine(sourceRoot, "Low Poly Construction/Low Poly Construction");
-            string[] constructionModels =
-            {
-                "Barrel A.fbx", "Barrel B.fbx",
-                "Barrier A.fbx", "Barrier B.fbx", "Barrier C.fbx", "Barrier D.fbx",
-                "Bin.fbx", "Box A.fbx", "Box B.fbx", "Box C.fbx",
-                "Cement Mixer.fbx", "Cone A.fbx", "Cone B.fbx", "Container.fbx",
-                "Crane.fbx", "Fence A.fbx", "Fence B.fbx", "Fence Gate .fbx",
-                "Fuel Tank.fbx", "Gas Tank A.fbx", "Gas Tanks B.fbx",
-                "Ladder A.fbx", "Ladder B.fbx", "Ladder C.fbx",
-                "Pallet.fbx", "Pipe A.fbx", "Pipe B.fbx",
-                "Scaffolding A.fbx", "Scaffolding B.fbx",
-                "Skip.fbx", "Spool A.fbx", "Spool B.fbx",
-                "Wheelbarrow.fbx", "Work Light A.fbx", "Work Light B.fbx"
-            };
-            for (int i = 0; i < constructionModels.Length; i++)
-                CopyFile(Path.Combine(constructionRoot, constructionModels[i]), "Construction/" + constructionModels[i]);
+            CopyFlat(constructionRoot, "Construction",
+                file => file.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase));
+
+            // Complete the source library: retail interiors/props, the realistic vehicle
+            // set and the furniture source were present in ASSET_LIBRARY but never imported.
+            string storeSimulatorRoot = Path.Combine(sourceRoot,
+                "Store-Simulator-Lite-44-Models-All-Formats-v1.0.1");
+            CopyFlat(Path.Combine(storeSimulatorRoot, "FBX"), "StoreSimulator",
+                file => file.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase));
+            CopyFlat(storeSimulatorRoot, "StoreSimulator/Textures",
+                file => string.Equals(Path.GetFileName(file), "SSK_Atlas.png", StringComparison.OrdinalIgnoreCase));
+
+            string realisticCarsRoot = Path.Combine(sourceRoot,
+                "Realistic Car Pack - Nov 2018/Realistic Car Pack - Nov 2018/FBX");
+            CopyFlat(realisticCarsRoot, "RealisticCars",
+                file => file.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase));
+
+            string furnishingsRoot = Path.Combine(sourceRoot, "EverythingLibrary_Furnishings_001");
+            CopyFlat(furnishingsRoot, "EverythingLibrary",
+                file => file.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase));
 
             Directory.CreateDirectory(Path.GetDirectoryName(markerPath));
             File.WriteAllText(markerPath, CatalogVersion.ToString());
@@ -912,7 +922,7 @@ namespace NeonCity.Editor
 
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             importer.importCameras = false;
-            importer.importLights = false;
+            importer.importLights = true;
         }
 
         void OnPreprocessTexture()
@@ -970,6 +980,10 @@ namespace NeonCity.Editor
             else if (modelPath.Contains("/Vegetation/"))
             {
                 palettePath = ModelRoot + "Vegetation/Textures/Ekfs_bush_map.png";
+            }
+            else if (modelPath.Contains("/StoreSimulator/"))
+            {
+                palettePath = ModelRoot + "StoreSimulator/Textures/SSK_Atlas.png";
             }
             else if (modelPath.Contains("/KSKAlley/"))
             {
