@@ -194,6 +194,50 @@ namespace NeonCity.Tests
             Assert.That(error, Does.Contain("4096-chunk limit"));
         }
 
+        [Test]
+        public void ManifestMustMatchWorldConfigBoundsAndSeed()
+        {
+            WorldConfig config = ScriptableObject.CreateInstance<WorldConfig>();
+            try
+            {
+                config.seed = manifest.seed;
+                config.minChunkX = manifest.minChunkX;
+                config.maxChunkX = manifest.maxChunkX;
+                config.minChunkZ = manifest.minChunkZ;
+                config.maxChunkZ = manifest.maxChunkZ;
+
+                Assert.That(manifest.MatchesConfig(config, out string error), Is.True, error);
+
+                config.minChunkX--;
+                Assert.That(manifest.MatchesConfig(config, out error), Is.False);
+                Assert.That(error, Does.Contain("bounds"));
+                config.minChunkX = manifest.minChunkX;
+
+                config.maxChunkX++;
+                Assert.That(manifest.MatchesConfig(config, out error), Is.False);
+                Assert.That(error, Does.Contain("bounds"));
+                config.maxChunkX = manifest.maxChunkX;
+
+                config.minChunkZ--;
+                Assert.That(manifest.MatchesConfig(config, out error), Is.False);
+                Assert.That(error, Does.Contain("bounds"));
+                config.minChunkZ = manifest.minChunkZ;
+
+                config.maxChunkZ++;
+                Assert.That(manifest.MatchesConfig(config, out error), Is.False);
+                Assert.That(error, Does.Contain("bounds"));
+                config.maxChunkZ = manifest.maxChunkZ;
+
+                config.seed++;
+                Assert.That(manifest.MatchesConfig(config, out error), Is.False);
+                Assert.That(error, Does.Contain("seed"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
         static BakedChunkEntry Entry(int x, int z, string address)
         {
             return new BakedChunkEntry
