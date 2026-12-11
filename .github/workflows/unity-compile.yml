@@ -10,8 +10,19 @@ on:
       - work/neoncity-jp-unified
       - fix/world-units-96m
       - work/world-streaming-runtime-integrity-2026-12-06
+      - fix/neoncity-senior-pass-2026-12-09
+      - fix/neoncity-source-assets-2026-12-11
     # Unity CI is expensive: skip documentation, archive and repository-only changes.
     # Any change that can affect compilation, assets, project settings or this workflow still runs validation.
+    paths:
+      - '.github/workflows/unity-compile.yml'
+      - '.gitattributes'
+      - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
+      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
+  pull_request:
+    branches:
+      - main
     paths:
       - '.github/workflows/unity-compile.yml'
       - '.gitattributes'
@@ -33,7 +44,7 @@ jobs:
   compile:
     # Full validation already compiles the project and runs packed PlayMode tests.
     # Avoid starting a second Unity editor/license session for the same push.
-    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-validation]')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-validation]'))
     name: Fast feedback - compile and cache-gated ChunkStreamer PlayMode
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -157,7 +168,7 @@ jobs:
         if: steps.baked-city-cache.outputs.cache-hit != 'true'
         run: |
           echo '::warning::No bake cache matches the current generator/configuration inputs.'
-          echo 'Run this workflow manually once to bake 225 chunks, build Addressables and seed the cache.'
+          echo 'Run full validation to bake the configured region, build Addressables and seed the cache.'
           echo 'No stale bake was used; streamer PlayMode will run automatically on subsequent code pushes.'
 
       - name: Publish fast validation summary
@@ -188,7 +199,7 @@ jobs:
           if-no-files-found: warn
 
   bake-build-playmode:
-    name: Full validation - bake 225 chunks, Addressables, Linux Player, EditMode and PlayMode
+    name: Full validation - configured city bake, Addressables, Linux Player, EditMode and PlayMode
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -244,9 +255,9 @@ jobs:
           rm -f "$marker" "NeonCity_6000.6.11f1_URP_Project/.neoncity-bake-cache-ready"
           if [[ "$BAKE_CACHE_HIT" == "true" ]]; then
             printf 'true' > "$marker"
-            echo "Unity will validate and reuse the compatible 225-chunk bake cache."
+            echo "Unity will validate and reuse the compatible configured-region bake cache."
           else
-            echo "No compatible bake cache; Unity will generate all 225 chunks."
+            echo "No compatible bake cache; Unity will generate the configured region."
           fi
 
       - name: Diagnose restored Addressables chunk group
@@ -403,6 +414,7 @@ jobs:
           path: |
             build/StandaloneLinux64/NeonCity/**
             build/NeonCity-CI-validation.txt
+            NeonCity_6000.6.11f1_URP_Project/Library/NeonCityBakeProfile.csv
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/aa/**
             NeonCity_6000.6.11f1_URP_Project/Library/com.unity.addressables/buildlayout.json
             NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json
@@ -421,8 +433,76 @@ jobs:
         run: |
           {
             echo '## Full validation result'
-            echo "- 225-chunk bake + Addressables + Linux Player: ${BAKE_BUILD_OUTCOME:-unknown}"
+            echo "- Configured-region bake + Addressables + Linux Player: ${BAKE_BUILD_OUTCOME:-unknown}"
             echo "- EditMode regression suite: ${EDITMODE_OUTCOME:-unknown}"
             echo "- Packed Addressables ChunkStreamer PlayMode: ${PLAYMODE_OUTCOME:-unknown}"
             echo "- Compatible baked-city cache before validation: ${BAKE_CACHE_HIT:-false}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-player:
+    name: Android ARM64 Development Player with Profiler
+    needs: bake-build-playmode
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Validate Unity license configuration
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" ]]; then
+            echo "Manual Unity license file secret is present."
+          elif [[ -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
+            echo "Unity account credentials are present; GameCI will attempt personal activation."
+          else
+            echo "::error::Unity license secrets are missing."
+            exit 1
+          fi
+
+      - name: Bake, pack Addressables and build Android ARM64 Development APK
+        id: android-build
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GAME_CI_UNITY_LICENSING_METHOD: personal
+        with:
+          projectPath: NeonCity_6000.6.11f1_URP_Project
+          unityVersion: 6000.6.11f1
+          targetPlatform: Android
+          buildName: NeonCity-Development
+          buildsPath: build
+          buildMethod: NeonCity.Editor.NeonCityCiPipeline.BuildAndroidPlayer
+          containerRegistryImageVersion: 4
+
+      - name: Upload Android Development APK and validation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: neon-city-android-arm64-development
+          path: |
+            build/Android/NeonCity-Development.apk
+            build/Android/NeonCity-ARM64.apk
+            build/Android/NeonCity-Android-validation.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish Android build summary
+        if: always()
+        env:
+          ANDROID_OUTCOME: ${{ steps.android-build.outcome }}
+        run: |
+          {
+            echo '## Android validation result'
+            echo "- ARM64 IL2CPP Development APK (manual Profiler target selection): ${ANDROID_OUTCOME:-unknown}"
+            echo '- A physical low-end device is still required for real CPU/GPU/memory profiling.'
           } >> "$GITHUB_STEP_SUMMARY"

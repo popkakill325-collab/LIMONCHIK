@@ -157,6 +157,47 @@ namespace NeonCity
             return true;
         }
 
+        /// <summary>
+        /// Verifies that this manifest describes exactly the configured world region and seed.
+        /// Editor, runtime and CI must share this contract.
+        /// </summary>
+        public bool MatchesConfig(WorldConfig config, out string error)
+        {
+            if (config == null)
+            {
+                error = "WorldConfig is null.";
+                return false;
+            }
+
+            if (!TryValidate(out error))
+                return false;
+
+            if (!config.TryGetBakeChunkCount(out int expectedChunkCount, out error))
+                return false;
+
+            if (seed != config.seed)
+            {
+                error = "Manifest seed does not match WorldConfig seed.";
+                return false;
+            }
+
+            if (minChunkX != config.minChunkX || maxChunkX != config.maxChunkX ||
+                minChunkZ != config.minChunkZ || maxChunkZ != config.maxChunkZ)
+            {
+                error = "Manifest bounds do not match the configured bake region.";
+                return false;
+            }
+
+            if (chunks.Length != expectedChunkCount)
+            {
+                error = "Manifest chunk count does not match the configured bake region.";
+                return false;
+            }
+
+            error = null;
+            return true;
+        }
+
         public bool Contains(int chunkX, int chunkZ)
         {
             return chunkX >= minChunkX && chunkX <= maxChunkX &&

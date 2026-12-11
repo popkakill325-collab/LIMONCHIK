@@ -244,6 +244,69 @@ namespace NeonCity.Tests
             }
         }
 
+        [Test]
+        public void RoadFMatchesOriginalNearestLineSampling()
+        {
+            int previousSeed = NoiseUtil.Seed;
+            int[] seeds = { 1, 314159, 987654 };
+            try
+            {
+                for (int seedIndex = 0; seedIndex < seeds.Length; seedIndex++)
+                {
+                    NoiseUtil.Seed = seeds[seedIndex];
+                    for (int xIndex = -7; xIndex <= 7; xIndex++)
+                    {
+                        for (int zIndex = -7; zIndex <= 7; zIndex++)
+                        {
+                            float x = xIndex * (WorldMath.S * 0.5f) +
+                                      ((xIndex % 3) - 1) * 0.83f;
+                            float z = zIndex * (WorldMath.S * 0.5f) +
+                                      ((zIndex % 3) - 1) * 1.17f;
+
+                            float expected = OriginalRoadF(x, z);
+                            Assert.That(
+                                WorldMath.RoadF(x, z),
+                                Is.EqualTo(expected),
+                                "RoadF changed at (" + x + ", " + z +
+                                ") for seed " + seeds[seedIndex] + ".");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                NoiseUtil.Seed = previousSeed;
+            }
+        }
+
+        static float OriginalRoadF(float x, float z)
+        {
+            int i = OriginalNearestRoad(x, false);
+            int j = OriginalNearestRoad(z, true);
+            float distance = Mathf.Min(
+                Mathf.Abs(x - WorldMath.LnX(i)) - WorldMath.Rw(i),
+                Mathf.Abs(z - WorldMath.LnZ(j)) - WorldMath.Rw(j));
+            return distance <= 0f ? 1f : distance >= 2f ? 0f : 1f - distance / 2f;
+        }
+
+        static int OriginalNearestRoad(float value, bool alongZ)
+        {
+            int center = Mathf.RoundToInt(value / WorldMath.S);
+            int best = center;
+            float nearest = 1e9f;
+            for (int index = center - 1; index <= center + 1; index++)
+            {
+                float line = alongZ ? WorldMath.LnZ(index) : WorldMath.LnX(index);
+                float distance = Mathf.Abs(line - value);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    best = index;
+                }
+            }
+            return best;
+        }
+
         static void ConfigureValidChunkView(ChunkView view, int cx, int cz)
         {
             view.cx = cx;

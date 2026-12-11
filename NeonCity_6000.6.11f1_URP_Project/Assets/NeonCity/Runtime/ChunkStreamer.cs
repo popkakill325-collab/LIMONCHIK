@@ -87,6 +87,12 @@ namespace NeonCity
             return transform.TransformPoint(new Vector3(x, WorldMath.Ground(x, z), z));
         }
 
+        /// <summary>Transforms a generator-space position using an already evaluated ground height.</summary>
+        public Vector3 WorldPosition(float x, float z, float groundHeight)
+        {
+            return transform.TransformPoint(new Vector3(x, groundHeight, z));
+        }
+
         /// <summary>Resolves the baked district for a world-space position.</summary>
         public bool TryGetDistrictAt(Vector3 worldPosition, out DistrictType district)
         {
@@ -349,21 +355,11 @@ namespace NeonCity
                 return;
             }
 
-            if (config.bakedCity.seed != config.seed)
+            if (!config.bakedCity.MatchesConfig(config, out string manifestError))
             {
                 Debug.LogError(
-                    "ChunkStreamer: WorldConfig seed (" + config.seed +
-                    ") does not match the baked manifest seed (" + config.bakedCity.seed +
-                    "). Bake the city again before starting gameplay.",
-                    config.bakedCity);
-                enabled = false;
-                return;
-            }
-
-            if (!config.bakedCity.TryValidate(out string manifestError))
-            {
-                Debug.LogError(
-                    "ChunkStreamer: the assigned BakedCityManifest is invalid: " + manifestError,
+                    "ChunkStreamer: the assigned BakedCityManifest does not match WorldConfig or is invalid: " +
+                    manifestError,
                     config.bakedCity);
                 enabled = false;
                 return;

@@ -4,14 +4,15 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Profiling;
 using static NeonCity.WorldMath;
 using Object = UnityEngine.Object;
 
 namespace NeonCity
 {
     /// <summary>
-    /// Превращает данные чанка в меши и инстансы префабов.
-    /// При пустых слотах WorldConfig строит законченный low-poly вариант города.
+    /// Создаёт сетку дорог/поверхностей, невидимую коллизию и инстансы импортированных моделей.
+    /// Визуальные здания, деревья и пропсы не имеют процедурного box fallback.
     /// </summary>
     public sealed class ChunkBuilder
     {
@@ -40,15 +41,22 @@ namespace NeonCity
             public PrefabBatchTemplateEntry[] entries;
         }
 
+        static readonly ProfilerMarker BuildBuildingMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.BuildBuilding");
+        static readonly ProfilerMarker BuildPrefabBatchesMarker =
+            new ProfilerMarker("GBC.ChunkBuilder.BuildPrefabBatches");
+
         readonly WorldConfig cfg;
         Dictionary<string, Layer> layers;
-        Dictionary<string, Layer> lodLayers;
         Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>> prefabBatches;
         static readonly Dictionary<GameObject, PrefabBatchTemplate> SharedPrefabBatchTemplates =
             new Dictionary<GameObject, PrefabBatchTemplate>();
         Transform root;
-        Transform lodRoot;
         MeshBuilder buildingCollider;
+        static readonly Dictionary<GameObject, Bounds> PrefabBoundsCache =
+            new Dictionary<GameObject, Bounds>();
+        static readonly HashSet<string> MissingPrefabWarnings =
+            new HashSet<string>(StringComparer.Ordinal);
 
         public ChunkBuilder(WorldConfig config) { cfg = config; }
 
@@ -75,20 +83,6 @@ namespace NeonCity
                 : Surf(kind);
         }
 
-        Layer H(string key, Func<Material> material)
-        {
-            if (!lodLayers.TryGetValue(key, out var layer))
-            {
-                layer = new Layer
-                {
-                    mb = new MeshBuilder { UvScale = cfg.uvScale },
-                    mat = material()
-                };
-                lodLayers[key] = layer;
-            }
-            return layer;
-        }
-
         static void Flat(MeshBuilder mb, float x0, float z0, float x1, float z1, float yOffset)
         {
             Vector3 a = new Vector3(x0, Ground(x0, z0) + yOffset, z0);
@@ -101,7 +95,6 @@ namespace NeonCity
         public IEnumerator Build(ChunkData data, ChunkView view)
         {
             layers = new Dictionary<string, Layer>();
-            lodLayers = new Dictionary<string, Layer>();
             prefabBatches = new Dictionary<Material, Dictionary<Vector2Int, List<PrefabBatchPart>>>();
             buildingCollider = new MeshBuilder();
             root = view.transform;
@@ -130,7 +123,7 @@ namespace NeonCity
             float z1 = z0 + CH;
 
             // 1. Рельеф. Сетка привязана к мировым координатам — границы чанков совпадают.
-            Surf(SurfaceKind.Terrain).mb.Grid(Ground, x0, z0, x1, z1, 4f, 0f);
+            Surf(SurfaceKind.Terrain).mb.GridGround(x0, z0, x1, z1, 4f, 0f);
             yield return null;
 
             // 2. Дороги и разметка.
@@ -144,7 +137,7 @@ namespace NeonCity
             foreach (var block in data.blocks)
             {
                 Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk, block.district)
-                    .mb.Grid(Ground, block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
+                    .mb.GridGround(block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
             }
             yield return null;
 
@@ -162,11 +155,12 @@ namespace NeonCity
             }
             yield return null;
 
-            // 4. Здания. В fallback-режиме фасады получают окна и кровельный кант.
+            // 4. Полноценные импортированные модели зданий.
             int count = 0;
             foreach (var building in data.buildings)
             {
-                BuildBuilding(building);
+                using (BuildBuildingMarker.Auto())
+                    BuildBuilding(building);
                 if (++count % 4 == 0) yield return null;
             }
 
@@ -215,72 +209,11 @@ namespace NeonCity
                 collisionObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
             }
 
-            BuildPrefabBatches(view);
-            BuildHlod(view);
-
+            using (BuildPrefabBatchesMarker.Auto())
+                BuildPrefabBatches(view);
             layers = null;
-            lodLayers = null;
             prefabBatches = null;
-            lodRoot = null;
             buildingCollider = null;
-        }
-
-        void BuildHlod(ChunkView view)
-        {
-            if (lodLayers == null || lodLayers.Count == 0)
-                return;
-
-            lodRoot = new GameObject("LOD1_HLOD").transform;
-            lodRoot.SetParent(root, false);
-
-            var simplifiedRenderers = new List<Renderer>(lodLayers.Count);
-            foreach (var pair in lodLayers)
-            {
-                if (pair.Value.mb.VertexCount == 0) continue;
-
-                Mesh mesh = pair.Value.mb.ToMesh("hlod_" + pair.Key);
-                view.meshes.Add(mesh);
-
-                GameObject go = new GameObject(pair.Key);
-                go.transform.SetParent(lodRoot, false);
-                go.isStatic = true;
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                simplifiedRenderers.Add(go.AddComponent<MeshRenderer>());
-                go.GetComponent<MeshRenderer>().sharedMaterial = pair.Value.mat;
-            }
-
-            if (simplifiedRenderers.Count == 0)
-                return;
-
-            Renderer[] allRenderers = root.GetComponentsInChildren<Renderer>(true);
-            var detailedRenderers = new List<Renderer>(allRenderers.Length);
-            for (int i = 0; i < allRenderers.Length; i++)
-            {
-                Renderer renderer = allRenderers[i];
-                if (renderer == null || renderer.transform.IsChildOf(lodRoot))
-                    continue;
-
-                // Ground, road, sidewalk, lot and marking layers are part of the
-                // persistent city base. They must remain visible while buildings,
-                // trees and street props switch to their distant HLOD representation.
-                string layerName = renderer.gameObject.name;
-                if (layerName.StartsWith("surf_", StringComparison.Ordinal) ||
-                    layerName.StartsWith("road_", StringComparison.Ordinal))
-                    continue;
-
-                detailedRenderers.Add(renderer);
-            }
-
-            LODGroup group = root.gameObject.AddComponent<LODGroup>();
-            group.SetLODs(new[]
-            {
-                new LOD(0.28f, detailedRenderers.ToArray()),
-                new LOD(0.055f, simplifiedRenderers.ToArray()),
-                new LOD(0.008f, Array.Empty<Renderer>())
-            });
-            group.fadeMode = LODFadeMode.None;
-            group.animateCrossFading = false;
-            group.RecalculateBounds();
         }
 
         static int LotSurface(LotType type)
@@ -356,9 +289,9 @@ namespace NeonCity
             float p1 = roadLine.pos + roadLine.halfW;
 
             if (roadLine.alongZ)
-                road.Grid(Ground, p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
+                road.GridGround(p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
             else
-                road.Grid(Ground, roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
+                road.GridGround(roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
 
 
             for (float p = roadLine.from; p < roadLine.to; p += 4f)
@@ -684,848 +617,166 @@ namespace NeonCity
 
         static readonly float[] SideYaw = { 180f, 0f, 270f, 90f };
 
-        bool HasStorefrontPrefab(BuildingData building)
+        static Bounds GetPrefabLocalBounds(GameObject prefab)
         {
-            return building.storefrontSide >= 0 &&
-                   cfg.StorefrontPrefabFor(building.district, building.storefrontType) != null;
+            if (PrefabBoundsCache.TryGetValue(prefab, out Bounds cached))
+                return cached;
+
+            Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+            Matrix4x4 worldToRoot = prefab.transform.worldToLocalMatrix;
+            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool hasBounds = false;
+
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+            {
+                Bounds rendererBounds = renderers[rendererIndex].bounds;
+                Vector3 min = rendererBounds.min;
+                Vector3 max = rendererBounds.max;
+
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 worldCorner = new Vector3(
+                        (corner & 1) == 0 ? min.x : max.x,
+                        (corner & 2) == 0 ? min.y : max.y,
+                        (corner & 4) == 0 ? min.z : max.z);
+                    Vector3 localCorner = worldToRoot.MultiplyPoint3x4(worldCorner);
+
+                    if (hasBounds)
+                        bounds.Encapsulate(localCorner);
+                    else
+                    {
+                        bounds = new Bounds(localCorner, Vector3.zero);
+                        hasBounds = true;
+                    }
+                }
+            }
+
+            if (!hasBounds || bounds.size.x <= 0.001f ||
+                bounds.size.y <= 0.001f || bounds.size.z <= 0.001f)
+                bounds = new Bounds(Vector3.zero, Vector3.one);
+
+            PrefabBoundsCache[prefab] = bounds;
+            return bounds;
+        }
+
+        static void WarnMissingPrefab(string key, string message)
+        {
+            if (MissingPrefabWarnings.Add(key))
+                Debug.LogWarning("[NeonCity] " + message);
         }
 
         void BuildBuilding(BuildingData building)
         {
             Vector2 center = building.rect.Center;
+            bool storefront = building.shop || building.storefrontSide >= 0;
+            GameObject prefab = cfg.BuildingPrefabFor(
+                building.district,
+                building.tall,
+                building.house,
+                storefront,
+                building.colorIdx);
 
-            // One simplified combined collision mesh per chunk; rendering meshes stay separate.
+            if (prefab == null)
+            {
+                WarnMissingPrefab(
+                    "building_" + building.district,
+                    "No imported building model is assigned for district " +
+                    building.district + ". Run Neon City > Configure Source Art.");
+                return;
+            }
+
+            Bounds bounds = GetPrefabLocalBounds(prefab);
+            float yaw = building.storefrontSide >= 0
+                ? SideYaw[building.storefrontSide]
+                : 90f * (building.colorIdx % 4);
+            int quarterTurns = Mathf.RoundToInt(Mathf.Repeat(yaw, 360f) / 90f);
+            bool swapsHorizontalAxes = (quarterTurns & 1) != 0;
+            float modelWidth = swapsHorizontalAxes ? bounds.size.z : bounds.size.x;
+            float modelDepth = swapsHorizontalAxes ? bounds.size.x : bounds.size.z;
+            float scaleX = building.rect.w / modelWidth;
+            float scaleZ = building.rect.d / modelDepth;
+            float uniformScale = Mathf.Min(scaleX, scaleZ);
+
+            if (float.IsNaN(uniformScale) || float.IsInfinity(uniformScale) ||
+                uniformScale <= 0.0001f)
+            {
+                WarnMissingPrefab(
+                    "building_bounds_" + prefab.name,
+                    "Imported building model has invalid bounds: " + prefab.name);
+                return;
+            }
+
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 scale = Vector3.one * uniformScale;
+            Vector3 modelGroundCenter = new Vector3(
+                bounds.center.x,
+                bounds.min.y,
+                bounds.center.z);
+            Vector3 worldGroundCenter = new Vector3(center.x, building.baseY, center.y);
+            Vector3 position = worldGroundCenter -
+                               rotation * Vector3.Scale(modelGroundCenter, scale);
+
+            Spawn(prefab, position, yaw, scale, root);
+
+            // Collision follows the imported silhouette footprint and actual authored
+            // height. This collider is invisible and remains one merged mesh per chunk.
+            float collisionHeight = bounds.size.y * uniformScale;
             buildingCollider.Box(
                 center.x,
-                building.baseY - 0.6f,
+                building.baseY + collisionHeight * 0.5f,
                 center.y,
-                building.rect.w,
-                building.height + 0.6f,
-                building.rect.d);
-
-            // Coarse city silhouette is built independently from near-field geometry.
-            H("buildings_" + building.district,
-                () => cfg.Building(building.tall, 0, building.district)).mb.Box(
-                    center.x,
-                    building.baseY + building.height * 0.5f,
-                    center.y,
-                    building.rect.w,
-                    building.height,
-                    building.rect.d);
-
-            if (building.house)
-            {
-                GameObject housePrefab = cfg.HousePrefabFor(building.district, building.colorIdx);
-                if (housePrefab != null)
-                {
-                    Spawn(
-                        housePrefab,
-                        new Vector3(center.x, building.baseY, center.y),
-                        90f * (building.colorIdx % 4),
-                        housePrefab.transform.localScale,
-                        root);
-                    return;
-                }
-            }
-
-            if (!building.house)
-            {
-                ModularBuilding module = cfg.ModularBuildingFor(
-                    building.district, building.tall, building.colorIdx);
-                if (module != null && module.middle != null)
-                {
-                    for (int floor = 0; floor < building.floors; floor++)
-                    {
-                        float y = building.baseY + floor * FL;
-
-                        if (floor == 0 && HasStorefrontPrefab(building))
-                        {
-                            bool alongX = building.storefrontSide < 2;
-                            Spawn(
-                                cfg.StorefrontPrefabFor(building.district, building.storefrontType),
-                                new Vector3(center.x, y, center.y),
-                                SideYaw[building.storefrontSide],
-                                new Vector3(
-                                    alongX ? building.rect.w : building.rect.d,
-                                    FL,
-                                    alongX ? building.rect.d : building.rect.w),
-                                root);
-                        }
-                        else
-                        {
-                            GameObject floorPrefab = floor == 0 && module.ground != null
-                                ? module.ground
-                                : module.middle;
-
-                            Spawn(
-                                floorPrefab,
-                                new Vector3(center.x, y, center.y),
-                                0f,
-                                new Vector3(building.rect.w, FL, building.rect.d),
-                                root);
-                        }
-                    }
-
-                    if (module.roof != null)
-                    {
-                        Spawn(
-                            module.roof,
-                            new Vector3(center.x, building.baseY + building.height, center.y),
-                            0f,
-                            new Vector3(building.rect.w, 0.2f, building.rect.d),
-                            root);
-                    }
-
-                    if (building.storefrontSide >= 0 && !HasStorefrontPrefab(building))
-                        StorefrontFallback(building);
-
-                    return;
-                }
-            }
-
-            // Процедурный low-poly fallback: корпус, фасадное остекление и кровельный кант.
-            string key = "b_" + building.district + "_" +
-                         (building.tall ? "T" : "L") + building.colorIdx;
-            Layer body = L(
-                key,
-                () => cfg.Building(building.tall, building.colorIdx, building.district));
-            body.mb.Box(
-                center.x,
-                building.baseY - 0.6f,
-                center.y,
-                building.rect.w,
-                building.height + 0.6f,
-                building.rect.d);
-
-            AddBuildingWindows(building);
-            AddRoofEdge(building);
-            AddDistrictRoofDetails(building);
-
-            if (building.house)
-            {
-                L("roof", () => cfg.HouseRoof()).mb.Pyramid(
-                    center.x,
-                    building.baseY + building.height,
-                    center.y,
-                    building.rect.w + 0.4f,
-                    building.rect.d + 0.4f,
-                    1.8f);
-            }
-
-            if (building.storefrontSide >= 0)
-                StorefrontFallback(building);
-        }
-
-        void AddBuildingWindows(BuildingData building)
-        {
-            MeshBuilder windows = L(
-                "building_windows",
-                () => cfg.Flat("building_windows", "#263e56")).mb;
-
-            float windowSpacing;
-            float windowHeight;
-            float windowWidthLimit;
-
-            switch (building.district)
-            {
-                case DistrictType.Downtown:
-                    windowSpacing = 2.1f;
-                    windowHeight = 1.45f;
-                    windowWidthLimit = 1.18f;
-                    break;
-                case DistrictType.Commercial:
-                    windowSpacing = 2.8f;
-                    windowHeight = 1.12f;
-                    windowWidthLimit = 1.24f;
-                    break;
-                case DistrictType.Industrial:
-                    windowSpacing = 4.2f;
-                    windowHeight = .86f;
-                    windowWidthLimit = .92f;
-                    break;
-                case DistrictType.Suburban:
-                    windowSpacing = 3.1f;
-                    windowHeight = .82f;
-                    windowWidthLimit = .94f;
-                    break;
-                default:
-                    windowSpacing = 2.5f;
-                    windowHeight = .76f;
-                    windowWidthLimit = .98f;
-                    break;
-            }
-
-            int countX = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / windowSpacing), 1, 12);
-            int countZ = Mathf.Clamp(Mathf.FloorToInt(building.rect.d / windowSpacing), 1, 12);
-            float stepX = building.rect.w / (countX + 1f);
-            float stepZ = building.rect.d / (countZ + 1f);
-            float widthX = Mathf.Min(windowWidthLimit, stepX * .46f);
-            float widthZ = Mathf.Min(windowWidthLimit, stepZ * .46f);
-
-            int floors = Mathf.Max(1, building.floors);
-            for (int floor = 0; floor < floors; floor++)
-            {
-                float y = building.baseY + floor * FL + 0.62f;
-                if (y + windowHeight > building.baseY + building.height - 0.16f) continue;
-
-                bool skipFront = floor == 0 && building.storefrontSide == 0;
-                bool skipBack = floor == 0 && building.storefrontSide == 1;
-                bool skipLeft = floor == 0 && building.storefrontSide == 2;
-                bool skipRight = floor == 0 && building.storefrontSide == 3;
-
-                for (int i = 1; i <= countX; i++)
-                {
-                    float x = building.rect.x + i * stepX;
-
-                    if (!skipFront)
-                        WindowOnZ(windows, x, y, building.rect.z - 0.007f, widthX, windowHeight, Vector3.back);
-                    if (!skipBack)
-                        WindowOnZ(windows, x, y, building.rect.Top + 0.007f, widthX, windowHeight, Vector3.forward);
-                }
-
-                for (int i = 1; i <= countZ; i++)
-                {
-                    float z = building.rect.z + i * stepZ;
-
-                    if (!skipLeft)
-                        WindowOnX(windows, building.rect.x - 0.007f, y, z, widthZ, windowHeight, Vector3.left);
-                    if (!skipRight)
-                        WindowOnX(windows, building.rect.Right + 0.007f, y, z, widthZ, windowHeight, Vector3.right);
-                }
-            }
-        }
-
-        static void WindowOnZ(
-            MeshBuilder mb, float x, float y, float z, float width, float height, Vector3 normal)
-        {
-            float half = width * .5f;
-            Vector3 a = new Vector3(x - half, y, z);
-            Vector3 b = new Vector3(x + half, y, z);
-            Vector3 c = new Vector3(x + half, y + height, z);
-            Vector3 d = new Vector3(x - half, y + height, z);
-            mb.Quad(a, b, c, d, normal);
-        }
-
-        static void WindowOnX(
-            MeshBuilder mb, float x, float y, float z, float width, float height, Vector3 normal)
-        {
-            float half = width * .5f;
-            Vector3 a = new Vector3(x, y, z - half);
-            Vector3 b = new Vector3(x, y, z + half);
-            Vector3 c = new Vector3(x, y + height, z + half);
-            Vector3 d = new Vector3(x, y + height, z - half);
-            mb.Quad(a, b, c, d, normal);
-        }
-
-        void AddRoofEdge(BuildingData building)
-        {
-            if (building.house) return;
-
-            MeshBuilder edge = L(
-                "roof_edge",
-                () => cfg.Flat("roof_edge", "#c5c7d2")).mb;
-
-            Vector2 center = building.rect.Center;
-            float y = building.baseY + building.height - 0.28f;
-
-            edge.Box(center.x, y, building.rect.z + 0.1f, building.rect.w + 0.2f, 0.28f, 0.2f);
-            edge.Box(center.x, y, building.rect.Top - 0.1f, building.rect.w + 0.2f, 0.28f, 0.2f);
-            edge.Box(building.rect.x + 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
-            edge.Box(building.rect.Right - 0.1f, y, center.y, 0.2f, 0.28f, building.rect.d);
-        }
-
-        void AddDistrictRoofDetails(BuildingData building)
-        {
-            if (building.house || building.rect.w < 7f || building.rect.d < 7f)
-                return;
-
-            Vector2 center = building.rect.Center;
-            float roofY = building.baseY + building.height;
-            MeshBuilder detail;
-
-            switch (building.district)
-            {
-                case DistrictType.Downtown:
-                    if (!building.tall) return;
-                    detail = L(
-                        "roof_downtown",
-                        () => cfg.Flat("roof_downtown", "#45566b")).mb;
-
-                    float coreWidth = Mathf.Min(3.4f, building.rect.w * .28f);
-                    float coreDepth = Mathf.Min(3.4f, building.rect.d * .28f);
-                    detail.Box(center.x, roofY + .55f, center.y,
-                        coreWidth, 1.1f, coreDepth);
-                    detail.Box(center.x, roofY + 1.45f, center.y,
-                        .22f, .8f, .22f);
-                    detail.Box(center.x - coreWidth * .28f, roofY + .32f, center.y + coreDepth * .28f,
-                        .48f, .64f, .48f);
-                    detail.Box(center.x + coreWidth * .28f, roofY + .32f, center.y - coreDepth * .28f,
-                        .48f, .64f, .48f);
-                    break;
-
-                case DistrictType.Commercial:
-                    detail = L(
-                        "roof_commercial",
-                        () => cfg.Flat("roof_commercial", "#71878a")).mb;
-                    float unitWidth = Mathf.Min(1.35f, building.rect.w * .22f);
-                    float unitDepth = Mathf.Min(1.2f, building.rect.d * .22f);
-                    float unitOffsetX = Mathf.Min(building.rect.w * .22f, 2.8f);
-                    float unitOffsetZ = Mathf.Min(building.rect.d * .2f, 2.4f);
-                    detail.Box(center.x - unitOffsetX, roofY + .4f, center.y,
-                        unitWidth, .8f, unitDepth);
-                    detail.Box(center.x + unitOffsetX, roofY + .4f, center.y,
-                        unitWidth, .8f, unitDepth);
-                    break;
-
-                case DistrictType.Industrial:
-                    detail = L(
-                        "roof_industrial",
-                        () => cfg.Flat("roof_industrial", "#747c7c")).mb;
-                    int vents = Mathf.Clamp(Mathf.FloorToInt(building.rect.w / 6f), 2, 5);
-                    float ventStep = building.rect.w / (vents + 1f);
-                    for (int i = 1; i <= vents; i++)
-                    {
-                        float x = building.rect.x + ventStep * i;
-                        detail.Box(x, roofY + .48f, center.y,
-                            .8f, .96f, .8f);
-                        detail.Box(x, roofY + 1f, center.y,
-                            1.05f, .12f, 1.05f);
-                    }
-                    break;
-
-                case DistrictType.Residential:
-                    if (building.tall) return;
-                    detail = L(
-                        "roof_residential",
-                        () => cfg.Flat("roof_residential", "#8d8278")).mb;
-                    float skylightWidth = Mathf.Min(1.4f, building.rect.w * .2f);
-                    float skylightDepth = Mathf.Min(1.2f, building.rect.d * .2f);
-                    detail.Box(center.x - building.rect.w * .18f, roofY + .18f, center.y,
-                        skylightWidth, .36f, skylightDepth);
-                    detail.Box(center.x + building.rect.w * .18f, roofY + .18f, center.y,
-                        skylightWidth, .36f, skylightDepth);
-                    break;
-            }
-        }
-
-        void StorefrontFallback(BuildingData building)
-        {
-            bool alongX = building.storefrontSide < 2;
-            Vector2 center = building.rect.Center;
-            float px = center.x;
-            float pz = center.y;
-
-            switch (building.storefrontSide)
-            {
-                case 0: pz = building.rect.z - 0.05f; break;
-                case 1: pz = building.rect.Top + 0.05f; break;
-                case 2: px = building.rect.x - 0.05f; break;
-                default: px = building.rect.Right + 0.05f; break;
-            }
-
-            float length = alongX ? building.rect.w : building.rect.d;
-            MeshBuilder glass = L("glass", () => cfg.StoreGlass()).mb;
-            MeshBuilder sign = L(
-                "sign" + building.storefrontType,
-                () => cfg.StoreSign(building.storefrontType)).mb;
-            MeshBuilder frame = L(
-                "store_frame",
-                () => cfg.Flat("store_frame", "#303c4d")).mb;
-            MeshBuilder door = L(
-                "store_door",
-                () => cfg.Flat("store_door", "#253b50")).mb;
-            MeshBuilder awning = L(
-                "store_awning",
-                () => cfg.StoreSign(building.storefrontType)).mb;
-
-            glass.Box(
-                px, building.baseY + 0.24f, pz,
-                alongX ? length : 0.1f,
-                FL - 0.72f,
-                alongX ? 0.1f : length);
-
-            sign.Box(
-                px, building.baseY + FL - 0.48f, pz,
-                alongX ? length : 0.16f,
-                0.48f,
-                alongX ? 0.16f : length);
-
-            // The dark door sits over the glass plane; narrow mullions divide the
-            // remaining window bays into readable storefront modules.
-            float outward = building.storefrontSide == 0 || building.storefrontSide == 2 ? -1f : 1f;
-            float faceX = px + (alongX ? 0f : outward * 0.11f);
-            float faceZ = pz + (alongX ? outward * 0.11f : 0f);
-            const float doorWidth = 1.12f;
-            const float doorHeight = 1.92f;
-            const float doorY = 0.18f + doorHeight * 0.5f;
-
-            door.Box(
-                faceX,
-                building.baseY + doorY,
-                faceZ,
-                alongX ? doorWidth : 0.12f,
-                doorHeight,
-                alongX ? 0.12f : doorWidth);
-
-            // Door jambs, head and base frame.
-            if (alongX)
-            {
-                frame.Box(faceX - doorWidth * 0.5f - 0.07f, building.baseY + doorY,
-                    faceZ, 0.12f, doorHeight + 0.18f, 0.2f);
-                frame.Box(faceX + doorWidth * 0.5f + 0.07f, building.baseY + doorY,
-                    faceZ, 0.12f, doorHeight + 0.18f, 0.2f);
-                frame.Box(faceX, building.baseY + doorHeight + 0.22f,
-                    faceZ, doorWidth + 0.25f, 0.12f, 0.2f);
-                frame.Box(faceX, building.baseY + 0.12f,
-                    faceZ, doorWidth + 0.25f, 0.12f, 0.2f);
-            }
-            else
-            {
-                frame.Box(faceX, building.baseY + doorY,
-                    faceZ - doorWidth * 0.5f - 0.07f, 0.2f, doorHeight + 0.18f, 0.12f);
-                frame.Box(faceX, building.baseY + doorY,
-                    faceZ + doorWidth * 0.5f + 0.07f, 0.2f, doorHeight + 0.18f, 0.12f);
-                frame.Box(faceX, building.baseY + doorHeight + 0.22f,
-                    faceZ, 0.2f, 0.12f, doorWidth + 0.25f);
-                frame.Box(faceX, building.baseY + 0.12f,
-                    faceZ, 0.2f, 0.12f, doorWidth + 0.25f);
-            }
-
-            // Slim vertical mullions create separate window bays on both sides.
-            int bays = Mathf.Clamp(Mathf.FloorToInt(length / 2.8f), 2, 8);
-            for (int i = 1; i < bays; i++)
-            {
-                float along = -length * 0.5f + length * i / bays;
-                if (Mathf.Abs(along) < doorWidth * 0.75f)
-                    continue;
-
-                if (alongX)
-                    frame.Box(px + along, building.baseY + 1.55f, faceZ,
-                        0.075f, 2.55f, 0.18f);
-                else
-                    frame.Box(faceX, building.baseY + 1.55f, pz + along,
-                        0.18f, 2.55f, 0.075f);
-            }
-
-            // A shallow projecting canopy adds depth and protects the entrance.
-            float canopyX = px + (alongX ? 0f : outward * 0.52f);
-            float canopyZ = pz + (alongX ? outward * 0.52f : 0f);
-            awning.Box(
-                canopyX,
-                building.baseY + FL - 0.96f,
-                canopyZ,
-                alongX ? length + 0.48f : 0.92f,
-                0.18f,
-                alongX ? 0.92f : length + 0.48f);
-
-            float handleX = faceX + (alongX ? doorWidth * 0.32f : outward * 0.1f);
-            float handleZ = faceZ + (alongX ? outward * 0.1f : -doorWidth * 0.32f);
-            frame.Box(handleX, building.baseY + 1.02f, handleZ,
-                alongX ? 0.055f : 0.12f, 0.24f, alongX ? 0.12f : 0.055f);
-        }
-
-        // ---------------------------------------------------------------- trees
-
-        static readonly string[] CrownHex =
-        {
-            "#2a8a44", "#1f6b3a", "#7cbf4a", "#d9822b"
-        };
-
-        static readonly string[] GreenBeltCrownHex =
-        {
-            "#26763d", "#1f6537", "#70a848", "#c18a43"
-        };
-
-        static readonly string[] IndustrialCrownHex =
-        {
-            "#657b53", "#526d4b", "#81905b", "#9d8b5a"
-        };
-
-        static readonly string[] UrbanCrownHex =
-        {
-            "#376f42", "#2e633d", "#5f8c4a", "#ad8548"
-        };
-
-        static string TreeCrownColor(DistrictType district, int species)
-        {
-            string[] palette;
-            switch (district)
-            {
-                case DistrictType.GreenBelt:
-                    palette = GreenBeltCrownHex;
-                    break;
-                case DistrictType.Industrial:
-                    palette = IndustrialCrownHex;
-                    break;
-                case DistrictType.Downtown:
-                case DistrictType.Commercial:
-                    palette = UrbanCrownHex;
-                    break;
-                default:
-                    palette = CrownHex;
-                    break;
-            }
-
-            return palette[Mathf.Abs(species) % palette.Length];
-        }
-
-        void BuildTrafficLight(PropData prop, Func<string, string, MeshBuilder> materialBuilder)
-        {
-            Vector3 p = prop.pos;
-            Vector3 forward = Quaternion.Euler(0f, prop.yaw, 0f) * Vector3.forward;
-            Vector3 head = p + Vector3.up * 2.48f + forward * 0.12f;
-            Vector3 lens = head + forward * 0.19f;
-
-            MeshBuilder metal = materialBuilder("traffic_signal_metal", "#343b45");
-            MeshBuilder trim = materialBuilder("traffic_signal_trim", "#59616b");
-            // Colored lenses read as tinted glass; no signal is permanently illuminated.
-            MeshBuilder red = materialBuilder("traffic_signal_red", "#87383a");
-            MeshBuilder amber = materialBuilder("traffic_signal_amber", "#987535");
-            MeshBuilder green = materialBuilder("traffic_signal_green", "#356b4a");
-
-            metal.Box(p.x, p.y, p.z, .16f, 3.65f, .16f, prop.yaw);
-            metal.Box(p.x, p.y, p.z, .34f, .16f, .34f, prop.yaw);
-
-            // A compact three-aspect head faces approaching traffic.
-            metal.Box(head.x, head.y, head.z, .46f, 1.22f, .34f, prop.yaw);
-            trim.Box(head.x, head.y + 1.18f, head.z, .54f, .08f, .4f, prop.yaw);
-
-            red.Box(lens.x, head.y + .91f, lens.z, .22f, .18f, .07f, prop.yaw);
-            amber.Box(lens.x, head.y + .56f, lens.z, .22f, .18f, .07f, prop.yaw);
-            green.Box(lens.x, head.y + .21f, lens.z, .22f, .18f, .07f, prop.yaw);
-
-            // Small hoods keep the signal lenses readable under bright daylight.
-            Vector3 hoodPosition = lens + forward * .035f;
-            trim.Box(hoodPosition.x, head.y + 1.02f, hoodPosition.z,
-                .28f, .07f, .13f, prop.yaw);
-            trim.Box(hoodPosition.x, head.y + .67f, hoodPosition.z,
-                .28f, .07f, .13f, prop.yaw);
-            trim.Box(hoodPosition.x, head.y + .32f, hoodPosition.z,
-                .28f, .07f, .13f, prop.yaw);
+                modelWidth * uniformScale,
+                collisionHeight,
+                modelDepth * uniformScale);
         }
 
         void BuildTree(TreeData tree)
         {
-            float scale = tree.scale;
-            string crownColor = TreeCrownColor(tree.district, tree.species);
-            string distantTreeKey = "hlod_trees_" + tree.district;
-            H("trees_" + tree.district,
-                () => cfg.Flat(distantTreeKey, crownColor)).mb.Box(
-                    tree.pos.x,
-                    tree.pos.y + 2.0f * scale,
-                    tree.pos.z,
-                    2.3f * scale,
-                    3.8f * scale,
-                    2.3f * scale);
-
             GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species);
-            if (treePrefab != null)
+            if (treePrefab == null)
             {
-                Spawn(treePrefab, tree.pos, tree.yaw, Vector3.one * scale, root);
+                WarnMissingPrefab(
+                    "tree",
+                    "No imported tree models are assigned. Run Neon City > Configure Source Art.");
                 return;
             }
 
-            MeshBuilder trunk = L("trunk", () => cfg.Flat("trunk", "#6a4a2a")).mb;
-            string crownKey = "crown_" + tree.district + "_" + tree.species;
-            MeshBuilder crown = L(
-                crownKey,
-                () => cfg.Flat(crownKey, crownColor)).mb;
-
-            Vector3 position = tree.pos;
-            trunk.Box(position.x, position.y, position.z, 0.64f * scale, 1.6f * scale, 0.64f * scale, tree.yaw);
-
-            switch (tree.species)
-            {
-                case 1:
-                    crown.Box(position.x, position.y + 1f * scale, position.z, 2.4f * scale, 1.8f * scale, 2.4f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 2.6f * scale, position.z, 1.44f * scale, 2.4f * scale, 1.44f * scale, tree.yaw);
-                    break;
-                case 2:
-                    crown.Box(position.x, position.y + 1.8f * scale, position.z, 1.8f * scale, 1.6f * scale, 1.8f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 3.2f * scale, position.z, 1.04f * scale, 1f * scale, 1.04f * scale, tree.yaw);
-                    break;
-                default:
-                    crown.Box(position.x, position.y + 1.4f * scale, position.z, 2.6f * scale, 1.6f * scale, 2.6f * scale, tree.yaw);
-                    crown.Box(position.x, position.y + 2.8f * scale, position.z, 1.6f * scale, 1.4f * scale, 1.6f * scale, tree.yaw);
-                    break;
-            }
-        }
-
-        // ---------------------------------------------------------------- props
-
-        static readonly string[] CarHex =
-        {
-            "#c0392b", "#2e6fb7", "#d9d9e0", "#2a9d8f", "#d98a2b"
-        };
-
-        void BuildLamp(PropData prop)
-        {
-            Vector3 position = prop.pos;
-            Quaternion rotation = Quaternion.Euler(0f, prop.yaw, 0f);
-            Vector3 forward = rotation * Vector3.forward;
-            Vector3 right = rotation * Vector3.right;
-
-            MeshBuilder Pole(string key, string color) =>
-                L("lamp_" + key, () => cfg.Flat("lamp_" + key, color)).mb;
-            MeshBuilder Light(string key, string color) =>
-                L("lamp_" + key, () => cfg.Flat("lamp_" + key, color)).mb;
-
-            switch (prop.district)
-            {
-                case DistrictType.Downtown:
-                case DistrictType.Commercial:
-                {
-                    MeshBuilder pole = Pole("urban_pole", "#3b4658");
-                    MeshBuilder arm = Pole("urban_arm", "#4a5668");
-                    MeshBuilder light = Light("urban_led", "#f7e8b3");
-
-                    pole.Box(position.x, position.y, position.z, .14f, 4.25f, .14f, prop.yaw);
-                    Vector3 head = position + forward * .78f + Vector3.up * 4.12f;
-                    arm.Box(position.x, position.y + 3.95f, position.z,
-                        .12f, .12f, 1.55f, prop.yaw);
-                    light.Box(head.x, head.y, head.z, .64f, .12f, .36f, prop.yaw);
-                    light.Box(head.x, head.y - .1f, head.z,
-                        .46f, .08f, .24f, prop.yaw);
-                    break;
-                }
-
-                case DistrictType.Industrial:
-                {
-                    MeshBuilder pole = Pole("industrial_pole", "#68727b");
-                    MeshBuilder arm = Pole("industrial_arm", "#59636d");
-                    MeshBuilder light = Light("industrial_flood", "#f3d987");
-                    MeshBuilder safety = Pole("industrial_safety", "#d5a23f");
-
-                    pole.Box(position.x, position.y, position.z, .2f, 5.25f, .2f, prop.yaw);
-                    arm.Box(position.x, position.y + 5.0f, position.z,
-                        2.5f, .16f, .16f, prop.yaw);
-                    Vector3 left = position - right * .78f + Vector3.up * 5.0f;
-                    Vector3 rightHead = position + right * .78f + Vector3.up * 5.0f;
-                    light.Box(left.x, left.y, left.z, .7f, .26f, .5f, prop.yaw);
-                    light.Box(rightHead.x, rightHead.y, rightHead.z, .7f, .26f, .5f, prop.yaw);
-                    safety.Box(position.x, position.y + .5f, position.z,
-                        .205f, .42f, .205f, prop.yaw);
-                    break;
-                }
-
-                default:
-                {
-                    bool greenBelt = prop.district == DistrictType.GreenBelt;
-                    string poleColor = greenBelt || prop.district == DistrictType.Suburban
-                        ? "#665747" : "#4d5364";
-                    MeshBuilder pole = Pole("classic_pole_" + prop.district, poleColor);
-                    MeshBuilder head = Light(
-                        "classic_head_" + prop.district,
-                        greenBelt ? "#f5e4ad" : "#ffe9b7");
-
-                    float height = greenBelt || prop.district == DistrictType.Suburban ? 3.25f : 3.5f;
-                    pole.Box(position.x, position.y, position.z,
-                        .16f, height, .16f, prop.yaw);
-                    Vector3 lampPosition = position + forward * .34f + Vector3.up * (height - .12f);
-                    pole.Box(position.x, position.y + height - .35f, position.z,
-                        .12f, .12f, .78f, prop.yaw);
-                    head.Box(lampPosition.x, lampPosition.y, lampPosition.z,
-                        .52f, .42f, .52f, prop.yaw);
-                    head.Pyramid(lampPosition.x, lampPosition.y + .36f, lampPosition.z,
-                        .56f, .56f, .22f, prop.yaw);
-                    break;
-                }
-            }
-        }
-
-        void BuildPhoneBooth(PropData prop)
-        {
-            Vector3 p = prop.pos;
-            float yaw = prop.yaw;
-            const float halfW = .42f;
-            const float halfD = .36f;
-            const float height = 2.08f;
-
-            MeshBuilder frame = L(
-                "phone_booth_frame",
-                () => cfg.Flat("phone_booth_frame", "#2f6398")).mb;
-            MeshBuilder glass = L(
-                "phone_booth_glass",
-                () => cfg.Flat("phone_booth_glass", "#83c6da")).mb;
-            MeshBuilder roof = L(
-                "phone_booth_roof",
-                () => cfg.Flat("phone_booth_roof", "#dce5ed")).mb;
-            MeshBuilder interior = L(
-                "phone_booth_interior",
-                () => cfg.Flat("phone_booth_interior", "#27384a")).mb;
-
-            // Four structural corner posts and a reinforced roof frame.
-            foreach (float x in new[] { -halfW, halfW })
-            {
-                foreach (float z in new[] { -halfD, halfD })
-                    frame.Box(p.x + x, p.y, p.z + z, .085f, height, .085f, yaw);
-            }
-
-            // Transparent rear and side panels leave the entrance readable.
-            glass.Box(p.x, p.y + .2f, p.z + halfD,
-                halfW * 2f - .16f, 1.68f, .035f, yaw);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                glass.Box(p.x + side * (halfW - .02f), p.y + .2f, p.z,
-                    .035f, 1.68f, halfD * 2f - .12f, yaw);
-            }
-
-            // Split front glazing around the hinged door.
-            glass.Box(p.x - .245f, p.y + .2f, p.z - halfD,
-                .27f, 1.68f, .035f, yaw);
-            glass.Box(p.x + .245f, p.y + .2f, p.z - halfD,
-                .27f, 1.68f, .035f, yaw);
-            frame.Box(p.x, p.y + 1.02f, p.z - halfD,
-                .055f, 1.72f, .07f, yaw);
-            frame.Box(p.x, p.y + .2f, p.z - halfD,
-                .48f, .055f, .08f, yaw);
-            frame.Box(p.x, p.y + 1.88f, p.z - halfD,
-                .82f, .09f, .08f, yaw);
-
-            roof.Box(p.x, p.y + height, p.z, 1.02f, .16f, .92f, yaw);
-            roof.Box(p.x, p.y + height + .12f, p.z, .72f, .1f, .78f, yaw);
-
-            // Internal phone panel, keypad and handset.
-            interior.Box(p.x + .25f, p.y + 1.08f, p.z + .16f,
-                .12f, .82f, .12f, yaw);
-            interior.Box(p.x + .25f, p.y + 1.48f, p.z + .095f,
-                .16f, .2f, .055f, yaw);
-            frame.Box(p.x + .25f, p.y + .98f, p.z + .08f,
-                .12f, .16f, .06f, yaw);
+            Spawn(
+                treePrefab,
+                tree.pos,
+                tree.yaw,
+                Vector3.one * tree.scale,
+                root);
         }
 
         void BuildProp(PropData prop)
         {
             int kindIndex = (int)prop.kind;
+            GameObject prefab = cfg.PropPrefabFor(prop.district, kindIndex, prop.colorIdx);
 
-            if (prop.kind == PropKind.Fountain)
+            if (prefab == null)
             {
-                float width = Mathf.Max(3.8f, prop.size.x);
-                float depth = Mathf.Max(3.8f, prop.size.z);
-                MeshBuilder distantFountain = H(
-                    "plaza_fountains",
-                    () => cfg.Flat("hlod_plaza_fountains", "#8795a3")).mb;
-                distantFountain.Box(
-                    prop.pos.x, prop.pos.y + .32f, prop.pos.z,
-                    width, .64f, depth);
-                distantFountain.Box(
-                    prop.pos.x, prop.pos.y + 1.15f, prop.pos.z,
-                    1.1f, 1.1f, 1.1f);
-            }
-            else if (prop.kind == PropKind.TrafficLight)
-            {
-                MeshBuilder distantSignal = H(
-                    "street_traffic_lights",
-                    () => cfg.Flat("hlod_street_traffic_lights", "#414953")).mb;
-                distantSignal.Box(prop.pos.x, prop.pos.y, prop.pos.z,
-                    .12f, 3.6f, .12f, prop.yaw);
-                distantSignal.Box(prop.pos.x, prop.pos.y + 2.55f, prop.pos.z,
-                    .42f, 1.05f, .3f, prop.yaw);
-            }
-
-            GameObject propPrefab = cfg.PropPrefabFor(prop.district, kindIndex);
-            if (propPrefab != null)
-            {
-                Spawn(propPrefab, prop.pos, prop.yaw, propPrefab.transform.localScale, root);
+                WarnMissingPrefab(
+                    "prop_" + prop.kind,
+                    "No source model exists for " + prop.kind +
+                    "; this decorative prop is omitted instead of replaced with box geometry.");
                 return;
             }
 
-            Vector3 p = prop.pos;
-            MeshBuilder M(string key, string hex) => L(key, () => cfg.Flat(key, hex)).mb;
-
-            switch (prop.kind)
+            Vector3 scale = prefab.transform.localScale;
+            if (prop.kind == PropKind.Container &&
+                prop.size.x > 0.001f && prop.size.z > 0.001f)
             {
-                case PropKind.Lamp:
-                    BuildLamp(prop);
-                    break;
-
-                case PropKind.Hydrant:
-                    M("p_red", "#d63a3a").Box(p.x, p.y, p.z, 0.32f, 0.7f, 0.32f, prop.yaw);
-                    break;
-
-                case PropKind.Mailbox:
-                    M("p_blue", "#2a9de0").Box(p.x, p.y, p.z, 0.4f, 0.64f, 0.4f, prop.yaw);
-                    break;
-
-                case PropKind.PhoneBox:
-                    BuildPhoneBooth(prop);
-                    break;
-
-                case PropKind.Bench:
-                    M("p_wood", "#8a5a2a").Box(p.x, p.y + 0.2f, p.z, 1.2f, 0.24f, 0.48f, prop.yaw);
-                    M("p_dark", "#555a7a").Box(p.x, p.y, p.z, 1.04f, 0.2f, 0.32f, prop.yaw);
-                    break;
-
-                case PropKind.Bin:
-                    M("p_green", "#3a8a5a").Box(p.x, p.y, p.z, 0.52f, 0.8f, 0.52f, prop.yaw);
-                    break;
-
-                case PropKind.BusStop:
-                    {
-                        MeshBuilder dark = M("p_dark", "#4a4f66");
-                        MeshBuilder blue = M("p_blue", "#2a9de0");
-                        MeshBuilder glass = M("p_glass", "#9fd8f0");
-
-                        blue.Box(p.x + 1.4f, p.y + 1.6f, p.z, 3f, 0.16f, 1f);
-                        dark.Box(p.x, p.y, p.z - 0.4f, 0.16f, 1.6f, 0.16f);
-                        dark.Box(p.x + 2.8f, p.y, p.z - 0.4f, 0.16f, 1.6f, 0.16f);
-                        glass.Box(p.x + 1.4f, p.y + 0.2f, p.z + 0.44f, 2.8f, 1.36f, 0.08f);
-                        M("p_wood", "#8a5a2a").Box(p.x + 1.4f, p.y, p.z + 0.1f, 1.6f, 0.24f, 0.32f);
-                        break;
-                    }
-
-                case PropKind.ParkedCar:
-                    {
-                        string color = CarHex[Mathf.Abs(prop.colorIdx) % CarHex.Length];
-                        M("car" + prop.colorIdx, color).Box(p.x, p.y, p.z, 1.8f, 0.64f, 3.2f, prop.yaw);
-                        M("p_glass", "#9fd8f0").Box(p.x, p.y + 0.64f, p.z - 0.1f, 1.5f, 0.44f, 1.6f, prop.yaw);
-                        break;
-                    }
-
-                case PropKind.Container:
-                    M("cont" + prop.colorIdx, CarHex[Mathf.Abs(prop.colorIdx) % CarHex.Length])
-                        .Box(p.x, p.y, p.z, 5.6f, 1.6f, 2.2f, prop.yaw);
-                    break;
-
-                case PropKind.Planter:
-                    M("p_stone", "#7b8098").Box(p.x, p.y, p.z, 4.8f, 0.6f, 4.8f);
-                    M("p_green", "#3e9a4c").Box(p.x, p.y + 0.6f, p.z, 4f, 0.12f, 4f);
-                    break;
-                case PropKind.TrafficLight:
-                    BuildTrafficLight(prop, M);
-                    break;
-
-                case PropKind.Fountain:
-                    {
-                        float width = Mathf.Max(3.8f, prop.size.x);
-                        float depth = Mathf.Max(3.8f, prop.size.z);
-                        float halfW = width * .5f;
-                        float halfD = depth * .5f;
-                        MeshBuilder stone = M("fountain_stone", "#8a929f");
-                        MeshBuilder trim = M("fountain_trim", "#c2c6cc");
-                        MeshBuilder water = M("fountain_water", "#4f9fb9");
-
-                        // Four raised stone walls create an open basin.
-                        stone.Box(p.x, p.y, p.z - halfD + .22f, width, .62f, .44f);
-                        stone.Box(p.x, p.y, p.z + halfD - .22f, width, .62f, .44f);
-                        stone.Box(p.x - halfW + .22f, p.y, p.z, .44f, .62f, depth - .88f);
-                        stone.Box(p.x + halfW - .22f, p.y, p.z, .44f, .62f, depth - .88f);
-
-                        // Water remains below the rim; the stepped centre gives the fountain a clear silhouette.
-                        water.Box(p.x, p.y + .43f, p.z, width - .9f, .08f, depth - .9f);
-                        trim.Box(p.x, p.y + .6f, p.z - halfD + .22f, width, .14f, .5f);
-                        trim.Box(p.x, p.y + .6f, p.z + halfD - .22f, width, .14f, .5f);
-                        trim.Box(p.x - halfW + .22f, p.y + .6f, p.z, .5f, .14f, depth - .9f);
-                        trim.Box(p.x + halfW - .22f, p.y + .6f, p.z, .5f, .14f, depth - .9f);
-
-                        stone.Box(p.x, p.y + .62f, p.z, 1.25f, .82f, 1.25f);
-                        trim.Box(p.x, p.y + 1.42f, p.z, 1.65f, .18f, 1.65f);
-                        stone.Pyramid(p.x, p.y + 1.58f, p.z, 1.22f, 1.22f, .9f);
-                        water.Box(p.x, p.y + 2.42f, p.z, .36f, .08f, .36f);
-                        break;
-                    }
-
+                Bounds bounds = GetPrefabLocalBounds(prefab);
+                float horizontalScale = Mathf.Min(
+                    prop.size.x / bounds.size.x,
+                    prop.size.z / bounds.size.z);
+                if (!float.IsNaN(horizontalScale) && !float.IsInfinity(horizontalScale) &&
+                    horizontalScale > 0.0001f)
+                    scale = Vector3.one * horizontalScale;
             }
+
+            Spawn(prefab, prop.pos, prop.yaw, scale, root);
         }
     }
 }

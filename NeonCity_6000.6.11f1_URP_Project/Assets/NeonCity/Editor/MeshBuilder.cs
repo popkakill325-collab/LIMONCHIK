@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Unity.Profiling;
@@ -17,6 +18,22 @@ namespace NeonCity
             new ProfilerMarker("GBC.MeshBuilder.Grid.BuildIndices");
         static readonly ProfilerMarker ToMeshMarker =
             new ProfilerMarker("GBC.MeshBuilder.ToMesh");
+
+#if UNITY_EDITOR
+        // Editor-only totals are reset once per chunk before ChunkBuilder.Build().
+        public static long GridCallCount;
+        public static long GridElapsedTicks;
+        public static long GridSamplesElapsedTicks;
+        public static long GridIndicesElapsedTicks;
+
+        public static void ResetProfilerStats()
+        {
+            GridCallCount = 0;
+            GridElapsedTicks = 0;
+            GridSamplesElapsedTicks = 0;
+            GridIndicesElapsedTicks = 0;
+        }
+#endif
 
         readonly List<Vector3> v = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
@@ -78,11 +95,50 @@ namespace NeonCity
         }
 
         /// <summary>Плотная сетка по рельефу (тротуары, дороги, участки). Мировые UV: текстура тайлится одинаково везде.</summary>
+        readonly struct AxisRoadSamples
+        {
+            public readonly WorldMath.RoadSample center;
+            public readonly WorldMath.RoadSample minus;
+            public readonly WorldMath.RoadSample plus;
+
+            public AxisRoadSamples(
+                WorldMath.RoadSample center,
+                WorldMath.RoadSample minus,
+                WorldMath.RoadSample plus)
+            {
+                this.center = center;
+                this.minus = minus;
+                this.plus = plus;
+            }
+        }
+
         public void Grid(Func<float, float, float> height, float x0, float z0, float x1, float z1, float step, float yOff)
         {
+            GridInternal(height, x0, z0, x1, z1, step, yOff, false);
+        }
+
+        /// <summary>
+        /// Ground-specialized grid. Road-line samples are precomputed per axis and reused
+        /// across rows/columns; the actual Ground height and finite-difference normal samples
+        /// remain unchanged.
+        /// </summary>
+        public void GridGround(float x0, float z0, float x1, float z1, float step, float yOff)
+        {
+            GridInternal(null, x0, z0, x1, z1, step, yOff, true);
+        }
+
+        void GridInternal(
+            Func<float, float, float> height,
+            float x0, float z0, float x1, float z1,
+            float step, float yOff, bool useGroundSampler)
+        {
+#if UNITY_EDITOR
+            long gridStart = Stopwatch.GetTimestamp();
+            GridCallCount++;
+#endif
             using (GridMarker.Auto())
             {
-                if (height == null)
+                if (!useGroundSampler && height == null)
                     throw new ArgumentNullException(nameof(height));
                 if (step <= 0f || float.IsNaN(step) || float.IsInfinity(step))
                     throw new ArgumentOutOfRangeException(nameof(step), "Grid step must be a finite positive value.");
@@ -96,6 +152,32 @@ namespace NeonCity
                 int rowStride = nx + 1;
                 int startVertex = v.Count;
 
+                AxisRoadSamples[] xRoadSamples = null;
+                AxisRoadSamples[] zRoadSamples = null;
+
+                if (useGroundSampler)
+                {
+                    xRoadSamples = new AxisRoadSamples[rowStride];
+                    for (int ix = 0; ix <= nx; ix++)
+                    {
+                        float x = x0 + ix * dx;
+                        xRoadSamples[ix] = new AxisRoadSamples(
+                            WorldMath.SampleRoadX(x),
+                            WorldMath.SampleRoadX(x - .4f),
+                            WorldMath.SampleRoadX(x + .4f));
+                    }
+
+                    zRoadSamples = new AxisRoadSamples[nz + 1];
+                    for (int iz = 0; iz <= nz; iz++)
+                    {
+                        float z = z0 + iz * dz;
+                        zRoadSamples[iz] = new AxisRoadSamples(
+                            WorldMath.SampleRoadZ(z),
+                            WorldMath.SampleRoadZ(z - .4f),
+                            WorldMath.SampleRoadZ(z + .4f));
+                    }
+                }
+
                 int addedVertices = checked(rowStride * (nz + 1));
                 int addedIndices = checked(nx * nz * 6);
                 EnsureAdditionalCapacity(v, addedVertices);
@@ -103,6 +185,9 @@ namespace NeonCity
                 EnsureAdditionalCapacity(uv, addedVertices);
                 EnsureAdditionalCapacity(t, addedIndices);
 
+#if UNITY_EDITOR
+                long samplesStart = Stopwatch.GetTimestamp();
+#endif
                 using (GridSamplesMarker.Auto())
                 {
                     for (int iz = 0; iz <= nz; iz++)
@@ -111,17 +196,32 @@ namespace NeonCity
                         for (int ix = 0; ix <= nx; ix++)
                         {
                             float x = x0 + ix * dx;
-                            v.Add(new Vector3(x, height(x, z) + yOff, z));
+                            float centerHeight = useGroundSampler
+                                ? WorldMath.Ground(x, z, xRoadSamples[ix].center, zRoadSamples[iz].center)
+                                : height(x, z);
+                            v.Add(new Vector3(x, centerHeight + yOff, z));
 
-                            float hl = height(x - .4f, z);
-                            float hr = height(x + .4f, z);
-                            float hd = height(x, z - .4f);
-                            float hu = height(x, z + .4f);
+                            float hl = useGroundSampler
+                                ? WorldMath.Ground(x - .4f, z, xRoadSamples[ix].minus, zRoadSamples[iz].center)
+                                : height(x - .4f, z);
+                            float hr = useGroundSampler
+                                ? WorldMath.Ground(x + .4f, z, xRoadSamples[ix].plus, zRoadSamples[iz].center)
+                                : height(x + .4f, z);
+                            float hd = useGroundSampler
+                                ? WorldMath.Ground(x, z - .4f, xRoadSamples[ix].center, zRoadSamples[iz].minus)
+                                : height(x, z - .4f);
+                            float hu = useGroundSampler
+                                ? WorldMath.Ground(x, z + .4f, xRoadSamples[ix].center, zRoadSamples[iz].plus)
+                                : height(x, z + .4f);
                             n.Add(new Vector3(hl - hr, 4f, hd - hu).normalized);
                             uv.Add(new Vector2(x * UvScale, z * UvScale));
                         }
                     }
                 }
+#if UNITY_EDITOR
+                GridSamplesElapsedTicks += Stopwatch.GetTimestamp() - samplesStart;
+                long indicesStart = Stopwatch.GetTimestamp();
+#endif
 
                 using (GridIndicesMarker.Auto())
                 {
@@ -140,7 +240,13 @@ namespace NeonCity
                         }
                     }
                 }
+#if UNITY_EDITOR
+                GridIndicesElapsedTicks += Stopwatch.GetTimestamp() - indicesStart;
+#endif
             }
+#if UNITY_EDITOR
+            GridElapsedTicks += Stopwatch.GetTimestamp() - gridStart;
+#endif
         }
 
         static void EnsureAdditionalCapacity<T>(List<T> list, int additionalCount)

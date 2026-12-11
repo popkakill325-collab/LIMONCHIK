@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
@@ -19,7 +20,6 @@ namespace NeonCity.Editor
     /// </summary>
     public static class NeonCityCiPipeline
     {
-        const int ExpectedChunkCount = 225;
         const string ChunkGroupName = "NeonCity Baked Chunks";
 
         public static void BuildLinuxPlayer()
@@ -79,6 +79,9 @@ namespace NeonCity.Editor
                 !Mathf.Approximately(WorldMath.S, 48f))
                 throw new InvalidOperationException(
                     "DefaultWorldConfig is missing or world grid is not configured in meters (96m chunks / 48m roads).");
+            if (!worldConfig.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("WorldConfig bake region is invalid: " + regionError);
+
 
             // Batchmode can start with an unsaved Untitled scene. The bake pipeline creates
             // its temporary scene additively, which requires an already-saved scene to exist.
@@ -100,7 +103,7 @@ namespace NeonCity.Editor
                     // or incompatible restored cache block the authoritative deterministic bake.
                     Debug.LogWarning(
                         "[NeonCity CI][CACHE] Restored bake cache failed integrity validation. " +
-                        "Discarding it and rebuilding all 225 chunks. Cause: " + cacheException);
+                        "Discarding it and rebuilding the configured chunk region. Cause: " + cacheException);
                     manifest = NeonCityCityBakeWindow.BakeCityForCi();
                     bakeCacheHit = false;
                 }
@@ -113,17 +116,17 @@ namespace NeonCity.Editor
             bakeElapsed = bakeTimer.Elapsed;
             Debug.Log("[NeonCity CI][1/4] City bake stage complete in " +
                       FormatDuration(bakeElapsed) + (bakeCacheHit
-                          ? " (reused 225 validated chunks)."
-                          : " (generated and validated 225 chunks)."));
+                          ? " (reused " + expectedChunkCount + " validated chunks)."
+                          : " (generated and validated " + expectedChunkCount + " chunks)."));
 
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
             if (settings == null)
                 throw new InvalidOperationException("Addressables settings are missing after city bake.");
 
             AddressableAssetGroup chunkGroup = settings.FindGroup(ChunkGroupName);
-            if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Addressables chunk group must contain exactly " + ExpectedChunkCount +
+                    "Addressables chunk group must contain exactly " + expectedChunkCount +
                     " entries. " + DescribeChunkGroup(chunkGroup));
 
             ProjectConfigData.GenerateBuildLayout = true;
@@ -165,9 +168,9 @@ namespace NeonCity.Editor
                                      StringComparison.Ordinal))
                 .ToArray();
 
-            if (chunkBundleResults.Length != ExpectedChunkCount)
+            if (chunkBundleResults.Length != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Expected exactly " + ExpectedChunkCount +
+                    "Expected exactly " + expectedChunkCount +
                     " chunk bundles in group '" + chunkGroup.Name +
                     "', found " + chunkBundleResults.Length + ".");
 
@@ -201,9 +204,9 @@ namespace NeonCity.Editor
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            if (chunkBundlePaths.Length != ExpectedChunkCount)
+            if (chunkBundlePaths.Length != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Expected " + ExpectedChunkCount +
+                    "Expected " + expectedChunkCount +
                     " distinct chunk bundle files, found " + chunkBundlePaths.Length + ".");
 
             addressablesTimer.Stop();
@@ -238,10 +241,10 @@ namespace NeonCity.Editor
 
             // The city bake and packed Addressables are now fully validated. Mark the cache
             // reusable before the independent Linux Player build, so a Player failure cannot
-            // force the next CI run to regenerate the same 225 city chunks.
+            // force the next CI run to regenerate the same configured city chunks.
             File.WriteAllText(bakeCacheReadyMarker, manifest.buildId);
             Debug.Log("[NeonCity CI] Reusable bake cache marked ready after validating all " +
-                      ExpectedChunkCount + " chunk bundles.");
+                      expectedChunkCount + " chunk bundles.");
 
             Directory.CreateDirectory(buildDirectory);
             BuildPlayerOptions buildOptions = new BuildPlayerOptions
@@ -305,6 +308,164 @@ namespace NeonCity.Editor
                       " city chunks); Linux Player built (" + report.summary.totalSize + " bytes).");
         }
 
+        public static void BuildAndroidPlayer()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new InvalidOperationException(
+                    "GameCI must activate the Android build target before calling BuildAndroidPlayer.");
+
+            if (!PlayerSettings.bakeCollisionMeshes)
+                throw new InvalidOperationException(
+                    "Player Settings > Optimization > Prebake Collision Meshes must be enabled.");
+
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string repositoryRoot = Directory.GetParent(projectRoot).FullName;
+            string buildDirectory = Path.Combine(repositoryRoot, "build", "Android");
+            string developmentApkPath = Path.Combine(buildDirectory, "NeonCity-Development.apk");
+            string releaseApkPath = Path.Combine(buildDirectory, "NeonCity-ARM64.apk");
+
+            EditorBuildSettingsScene[] enabledScenes =
+                EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
+            if (enabledScenes.Length == 0)
+                throw new InvalidOperationException("No enabled scenes are configured in Build Settings.");
+
+            string bootstrapScenePath = enabledScenes[0].path;
+            if (!File.Exists(Path.Combine(projectRoot, bootstrapScenePath)))
+                throw new FileNotFoundException(
+                    "The first enabled Build Settings scene is missing: " + bootstrapScenePath);
+            EditorSceneManager.OpenScene(bootstrapScenePath, OpenSceneMode.Single);
+
+            NeonCityGameplayConfig gameplay = AssetDatabase.LoadAssetAtPath<NeonCityGameplayConfig>(
+                "Assets/NeonCity/Resources/NeonCityGameplayConfig.asset");
+            if (gameplay == null || gameplay.carPrefab == null)
+                throw new InvalidOperationException(
+                    "NeonCityGameplayConfig is missing or has no player car prefab.");
+            if (gameplay.enableTraffic &&
+                (gameplay.trafficPrefabs == null ||
+                 gameplay.trafficPrefabs.Length == 0 ||
+                 gameplay.trafficPrefabs.Any(prefab => prefab == null)))
+                throw new InvalidOperationException(
+                    "Traffic is enabled, but one or more traffic vehicle prefabs are missing.");
+
+            WorldConfig worldConfig = AssetDatabase.LoadAssetAtPath<WorldConfig>(
+                "Assets/NeonCity/Config/DefaultWorldConfig.asset");
+            if (worldConfig == null)
+                throw new InvalidOperationException("DefaultWorldConfig is missing.");
+            if (!worldConfig.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("Android build region is invalid: " + regionError);
+
+            Debug.Log("[NeonCity Android CI][1/3] Baking " + expectedChunkCount +
+                      " chunks for configured bounds X[" + worldConfig.minChunkX + ".." +
+                      worldConfig.maxChunkX + "] Z[" + worldConfig.minChunkZ + ".." +
+                      worldConfig.maxChunkZ + "].");
+            BakedCityManifest manifest = NeonCityCityBakeWindow.BakeCityForCi();
+            if (manifest == null)
+                throw new InvalidOperationException("Android bake completed without a manifest.");
+            if (!manifest.MatchesConfig(worldConfig, out string manifestError))
+                throw new InvalidOperationException(
+                    "Android bake does not match WorldConfig: " + manifestError);
+            if (manifest.chunks.Length != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android bake produced " + manifest.chunks.Length +
+                    " chunks; WorldConfig requires " + expectedChunkCount + ".");
+
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            if (settings == null)
+                throw new InvalidOperationException("Addressables settings are missing after city bake.");
+            AddressableAssetGroup chunkGroup = settings.FindGroup(ChunkGroupName);
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android Addressables chunk group must contain " + expectedChunkCount + " entries.");
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[NeonCity Android CI][2/3] Building packed Addressables for Android.");
+            AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult addressablesResult);
+            if (addressablesResult == null || !string.IsNullOrEmpty(addressablesResult.Error))
+                throw new InvalidOperationException(
+                    "Android Addressables build failed: " +
+                    (addressablesResult != null ? addressablesResult.Error : "No build result."));
+
+            var bundleResults = addressablesResult.AssetBundleBuildResults;
+            int chunkBundleCount = bundleResults == null
+                ? 0
+                : bundleResults.Count(bundle => bundle != null &&
+                    bundle.SourceAssetGroup != null &&
+                    string.Equals(bundle.SourceAssetGroup.Name, chunkGroup.Name, StringComparison.Ordinal));
+            if (chunkBundleCount != expectedChunkCount)
+                throw new InvalidOperationException(
+                    "Android Addressables produced " + chunkBundleCount +
+                    " chunk bundles; expected " + expectedChunkCount + ".");
+
+            if (bundleResults == null || bundleResults.Any(bundle => bundle == null ||
+                string.IsNullOrWhiteSpace(bundle.FilePath) ||
+                !File.Exists(Path.IsPathRooted(bundle.FilePath)
+                    ? bundle.FilePath
+                    : Path.Combine(projectRoot, bundle.FilePath))))
+                throw new FileNotFoundException(
+                    "Android Addressables reported one or more missing bundle files.");
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            AssetDatabase.SaveAssets();
+
+            Directory.CreateDirectory(buildDirectory);
+            BuildPlayerOptions buildOptions = new BuildPlayerOptions
+            {
+                scenes = enabledScenes.Select(scene => scene.path).ToArray(),
+                locationPathName = developmentApkPath,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.Development |
+                          BuildOptions.AllowDebugging
+            };
+
+            Debug.Log("[NeonCity Android CI][3/3] Building ARM64 IL2CPP Development APK for manual Profiler target selection.");
+            BuildReport report = BuildPipeline.BuildPlayer(buildOptions);
+            if (report == null || report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException(
+                    "Android Player build failed: " +
+                    (report != null ? report.summary.result.ToString() : "No BuildReport."));
+            if (!File.Exists(developmentApkPath))
+                throw new FileNotFoundException("Android Development APK was not created.", developmentApkPath);
+
+            long developmentApkBytes = new FileInfo(developmentApkPath).Length;
+            BuildPlayerOptions releaseOptions = buildOptions;
+            releaseOptions.locationPathName = releaseApkPath;
+            releaseOptions.options = BuildOptions.None;
+
+            Debug.Log("[NeonCity Android CI] Building ARM64 IL2CPP Release APK for device performance checks.");
+            BuildReport releaseReport = BuildPipeline.BuildPlayer(releaseOptions);
+            if (releaseReport == null || releaseReport.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException(
+                    "Android Release Player build failed: " +
+                    (releaseReport != null ? releaseReport.summary.result.ToString() : "No BuildReport."));
+            if (!File.Exists(releaseApkPath))
+                throw new FileNotFoundException("Android Release APK was not created.", releaseApkPath);
+
+            long releaseApkBytes = new FileInfo(releaseApkPath).Length;
+            string reportPath = Path.Combine(buildDirectory, "NeonCity-Android-validation.txt");
+            File.WriteAllText(reportPath,
+                "Neon City Android Player builds\n" +
+                "Unity: " + Application.unityVersion + "\n" +
+                "Target: Android ARM64 / IL2CPP\n" +
+                "Profiler APK: Development + AllowDebugging; select the running device manually in Profiler Target Selection\n" +
+                "Release APK: BuildOptions.None\n" +
+                "Bake bounds X: " + worldConfig.minChunkX + ".." + worldConfig.maxChunkX + "\n" +
+                "Bake bounds Z: " + worldConfig.minChunkZ + ".." + worldConfig.maxChunkZ + "\n" +
+                "Baked chunks: " + manifest.chunks.Length + "\n" +
+                "Addressables chunk bundles: " + chunkBundleCount + "\n" +
+                "Development APK: " + developmentApkPath + "\n" +
+                "Development APK bytes: " + developmentApkBytes + "\n" +
+                "Release APK: " + releaseApkPath + "\n" +
+                "Release APK bytes: " + releaseApkBytes + "\n" +
+                "Development build result: " + report.summary.result + "\n" +
+                "Release build result: " + releaseReport.summary.result + "\n");
+
+            Debug.Log("[NeonCity Android CI] PASS: Development APK (" +
+                      developmentApkBytes + " bytes) and Release APK (" +
+                      releaseApkBytes + " bytes) created.");
+        }
+
         static string DescribeChunkGroup(AddressableAssetGroup group)
         {
             if (group == null)
@@ -340,15 +501,14 @@ namespace NeonCity.Editor
                 throw new InvalidOperationException("Bake cache hit, but WorldConfig is missing: " + configPath);
 
             BakedCityManifest manifest = config.bakedCity;
-            if (manifest == null || manifest.chunks == null ||
-                manifest.chunks.Length != ExpectedChunkCount ||
-                manifest.seed != config.seed ||
-                manifest.minChunkX != -7 || manifest.maxChunkX != 7 ||
-                manifest.minChunkZ != -7 || manifest.maxChunkZ != 7 ||
-                string.IsNullOrWhiteSpace(manifest.buildId))
+            if (!config.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
+                throw new InvalidOperationException("Bake cache configuration is invalid: " + regionError);
+            if (manifest == null || string.IsNullOrWhiteSpace(manifest.buildId) ||
+                !manifest.MatchesConfig(config, out string manifestError))
             {
                 throw new InvalidOperationException(
-                    "Bake cache hit, but its manifest is incomplete or incompatible with the expected 15x15 city.");
+                    "Bake cache hit, but its manifest is incomplete or incompatible with WorldConfig: " +
+                    (manifest == null ? "manifest is missing." : manifestError));
             }
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
@@ -356,8 +516,8 @@ namespace NeonCity.Editor
             foreach (BakedChunkEntry chunk in manifest.chunks)
             {
                 if (chunk == null || string.IsNullOrWhiteSpace(chunk.address) ||
-                    chunk.coordinate.x < -7 || chunk.coordinate.x > 7 ||
-                    chunk.coordinate.y < -7 || chunk.coordinate.y > 7 ||
+                    chunk.coordinate.x < config.minChunkX || chunk.coordinate.x > config.maxChunkX ||
+                    chunk.coordinate.y < config.minChunkZ || chunk.coordinate.y > config.maxChunkZ ||
                     !coordinates.Add(chunk.coordinate) || !addresses.Add(chunk.address))
                 {
                     throw new InvalidOperationException(
@@ -369,9 +529,9 @@ namespace NeonCity.Editor
             AddressableAssetGroup chunkGroup = settings != null
                 ? settings.FindGroup(ChunkGroupName)
                 : null;
-            if (chunkGroup == null || chunkGroup.entries.Count != ExpectedChunkCount)
+            if (chunkGroup == null || chunkGroup.entries.Count != expectedChunkCount)
                 throw new InvalidOperationException(
-                    "Bake cache hit, but the chunk Addressables group does not contain exactly 225 entries. " +
+                    "Bake cache hit, but the chunk Addressables group does not contain exactly " + expectedChunkCount + " entries. " +
                     DescribeChunkGroup(chunkGroup));
 
             HashSet<string> registeredAddresses = new HashSet<string>();
@@ -431,8 +591,8 @@ namespace NeonCity.Editor
             }
 
             Debug.Log("[NeonCity CI][1/4] Cache validation passed: " +
-                      manifest.chunks.Length + " unique chunks, 225 persisted prefabs, " +
-                      "and 225 matching Addressables entries.");
+                      manifest.chunks.Length + " unique chunks, " + manifest.chunks.Length +
+                      " persisted prefabs, and matching Addressables entries.");
             return manifest;
         }
 

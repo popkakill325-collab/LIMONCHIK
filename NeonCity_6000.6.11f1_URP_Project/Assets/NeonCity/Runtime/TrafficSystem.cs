@@ -2,6 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Unity.Profiling;
+#endif
 using static NeonCity.WorldMath;
 using Random = UnityEngine.Random;
 
@@ -39,6 +42,7 @@ namespace NeonCity
 
         readonly List<TrafficCar> cars = new List<TrafficCar>();
         readonly Stack<TrafficCar> pool = new Stack<TrafficCar>();
+        readonly List<GameObject> usableCarPrefabs = new List<GameObject>();
         Transform root;
         float spawnT;
         int uidCounter;
@@ -92,20 +96,18 @@ namespace NeonCity
                 return;
             }
 
-            bool hasValidCarPrefab = false;
+            usableCarPrefabs.Clear();
             if (carPrefabs != null)
             {
                 for (int i = 0; i < carPrefabs.Length; i++)
                 {
-                    if (!HasUsableVisualPrefab(carPrefabs[i]))
-                        continue;
-
-                    hasValidCarPrefab = true;
-                    break;
+                    GameObject candidate = carPrefabs[i];
+                    if (HasUsableVisualPrefab(candidate) && !usableCarPrefabs.Contains(candidate))
+                        usableCarPrefabs.Add(candidate);
                 }
             }
 
-            if (!hasValidCarPrefab)
+            if (usableCarPrefabs.Count == 0)
             {
                 WarnMissingPrefabs();
                 enabled = false;
@@ -126,11 +128,20 @@ namespace NeonCity
         IEnumerator PrewarmPool()
         {
             prewarming = true;
+            // Warm only the first two vehicles. The remaining capacity is created
+            // lazily when traffic actually needs it, avoiding a maxCars-sized
+            // scene-startup burst and unnecessary resident objects in quiet scenes.
             int warmCount = Mathf.Min(Mathf.Max(0, maxCars), 2);
 
             for (int i = 0; i < warmCount; i++)
             {
-                TrafficCar car = Build();
+                TrafficCar car;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                using (PrewarmBuildMarker.Auto())
+                    car = Build();
+#else
+                car = Build();
+#endif
                 if (car == null)
                     break;
 
@@ -205,11 +216,14 @@ namespace NeonCity
             }
         }
 
-        void UpdateDistrictSpeed(TrafficCar car)
+        void UpdateDistrictSpeed(TrafficCar car, bool resolveDistrict = true)
         {
-            Vector2 position = UPos(car);
-            if (streamer.TryGetDistrictAtLocal(position.x, position.y, out DistrictType district))
-                car.district = district;
+            if (resolveDistrict)
+            {
+                Vector2 position = UPos(car);
+                if (streamer.TryGetDistrictAtLocal(position.x, position.y, out DistrictType district))
+                    car.district = district;
+            }
 
             car.cruise = car.baseCruise * DistrictCruiseFactor(car.district) *
                          RoadCruiseFactor(car.roadIdx);
@@ -233,8 +247,22 @@ namespace NeonCity
         }
 
         // ------------------------------------------------------------ главный цикл
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        static readonly ProfilerMarker FixedUpdateMarker =
+            new ProfilerMarker("GBC.Traffic.FixedUpdate");
+        static readonly ProfilerMarker StepMarker =
+            new ProfilerMarker("GBC.Traffic.Step");
+        static readonly ProfilerMarker BuildMarker =
+            new ProfilerMarker("GBC.Traffic.BuildVehicle");
+        static readonly ProfilerMarker PrewarmBuildMarker =
+            new ProfilerMarker("GBC.Traffic.PrewarmBuildVehicle");
+#endif
+
         void FixedUpdate()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var fixedUpdateScope = FixedUpdateMarker.Auto();
+#endif
             if (target == null) return;
             float dt = Time.fixedDeltaTime;
             Vector2 pl = ToMeters(target.position);
@@ -267,6 +295,9 @@ namespace NeonCity
 
         void Step(TrafficCar c, float dt, Vector2 pl, Quaternion cityRotation)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var stepScope = StepMarker.Auto();
+#endif
             // District limits change as a vehicle crosses block boundaries, even
             // when it remains on the same road segment.
             UpdateDistrictSpeed(c);
@@ -284,12 +315,30 @@ namespace NeonCity
 
             Vector2 u = UPos(c);
             Vector2 f = c.alongZ ? new Vector2(0, c.dir) : new Vector2(c.dir, 0);
-            float fy = Ground(u.x + f.x * .8f, u.y + f.y * .8f), by = Ground(u.x - f.x * .8f, u.y - f.y * .8f);
+
+            // All three samples lie on one axis-aligned road lane. Reuse the
+            // unchanged lateral-axis road lookup instead of resolving it three times.
+            RoadSample centerXRoad = SampleRoadX(u.x);
+            RoadSample centerZRoad = SampleRoadZ(u.y);
+            float centerY = Ground(u.x, u.y, centerXRoad, centerZRoad);
+
+            float frontX = u.x + f.x * .8f;
+            float frontZ = u.y + f.y * .8f;
+            float backX = u.x - f.x * .8f;
+            float backZ = u.y - f.y * .8f;
+
+            RoadSample frontXRoad = c.alongZ ? centerXRoad : SampleRoadX(frontX);
+            RoadSample frontZRoad = c.alongZ ? SampleRoadZ(frontZ) : centerZRoad;
+            RoadSample backXRoad = c.alongZ ? centerXRoad : SampleRoadX(backX);
+            RoadSample backZRoad = c.alongZ ? SampleRoadZ(backZ) : centerZRoad;
+
+            float fy = Ground(frontX, frontZ, frontXRoad, frontZRoad);
+            float by = Ground(backX, backZ, backXRoad, backZRoad);
             float tyaw = c.alongZ ? (c.dir > 0 ? 0f : 180f) : (c.dir > 0 ? 90f : 270f);
             c.yaw = Mathf.MoveTowardsAngle(c.yaw, tyaw, 200f * dt);
             float pitch = -Mathf.Atan2(fy - by, 1.6f) * Mathf.Rad2Deg;
 
-            c.rb.MovePosition(streamer.WorldPosition(u.x, u.y));
+            c.rb.MovePosition(streamer.WorldPosition(u.x, u.y, centerY));
             Quaternion worldRotation =
                 cityRotation * Quaternion.Euler(pitch, c.yaw, 0f);
             c.rb.MoveRotation(worldRotation);
@@ -423,7 +472,9 @@ namespace NeonCity
                 car.alongZ = vert; car.roadIdx = idx; car.roadPos = pos; car.dir = dir; car.outerLane = outerLane; car.along = along; car.lateral = lat;
                 car.baseCruise = Random.Range(cruiseMin, cruiseMax);
                 car.district = spawnDistrict;
-                UpdateDistrictSpeed(car);
+                // The spawn position was already resolved above; do not query the
+                // same baked district blocks a second time for this new vehicle.
+                UpdateDistrictSpeed(car, resolveDistrict: false);
                 car.speed = car.cruise * .6f; car.ignore = false; car.crashed = false; car.crashT = 0f; car.uid = ++uidCounter;
                 car.yaw = vert ? (dir > 0 ? 0f : 180f) : (dir > 0 ? 90f : 270f);
                 car.rb.isKinematic = true;
@@ -473,29 +524,16 @@ namespace NeonCity
 
         TrafficCar Build()
         {
-            if (carPrefabs == null || carPrefabs.Length == 0)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var buildScope = BuildMarker.Auto();
+#endif
+            if (usableCarPrefabs.Count == 0)
             {
                 WarnMissingPrefabs();
                 return null;
             }
 
-            GameObject prefab = null;
-            int startIndex = Random.Range(0, carPrefabs.Length);
-            for (int i = 0; i < carPrefabs.Length; i++)
-            {
-                GameObject candidate = carPrefabs[(startIndex + i) % carPrefabs.Length];
-                if (!HasUsableVisualPrefab(candidate))
-                    continue;
-
-                prefab = candidate;
-                break;
-            }
-
-            if (prefab == null)
-            {
-                WarnMissingPrefabs();
-                return null;
-            }
+            GameObject prefab = usableCarPrefabs[Random.Range(0, usableCarPrefabs.Count)];
 
             GameObject go = Instantiate(prefab, root);
             go.name = "TrafficCar";
@@ -505,15 +543,25 @@ namespace NeonCity
             if (car == null) car = go.AddComponent<TrafficCar>();
             car.sys = this;
 
-            // Reuse vehicle visuals, not its player controller, cameras, audio, UI or wheel physics.
-            foreach (Behaviour behaviour in go.GetComponentsInChildren<Behaviour>(true))
+            // Disable scripts first. Their OnDisable callbacks can alter the hierarchy,
+            // so collect the remaining components only after those callbacks have run.
+            Behaviour[] behaviours = go.GetComponentsInChildren<Behaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
             {
-                if (behaviour != car)
+                Behaviour behaviour = behaviours[i];
+                if (behaviour != null && behaviour != car)
                     behaviour.enabled = false;
             }
 
-            foreach (WheelCollider wheelCollider in go.GetComponentsInChildren<WheelCollider>(true))
-                wheelCollider.enabled = false;
+            // One post-callback component snapshot replaces the separate nested-body,
+            // renderer, collider and transform scans used by the old setup path.
+            Component[] components = go.GetComponentsInChildren<Component>(true);
+            for (int i = 0; i < components.Length; i++)
+            {
+                WheelCollider wheelCollider = components[i] as WheelCollider;
+                if (wheelCollider != null)
+                    wheelCollider.enabled = false;
+            }
 
             Rigidbody rb = go.GetComponent<Rigidbody>();
             if (rb == null) rb = go.AddComponent<Rigidbody>();
@@ -525,9 +573,10 @@ namespace NeonCity
 
             // Traffic uses one root body. Nested vehicle bodies would otherwise
             // simulate independently and detach from the kinematic traffic controller.
-            foreach (Rigidbody nestedBody in go.GetComponentsInChildren<Rigidbody>(true))
+            for (int i = 0; i < components.Length; i++)
             {
-                if (nestedBody == rb)
+                Rigidbody nestedBody = components[i] as Rigidbody;
+                if (nestedBody == null || nestedBody == rb)
                     continue;
 
                 nestedBody.isKinematic = true;
@@ -537,8 +586,9 @@ namespace NeonCity
 
             Bounds bounds = default;
             bool hasBounds = false;
-            foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>(true))
+            for (int i = 0; i < components.Length; i++)
             {
+                Renderer renderer = components[i] as Renderer;
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeSelf)
                     continue;
 
@@ -561,8 +611,12 @@ namespace NeonCity
             }
 
             bool hasSolidCollider = false;
-            foreach (Collider collider in go.GetComponentsInChildren<Collider>(true))
+            for (int i = 0; i < components.Length; i++)
             {
+                Collider collider = components[i] as Collider;
+                if (collider == null)
+                    continue;
+
                 if (collider is WheelCollider || collider.isTrigger)
                 {
                     collider.enabled = false;
@@ -591,25 +645,70 @@ namespace NeonCity
 
             car.length = Mathf.Max(bounds.size.x, bounds.size.z);
 
+            // Identify wheel pivots once, then collect each wheel's descendant renderer
+            // bounds in a single hierarchy pass. Avoid scanning every component once per wheel.
             List<Transform> wheelMeshes = new List<Transform>();
-            float detectedWheelRadius = 0f;
-            foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
+            Dictionary<Transform, int> wheelMeshIndices = new Dictionary<Transform, int>();
+            List<Bounds> wheelBounds = new List<Bounds>();
+            List<bool> hasWheelBounds = new List<bool>();
+
+            for (int i = 0; i < components.Length; i++)
             {
-                if (child == go.transform ||
+                Transform child = components[i] as Transform;
+                if (child == null ||
+                    child == go.transform ||
                     !HasWheelVisualName(child.name) ||
                     HasWheelVisualAncestor(child, go.transform))
                     continue;
 
-                Renderer[] wheelRenderers = child.GetComponentsInChildren<Renderer>(true);
-                if (wheelRenderers.Length == 0)
+                int wheelIndex = wheelMeshes.Count;
+                wheelMeshes.Add(child);
+                wheelMeshIndices.Add(child, wheelIndex);
+                wheelBounds.Add(default);
+                hasWheelBounds.Add(false);
+            }
+
+            for (int i = 0; i < components.Length; i++)
+            {
+                Renderer wheelRenderer = components[i] as Renderer;
+                if (wheelRenderer == null)
                     continue;
 
-                Bounds wheelBounds = wheelRenderers[0].bounds;
-                for (int i = 1; i < wheelRenderers.Length; i++)
-                    wheelBounds.Encapsulate(wheelRenderers[i].bounds);
+                Bounds rendererBounds = wheelRenderer.bounds;
+                for (Transform ancestor = wheelRenderer.transform;
+                     ancestor != null && ancestor != go.transform;
+                     ancestor = ancestor.parent)
+                {
+                    if (!wheelMeshIndices.TryGetValue(ancestor, out int wheelIndex))
+                        continue;
 
-                wheelMeshes.Add(child);
-                float radius = Mathf.Max(wheelBounds.extents.y, wheelBounds.extents.z);
+                    if (hasWheelBounds[wheelIndex])
+                    {
+                        Bounds accumulated = wheelBounds[wheelIndex];
+                        accumulated.Encapsulate(rendererBounds);
+                        wheelBounds[wheelIndex] = accumulated;
+                    }
+                    else
+                    {
+                        wheelBounds[wheelIndex] = rendererBounds;
+                        hasWheelBounds[wheelIndex] = true;
+                    }
+                }
+            }
+
+            float detectedWheelRadius = 0f;
+            for (int i = wheelMeshes.Count - 1; i >= 0; i--)
+            {
+                if (!hasWheelBounds[i])
+                {
+                    wheelMeshes.RemoveAt(i);
+                    wheelBounds.RemoveAt(i);
+                    hasWheelBounds.RemoveAt(i);
+                    continue;
+                }
+
+                Bounds wheel = wheelBounds[i];
+                float radius = Mathf.Max(wheel.extents.y, wheel.extents.z);
                 if (radius > 0.05f && radius < 1.5f)
                     detectedWheelRadius = Mathf.Max(detectedWheelRadius, radius);
             }
