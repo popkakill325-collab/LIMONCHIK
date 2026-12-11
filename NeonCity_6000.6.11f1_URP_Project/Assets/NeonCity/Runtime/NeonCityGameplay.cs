@@ -413,7 +413,8 @@ namespace NeonCity
 
             float waited = 0f;
             while (streamer != null && streamer.enabled &&
-                   !streamer.Chunks.ContainsKey(chunk) && waited < 60f)
+                   (streamer.IsPreloading || !streamer.Chunks.ContainsKey(chunk)) &&
+                   waited < 90f)
             {
                 waited += Time.unscaledDeltaTime;
                 yield return null;
@@ -429,7 +430,7 @@ namespace NeonCity
 
             if (!streamer.Chunks.ContainsKey(chunk))
             {
-                Debug.LogError("[NeonCity] Стартовый чанк " + chunk + " не загрузился за 60 секунд. Машина не создана.");
+                Debug.LogError("[NeonCity] Стартовая область вокруг чанка " + chunk + " не сгенерировалась за 90 секунд. Машина не создана.");
                 ReleaseSpawnAnchor(true);
                 startupRoutine = null;
                 yield break;

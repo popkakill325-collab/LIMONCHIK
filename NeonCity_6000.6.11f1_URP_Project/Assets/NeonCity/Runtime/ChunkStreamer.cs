@@ -30,7 +30,7 @@ namespace NeonCity
         public WorldConfig config;
         public Transform target;
 
-        [Tooltip("Generate the initial area around the target when the scene starts.")]
+        [Tooltip("Generate the initial streaming ring when the gameplay target becomes available.")]
         public bool preloadAtStart = true;
 
         public event Action<ChunkView> ChunkLoaded;
@@ -73,6 +73,7 @@ namespace NeonCity
 
         public IReadOnlyDictionary<Vector2Int, ChunkView> Chunks => chunks;
         public int LoadedChunkCount => chunks.Count;
+        public bool IsPreloading => preloading;
         public int ActiveSeed => config != null ? config.seed : 0;
         public float ChunkSize => CH;
 
@@ -442,6 +443,13 @@ namespace NeonCity
             {
                 previousMovingFast = movingFast;
                 needsSchedule = true;
+            }
+
+            if (targetChanged && chunks.Count == 0 && preloadAtStart && !preloading)
+            {
+                preloading = true;
+                StartCoroutine(PreloadRoutine());
+                return;
             }
 
             if (movingFast)

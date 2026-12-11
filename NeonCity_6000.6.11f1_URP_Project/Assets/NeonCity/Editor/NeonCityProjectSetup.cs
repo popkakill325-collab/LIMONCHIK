@@ -272,7 +272,7 @@ namespace NeonCity.Editor
                 GameObject worldObject = new GameObject("Neon City World");
                 ChunkStreamer streamer = worldObject.AddComponent<ChunkStreamer>();
                 streamer.config = config;
-                streamer.preloadAtStart = false;
+                streamer.preloadAtStart = true;
 
                 GameObject cameraObject = new GameObject("Explorer Camera");
                 cameraObject.tag = "MainCamera";
