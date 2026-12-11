@@ -47,7 +47,7 @@ namespace NeonCity
 
     public class TreeData { public Vector3 pos; public int species; public int variantIdx; public float scale, yaw; public DistrictType district; }
 
-    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public int variantIdx; public Vector3 size; public DistrictType district; }
+    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int variantIdx; public Vector3 size; public DistrictType district; }
 
     [Serializable]
     public struct ShopPointData

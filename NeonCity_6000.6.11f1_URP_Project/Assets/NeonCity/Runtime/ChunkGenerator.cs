@@ -150,7 +150,6 @@ namespace NeonCity
             float x,
             float z,
             float yaw = 0f,
-            int color = 0,
             Vector3? size = null)
         {
             data.props.Add(new PropData
@@ -158,7 +157,6 @@ namespace NeonCity
                 kind = kind,
                 pos = new Vector3(x, Ground(x, z), z),
                 yaw = yaw,
-                colorIdx = color,
                 variantIdx = AssetVariantIndex(x, z),
                 size = size ?? Vector3.zero,
                 district = currentDistrict
@@ -330,7 +328,7 @@ namespace NeonCity
                     for (float x = lot.x + 1.2f; x + 2.6f <= lot.Right; x += 2.6f)
                     {
                         if (random.Next() < .55f)
-                            Prop(PropKind.ParkedCar, x + 1.3f, rowZ + 1.8f, 0f, Ri(0, 4));
+                            Prop(PropKind.ParkedCar, x + 1.3f, rowZ + 1.8f, 0f);
                     }
                 }
             }
@@ -345,7 +343,7 @@ namespace NeonCity
                     for (float z = lot.z + 1.2f; z + 2.6f <= lot.Top; z += 2.6f)
                     {
                         if (random.Next() < .55f)
-                            Prop(PropKind.ParkedCar, columnX + 1.8f, z + 1.3f, 90f, Ri(0, 4));
+                            Prop(PropKind.ParkedCar, columnX + 1.8f, z + 1.3f, 90f);
                     }
                 }
             }
@@ -365,7 +363,7 @@ namespace NeonCity
             for (float z = lot.z + buildingDepth + 2.4f; z + 2.2f <= lot.Top - 0.6f; z += 3f)
             {
                 for (float x = lot.x + 1.2f; x + 5.6f <= lot.Right - 0.6f; x += 6.4f)
-                    Prop(PropKind.Container, x + 2.8f, z + 1.1f, 0f, Ri(0, 3), new Vector3(5.6f, 1.6f, 2.2f));
+                    Prop(PropKind.Container, x + 2.8f, z + 1.1f, 0f, new Vector3(5.6f, 1.6f, 2.2f));
             }
 
             if (lot.w >= 14f && lot.d >= 16f)
