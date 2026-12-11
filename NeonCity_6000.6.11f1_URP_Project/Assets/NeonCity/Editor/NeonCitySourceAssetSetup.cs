@@ -671,13 +671,13 @@ namespace NeonCity.Editor
                    current[0].roof == expected[2];
         }
 
-        [MenuItem("Neon City/Configure Source Art")]
+        [MenuItem("Neon City/Настроить исходные ассеты")]
         static void ConfigureMenu()
         {
             Configure();
         }
 
-        [MenuItem("Neon City/Rebuild Source Art Catalog")]
+        [MenuItem("Neon City/Пересобрать каталог ассетов")]
         static void RebuildCatalogMenu()
         {
             string markerPath = Path.Combine(ProjectRoot, CatalogMarker.Replace('/', Path.DirectorySeparatorChar));
@@ -686,7 +686,7 @@ namespace NeonCity.Editor
             Configure();
         }
 
-        [MenuItem("Neon City/Reimport Source Models and Palette Materials")]
+        [MenuItem("Neon City/Переимпортировать модели и материалы")]
         static void ReimportSourceModels()
         {
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
@@ -713,7 +713,7 @@ namespace NeonCity.Editor
             }
         }
 
-        [MenuItem("Neon City/Validate Source Art")]
+        [MenuItem("Neon City/Проверить исходные ассеты")]
         static void ValidateSourceArt()
         {
             WorldConfig config = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath);
