@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
 using Unity.Profiling;
 #endif
 using UnityEngine;
@@ -114,11 +114,11 @@ namespace NeonCity
         public static float BumpF(float x, float z) => (NoiseUtil.Vn(x * .07f + 3, z * .07f + 9) - .5f) * 1.4f;
 
 #if UNITY_EDITOR
-        /// <summary>Editor Bake instrumentation; excluded from Player builds.</summary>
+        /// <summary>Editor-only ground-call instrumentation; excluded from Player builds.</summary>
         public static long GroundCallCount;
 #endif
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
         static readonly ProfilerMarker GroundMarker =
             new ProfilerMarker("GBC.WorldMath.Ground");
 #endif
@@ -128,7 +128,7 @@ namespace NeonCity
 #if UNITY_EDITOR
             GroundCallCount++;
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             using (GroundMarker.Auto())
                 return GroundUnprofiled(x, z);
 #else
@@ -145,7 +145,7 @@ namespace NeonCity
 #if UNITY_EDITOR
             GroundCallCount++;
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             using (GroundMarker.Auto())
                 return GroundUnprofiled(x, z, xRoad, zRoad);
 #else

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
 using Unity.Profiling;
 #endif
 using static NeonCity.WorldMath;
@@ -136,7 +136,7 @@ namespace NeonCity
             for (int i = 0; i < warmCount; i++)
             {
                 TrafficCar car;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
                 using (PrewarmBuildMarker.Auto())
                     car = Build();
 #else
@@ -247,7 +247,7 @@ namespace NeonCity
         }
 
         // ------------------------------------------------------------ главный цикл
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
         static readonly ProfilerMarker FixedUpdateMarker =
             new ProfilerMarker("GBC.Traffic.FixedUpdate");
         static readonly ProfilerMarker StepMarker =
@@ -260,7 +260,7 @@ namespace NeonCity
 
         void FixedUpdate()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             using var fixedUpdateScope = FixedUpdateMarker.Auto();
 #endif
             if (target == null) return;
@@ -295,7 +295,7 @@ namespace NeonCity
 
         void Step(TrafficCar c, float dt, Vector2 pl, Quaternion cityRotation)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             using var stepScope = StepMarker.Auto();
 #endif
             // District limits change as a vehicle crosses block boundaries, even
@@ -524,7 +524,7 @@ namespace NeonCity
 
         TrafficCar Build()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             using var buildScope = BuildMarker.Auto();
 #endif
             if (usableCarPrefabs.Count == 0)
