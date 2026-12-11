@@ -63,28 +63,15 @@ namespace NeonCity
 
         // ------------------------------------------------------------ small generators
 
-        void TryTrafficLight(
-            int roadXIndex,
-            int roadZIndex,
-            float x,
-            float z,
-            float intersectionX,
-            float intersectionZ,
-            int seed,
-            float chance)
+        int AssetVariantIndex(float x, float z)
         {
-            // Major highways remain free of pedestrian-scale traffic signals.
-            if (RoadType(roadXIndex) == RoadClass.Highway ||
-                RoadType(roadZIndex) == RoadClass.Highway)
-                return;
-
-            Rng signalRandom = new Rng(seed);
-            if (signalRandom.Next() >= chance)
-                return;
-
-            Vector3 toIntersection = new Vector3(intersectionX - x, 0f, intersectionZ - z);
-            float yaw = Mathf.Atan2(toIntersection.x, toIntersection.z) * Mathf.Rad2Deg;
-            Prop(PropKind.TrafficLight, x, z, yaw);
+            unchecked
+            {
+                int hash = data.worldSeed;
+                hash = (hash * 397) ^ Mathf.RoundToInt(x * 10f);
+                hash = (hash * 397) ^ Mathf.RoundToInt(z * 10f);
+                return hash & int.MaxValue;
+            }
         }
 
         void Tree(float x, float z, int species = -1)
@@ -151,6 +138,7 @@ namespace NeonCity
             {
                 pos = new Vector3(x, Ground(x, z), z),
                 species = species,
+                variantIdx = AssetVariantIndex(x, z),
                 scale = Mathf.Lerp(scaleMin, scaleMax, random.Next()),
                 yaw = random.Next() * 360f,
                 district = currentDistrict
@@ -171,6 +159,7 @@ namespace NeonCity
                 pos = new Vector3(x, Ground(x, z), z),
                 yaw = yaw,
                 colorIdx = color,
+                variantIdx = AssetVariantIndex(x, z),
                 size = size ?? Vector3.zero,
                 district = currentDistrict
             });
@@ -185,6 +174,7 @@ namespace NeonCity
                 floors = floors,
                 tall = tall,
                 colorIdx = color,
+                assetVariantIndex = AssetVariantIndex(rectangle.Center.x, rectangle.Center.y),
                 baseY = Ground(rectangle.Center.x, rectangle.Center.y),
                 district = currentDistrict
             };
@@ -293,19 +283,22 @@ namespace NeonCity
 
             if (random.Next() < .5f) Prop(PropKind.Bench, lot.Center.x + 2f, lot.z + 1.2f);
             if (random.Next() < .5f) Prop(PropKind.Bench, lot.x + 1.2f, lot.Center.y + 2f, 90f);
+
+            int coverCount = Mathf.Clamp(Mathf.FloorToInt(lot.w * lot.d / 150f), 2, 8);
+            for (int n = 0; n < coverCount; n++)
+            {
+                float x = lot.x + 1.5f + random.Next() * Mathf.Max(0.1f, lot.w - 3f);
+                float z = lot.z + 1.5f + random.Next() * Mathf.Max(0.1f, lot.d - 3f);
+                Prop(PropKind.GroundCover, x, z, random.Next() * 360f);
+            }
         }
 
         void Plaza(RectF lot)
         {
             if (lot.w >= 13f && lot.d >= 13f)
             {
-                Prop(
-                    PropKind.Fountain,
-                    lot.Center.x,
-                    lot.Center.y,
-                    0f,
-                    0,
-                    new Vector3(Mathf.Min(5.8f, lot.w * .48f), 1f, Mathf.Min(5.8f, lot.d * .48f)));
+                // A planted island and seating replace the unsupported fountain placeholder.
+                Prop(PropKind.Planter, lot.Center.x, lot.Center.y, 0f);
 
                 if (lot.w >= 18f && lot.d >= 18f)
                 {
@@ -315,7 +308,7 @@ namespace NeonCity
             }
             else
             {
-                Prop(PropKind.Planter, lot.Center.x, lot.Center.y, 0f, 0, new Vector3(4.8f, 0.8f, 4.8f));
+                Prop(PropKind.Planter, lot.Center.x, lot.Center.y, 0f);
             }
 
             Tree(lot.x + 2f, lot.z + 2f);
@@ -373,6 +366,15 @@ namespace NeonCity
             {
                 for (float x = lot.x + 1.2f; x + 5.6f <= lot.Right - 0.6f; x += 6.4f)
                     Prop(PropKind.Container, x + 2.8f, z + 1.1f, 0f, Ri(0, 3), new Vector3(5.6f, 1.6f, 2.2f));
+            }
+
+            if (lot.w >= 14f && lot.d >= 16f)
+            {
+                // Construction-yard detail: keep small site equipment near the lot edge,
+                // away from the warehouse footprint and container lanes.
+                Prop(PropKind.Worksite, lot.x + 2.2f, lot.Top - 2.2f, 90f);
+                if (random.Next() < .7f)
+                    Prop(PropKind.Worksite, lot.Right - 2.2f, lot.z + buildingDepth + 2.1f, 0f);
             }
         }
 
@@ -445,6 +447,14 @@ namespace NeonCity
                 float z = lot.z + Ri(2, Mathf.Max(2, (int)lot.d - 2));
                 Tree(x, z);
             }
+
+            int coverCount = Mathf.Clamp(Mathf.FloorToInt(lot.w * lot.d / 55f), 3, 18);
+            for (int n = 0; n < coverCount; n++)
+            {
+                float x = lot.x + 1f + random.Next() * Mathf.Max(.1f, lot.w - 2f);
+                float z = lot.z + 1f + random.Next() * Mathf.Max(.1f, lot.d - 2f);
+                Prop(PropKind.GroundCover, x, z, random.Next() * 360f);
+            }
         }
 
         /// <summary>Лес с шумовыми просеками. Обрабатывает несколько рядов за один шаг итератора.</summary>
@@ -482,7 +492,14 @@ namespace NeonCity
                         (.25f + .75f * Mathf.Min(1f, edgeDistance / 6f)) *
                         (.75f + .25f * density);
 
-                    if (roll < probability) Tree(x, z);
+                    if (roll < probability)
+                    {
+                        Tree(x, z);
+                    }
+                    else if (roll < probability + .12f)
+                    {
+                        Prop(PropKind.GroundCover, x, z, random.Next() * 360f);
+                    }
                 }
 
                 if (++row % 4 == 0)
@@ -774,33 +791,6 @@ namespace NeonCity
                         }
                     }
 
-                    // Traffic signals use isolated per-corner streams, so adding them
-                    // cannot reshuffle existing lamps, bins, trees or benches.
-                    float trafficLightChance;
-                    switch (district)
-                    {
-                        case DistrictType.Downtown: trafficLightChance = .88f; break;
-                        case DistrictType.Commercial: trafficLightChance = .68f; break;
-                        case DistrictType.Industrial: trafficLightChance = .34f; break;
-                        case DistrictType.Residential: trafficLightChance = .14f; break;
-                        case DistrictType.Suburban: trafficLightChance = .06f; break;
-                        default: trafficLightChance = .02f; break;
-                    }
-
-                    int signalSeed = StreetFurnitureSeed(i, j) ^ unchecked((int)0xBB67AE85);
-                    TryTrafficLight(i, j,
-                        x0 + 2f, z0 + 0.8f,
-                        LnX(i), LnZ(j), signalSeed ^ 0x13579BDF, trafficLightChance);
-                    TryTrafficLight(i + 1, j,
-                        x1 - 2f, z0 + 0.8f,
-                        LnX(i + 1), LnZ(j), signalSeed ^ 0x2468ACE0, trafficLightChance);
-                    TryTrafficLight(i, j + 1,
-                        x0 + 2f, z1 - 0.8f,
-                        LnX(i), LnZ(j + 1), signalSeed ^ 0x10293847, trafficLightChance);
-                    TryTrafficLight(i + 1, j + 1,
-                        x1 - 2f, z1 - 0.8f,
-                        LnX(i + 1), LnZ(j + 1), signalSeed ^ unchecked((int)0x89ABCDEF), trafficLightChance);
-
                     // Street furniture uses a separate block stream, independent
                     // from parcel contents and parcel iteration order.
                     random = new Rng(StreetFurnitureSeed(i, j));
@@ -828,11 +818,6 @@ namespace NeonCity
                         : district == DistrictType.Commercial ? .16f : .28f;
                     if (random.Next() < mailboxChance)
                         Prop(PropKind.Mailbox, x0 + 0.8f, z1 - 0.8f);
-
-                    float phoneBoxChance = district == DistrictType.Downtown ? .42f
-                        : district == DistrictType.Commercial ? .5f : .12f;
-                    if (random.Next() < phoneBoxChance)
-                        Prop(PropKind.PhoneBox, x0 + Ri(4, Mathf.Max(5, (int)blockWidth - 4)), z0 + 0.8f);
 
                     if (!forestBlock)
                     {

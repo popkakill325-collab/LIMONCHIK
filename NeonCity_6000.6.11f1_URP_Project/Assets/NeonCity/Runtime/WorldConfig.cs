@@ -14,7 +14,21 @@ namespace NeonCity
         public GameObject roof;
     }
 
-    /// <summary>Optional district-specific asset overrides. Empty slots fall back to WorldConfig defaults.</summary>
+    [Serializable]
+    public sealed class TreePrefabVariants
+    {
+        [Range(0, 3)] public int species;
+        public GameObject[] prefabs;
+    }
+
+    [Serializable]
+    public sealed class PropPrefabVariants
+    {
+        public PropKind kind;
+        public GameObject[] prefabs;
+    }
+
+    /// <summary>Optional district-specific model pools. Missing pools fall back to shared catalog pools.</summary>
     [Serializable]
     public sealed class DistrictAssetSet
     {
@@ -24,10 +38,12 @@ namespace NeonCity
         public Material[] surfaceMaterials;
         public ModularBuilding[] modularLow;
         public ModularBuilding[] modularTall;
+        public GameObject[] tallBuildingPrefabs;
+        public GameObject[] lowBuildingPrefabs;
         public GameObject[] housePrefabs;
         public GameObject[] storefrontPrefabs;
-        public GameObject[] treePrefabs;
-        public GameObject[] propPrefabs;
+        public TreePrefabVariants[] treeVariants;
+        public PropPrefabVariants[] propVariants;
     }
 
     /// <summary>
@@ -73,31 +89,32 @@ namespace NeonCity
         [Tooltip("8 типов вывесок: продуктовые магазины, салон, аптека, пекарня, шаурма, кофе.")]
         public Material[] storefrontSignMaterials;
 
-        [Header("Наборы ассетов районов")]
-        [Tooltip("Необязательные переопределения зданий, витрин, деревьев и объектов для каждого типа района.")]
+        [Header("Каталог моделей по районам")]
+        [Tooltip("Пулы зданий, деревьев и уличных объектов. Все массивы заполняются из SourcePacks.")]
         public DistrictAssetSet[] districtAssetSets;
 
-        [Header("Необязательные модели")]
+        [Header("Общие пулы моделей")]
+        [Tooltip("Fallback-пулы зданий по этажности.")]
+        public GameObject[] tallBuildingPrefabs;
+        public GameObject[] lowBuildingPrefabs;
+
+        [Tooltip("Полноценные модели домов и коммерческих фасадов.")]
+        public GameObject[] housePrefabs;
+        public GameObject[] storefrontPrefabs;
+
+        [Tooltip("Варианты деревьев по species 0..3.")]
+        public TreePrefabVariants[] treeVariants;
+
+        [Tooltip("Варианты уличных объектов по PropKind.")]
+        public PropPrefabVariants[] propVariants;
+
+        [Tooltip("Полный пул моделей транспорта для парковок.")]
+        public GameObject[] parkedVehiclePrefabs;
+
+        [Header("Модульная архитектура")]
         [Tooltip("Модульные здания: ground, middle, roof. Части рассчитаны на размер 1x1x1.")]
         public ModularBuilding[] modularLow;
         public ModularBuilding[] modularTall;
-
-        [Tooltip("Импортированные полноценные модели зданий. Индексы закреплены в BuildingPrefabFor.")]
-        public GameObject[] buildingPrefabs;
-
-        [Tooltip("Готовые дома фиксированного размера.")]
-        public GameObject[] housePrefabs;
-
-        [Tooltip("Витрины 8 типов. Локальный фасад модели направлен вдоль +Z.")]
-        public GameObject[] storefrontPrefabs;
-
-        [Tooltip("4 вида деревьев.")]
-        public GameObject[] treePrefabs;
-
-        [Tooltip("Порядок соответствует PropKind: Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter, Fountain, TrafficLight.")]
-        public GameObject[] propPrefabs;
-        [Tooltip("Импортированные модели автомобилей для парковок, выбираются по стабильному индексу генератора.")]
-        public GameObject[] parkedVehiclePrefabs;
 
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
         static Shader fallbackShader;
@@ -338,30 +355,6 @@ namespace NeonCity
                 ParseColor(defaults[fallbackIndex]));
         }
 
-        DistrictAssetSet FindDistrictAssets(DistrictType district)
-        {
-            if (districtAssetSets == null) return null;
-            for (int i = 0; i < districtAssetSets.Length; i++)
-            {
-                DistrictAssetSet set = districtAssetSets[i];
-                if (set != null && set.district == district)
-                    return set;
-            }
-            return null;
-        }
-
-        static GameObject PickPrefab(GameObject[] districtItems, GameObject[] sharedItems, int index)
-        {
-            if (districtItems != null && index >= 0 && index < districtItems.Length &&
-                districtItems[index] != null)
-                return districtItems[index];
-
-            if (sharedItems != null && index >= 0 && index < sharedItems.Length)
-                return sharedItems[index];
-
-            return null;
-        }
-
         static ModularBuilding PickModule(ModularBuilding[] items, int index)
         {
             if (items == null || items.Length == 0) return null;
@@ -391,6 +384,44 @@ namespace NeonCity
             return null;
         }
 
+        static TreePrefabVariants FindTreePool(TreePrefabVariants[] pools, int species)
+        {
+            if (pools == null) return null;
+            for (int i = 0; i < pools.Length; i++)
+            {
+                TreePrefabVariants pool = pools[i];
+                if (pool != null && pool.species == species &&
+                    pool.prefabs != null && pool.prefabs.Length > 0)
+                    return pool;
+            }
+            return null;
+        }
+
+        static PropPrefabVariants FindPropPool(PropPrefabVariants[] pools, PropKind kind)
+        {
+            if (pools == null) return null;
+            for (int i = 0; i < pools.Length; i++)
+            {
+                PropPrefabVariants pool = pools[i];
+                if (pool != null && pool.kind == kind &&
+                    pool.prefabs != null && pool.prefabs.Length > 0)
+                    return pool;
+            }
+            return null;
+        }
+
+        DistrictAssetSet FindDistrictAssets(DistrictType district)
+        {
+            if (districtAssetSets == null) return null;
+            for (int i = 0; i < districtAssetSets.Length; i++)
+            {
+                DistrictAssetSet set = districtAssetSets[i];
+                if (set != null && set.district == district)
+                    return set;
+            }
+            return null;
+        }
+
         public ModularBuilding ModularBuildingFor(DistrictType district, bool tall, int index)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
@@ -399,42 +430,16 @@ namespace NeonCity
                 : null;
             ModularBuilding[] sharedItems = tall ? modularTall : modularLow;
 
-            return PickModule(districtItems, index) ?? PickModule(sharedItems, index);
+            if (districtItems != null && districtItems.Length > 0)
+                return districtItems[SafeIndex(index, districtItems.Length)] ?? PickModule(districtItems, index);
+            return PickModule(sharedItems, index);
         }
 
-        public GameObject HousePrefabFor(DistrictType district, int index)
+        public GameObject HousePrefabFor(DistrictType district, int variantIndex)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            GameObject districtPrefab = PickVariantPrefab(set != null ? set.housePrefabs : null, index);
-            return districtPrefab != null ? districtPrefab : PickVariantPrefab(housePrefabs, index);
-        }
-
-        static readonly int[] StorefrontBuildingChoices = { 3, 4 };
-        static readonly int[] DowntownTallBuildingChoices = { 6, 7, 9, 10, 11, 12 };
-        static readonly int[] DowntownLowBuildingChoices = { 5, 6, 10, 11, 12 };
-        static readonly int[] CommercialTallBuildingChoices = { 5, 6, 10, 11, 12 };
-        static readonly int[] CommercialLowBuildingChoices = { 3, 4, 5, 11 };
-        static readonly int[] IndustrialBuildingChoices = { 13, 14 };
-        static readonly int[] ResidentialTallBuildingChoices = { 8, 9, 5, 6 };
-        static readonly int[] ResidentialLowBuildingChoices = { 0, 1, 2, 8 };
-        static readonly int[] SuburbanTallBuildingChoices = { 8, 5, 6 };
-        static readonly int[] SuburbanLowBuildingChoices = { 0, 1, 2, 8 };
-
-        GameObject PickBuildingModel(int[] choices, int index)
-        {
-            if (buildingPrefabs == null || choices == null || choices.Length == 0)
-                return null;
-
-            int start = SafeIndex(index, choices.Length);
-            for (int offset = 0; offset < choices.Length; offset++)
-            {
-                int assetIndex = choices[(start + offset) % choices.Length];
-                if (assetIndex >= 0 && assetIndex < buildingPrefabs.Length &&
-                    buildingPrefabs[assetIndex] != null)
-                    return buildingPrefabs[assetIndex];
-            }
-
-            return PickVariantPrefab(buildingPrefabs, index);
+            GameObject selected = PickVariantPrefab(set != null ? set.housePrefabs : null, variantIndex);
+            return selected != null ? selected : PickVariantPrefab(housePrefabs, variantIndex);
         }
 
         public GameObject BuildingPrefabFor(
@@ -442,78 +447,61 @@ namespace NeonCity
             bool tall,
             bool isHouse,
             bool isStorefront,
-            int index)
+            int variantIndex)
         {
             if (isHouse)
-                return HousePrefabFor(district, index);
+                return HousePrefabFor(district, variantIndex);
 
-            int[] choices;
+            DistrictAssetSet set = FindDistrictAssets(district);
+            GameObject[] districtPool = null;
+            if (set != null)
+            {
+                if (isStorefront)
+                    districtPool = set.storefrontPrefabs;
+                else
+                    districtPool = tall ? set.tallBuildingPrefabs : set.lowBuildingPrefabs;
+            }
+
+            GameObject selected = PickVariantPrefab(districtPool, variantIndex);
+            if (selected != null) return selected;
+
             if (isStorefront)
-            {
-                choices = StorefrontBuildingChoices;
-            }
-            else
-            {
-                switch (district)
-                {
-                    case DistrictType.Downtown:
-                        choices = tall ? DowntownTallBuildingChoices : DowntownLowBuildingChoices;
-                        break;
-                    case DistrictType.Commercial:
-                        choices = tall ? CommercialTallBuildingChoices : CommercialLowBuildingChoices;
-                        break;
-                    case DistrictType.Industrial:
-                        choices = IndustrialBuildingChoices;
-                        break;
-                    case DistrictType.Residential:
-                        choices = tall ? ResidentialTallBuildingChoices : ResidentialLowBuildingChoices;
-                        break;
-                    case DistrictType.GreenBelt:
-                    case DistrictType.Suburban:
-                    default:
-                        choices = tall ? SuburbanTallBuildingChoices : SuburbanLowBuildingChoices;
-                        break;
-                }
-            }
+                return PickVariantPrefab(storefrontPrefabs, variantIndex);
 
-            return PickBuildingModel(choices, index);
+            return PickVariantPrefab(
+                tall ? tallBuildingPrefabs : lowBuildingPrefabs,
+                variantIndex);
         }
 
-        public GameObject StorefrontPrefabFor(DistrictType district, int index)
+        public GameObject StorefrontPrefabFor(DistrictType district, int variantIndex)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            return PickPrefab(set != null ? set.storefrontPrefabs : null, storefrontPrefabs, index);
+            GameObject selected = PickVariantPrefab(set != null ? set.storefrontPrefabs : null, variantIndex);
+            return selected != null ? selected : PickVariantPrefab(storefrontPrefabs, variantIndex);
         }
 
-        public GameObject TreePrefabFor(DistrictType district, int index)
+        public GameObject TreePrefabFor(DistrictType district, int species, int variantIndex)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
-            GameObject districtPrefab = PickVariantPrefab(set != null ? set.treePrefabs : null, index);
-            return districtPrefab != null ? districtPrefab : PickVariantPrefab(treePrefabs, index);
+            TreePrefabVariants pool = FindTreePool(set != null ? set.treeVariants : null, species);
+            if (pool == null)
+                pool = FindTreePool(treeVariants, species);
+
+            return pool != null ? PickVariantPrefab(pool.prefabs, variantIndex) : null;
         }
 
-        public GameObject PropPrefabFor(DistrictType district, int index)
+        public GameObject PropPrefabFor(DistrictType district, int kindIndex, int variantIndex)
         {
-            return PropPrefabFor(district, index, 0);
-        }
+            PropKind kind = (PropKind)kindIndex;
+            if (kind == PropKind.ParkedCar)
+                return PickVariantPrefab(parkedVehiclePrefabs, variantIndex);
 
-        public GameObject PropPrefabFor(DistrictType district, int index, int variantIndex)
-        {
             DistrictAssetSet set = FindDistrictAssets(district);
+            PropPrefabVariants pool = FindPropPool(set != null ? set.propVariants : null, kind);
+            if (pool == null)
+                pool = FindPropPool(propVariants, kind);
 
-            if (index == (int)PropKind.ParkedCar)
-            {
-                GameObject districtOverride =
-                    PickPrefab(set != null ? set.propPrefabs : null, null, index);
-                if (districtOverride != null)
-                    return districtOverride;
-
-                GameObject vehicle = PickVariantPrefab(parkedVehiclePrefabs, variantIndex);
-                if (vehicle != null)
-                    return vehicle;
-            }
-
-            return PickPrefab(set != null ? set.propPrefabs : null, propPrefabs, index);
+            return pool != null ? PickVariantPrefab(pool.prefabs, variantIndex) : null;
         }
 
         public Material HouseRoof()

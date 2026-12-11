@@ -11,7 +11,7 @@ namespace NeonCity
 
     public enum RoadClass { Local, Avenue, Highway }
 
-    public enum PropKind { Lamp, Hydrant, Mailbox, PhoneBox, Bench, Bin, BusStop, ParkedCar, Container, Planter, Fountain, TrafficLight }
+    public enum PropKind { Lamp, Hydrant, Mailbox, Bench, Bin, BusStop, ParkedCar, Container, Planter, GroundCover, Worksite }
 
     /// <summary>Поверхности земли — каждая получает свой материал.</summary>
     public enum SurfaceKind { Terrain, Road, Sidewalk, Park, Meadow, House, Forest, Plaza, Parking, Industrial, Shop, Marking, MarkingWhite }
@@ -39,14 +39,15 @@ namespace NeonCity
         public int floors;
         public bool tall, house, industrial, shop;
         public int colorIdx;
+        public int assetVariantIndex;
         public float baseY;
         public int storefrontSide = -1;
         public int storefrontType;
     }
 
-    public class TreeData { public Vector3 pos; public int species; public float scale, yaw; public DistrictType district; }
+    public class TreeData { public Vector3 pos; public int species; public int variantIdx; public float scale, yaw; public DistrictType district; }
 
-    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public Vector3 size; public DistrictType district; }
+    public class PropData { public PropKind kind; public Vector3 pos; public float yaw; public int colorIdx; public int variantIdx; public Vector3 size; public DistrictType district; }
 
     [Serializable]
     public struct ShopPointData

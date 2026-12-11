@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -6,48 +7,84 @@ namespace NeonCity.Tests
     public sealed class SourceAssetSelectionTests
     {
         WorldConfig config;
-        GameObject[] buildings;
-        GameObject[] houses;
-        GameObject[] trees;
-        GameObject[] props;
+        readonly List<GameObject> created = new List<GameObject>();
+
+        GameObject[] downtownTall;
+        GameObject[] commercialStorefronts;
+        GameObject[] sharedHouses;
         GameObject[] vehicles;
-        GameObject[] suburbanProps;
-        GameObject industrialDumpster;
+        GameObject[] treeSpecies0;
+        GameObject[] treeSpecies3;
+        GameObject[] sharedBenchVariants;
+        GameObject suburbanLamp;
+        GameObject industrialContainer;
 
         [SetUp]
         public void SetUp()
         {
             config = ScriptableObject.CreateInstance<WorldConfig>();
-            buildings = CreateNamedObjects("building", 15);
-            houses = CreateNamedObjects("house", 2);
-            trees = CreateNamedObjects("tree", 4);
-            props = CreateNamedObjects("prop", 12);
-            vehicles = CreateNamedObjects("vehicle", 5);
-            suburbanProps = new GameObject[12];
-            suburbanProps[(int)PropKind.Lamp] = new GameObject("suburban_lamp");
-            suburbanProps[(int)PropKind.Bin] = new GameObject("suburban_bin");
-            industrialDumpster = new GameObject("industrial_dumpster");
 
-            config.buildingPrefabs = buildings;
-            config.housePrefabs = houses;
-            config.treePrefabs = trees;
-            config.propPrefabs = props;
+            downtownTall = CreateNamedObjects("downtown_tall", 3);
+            GameObject[] sharedTall = CreateNamedObjects("shared_tall", 2);
+            GameObject[] sharedLow = CreateNamedObjects("shared_low", 2);
+            commercialStorefronts = CreateNamedObjects("commercial_storefront", 3);
+            sharedHouses = CreateNamedObjects("house", 3);
+            vehicles = CreateNamedObjects("vehicle", 6);
+            treeSpecies0 = CreateNamedObjects("tree_broadleaf", 2);
+            treeSpecies3 = CreateNamedObjects("tree_hedge", 3);
+            sharedBenchVariants = CreateNamedObjects("bench", 2);
+
+            suburbanLamp = CreateNamedObject("suburban_lamp");
+            industrialContainer = CreateNamedObject("industrial_container");
+            GameObject downtownBench = CreateNamedObject("downtown_bench");
+            GameObject sharedLamp = CreateNamedObject("shared_lamp");
+            GameObject sharedContainer = CreateNamedObject("shared_container");
+            GameObject[] planters = CreateNamedObjects("planter", 1);
+
+            config.tallBuildingPrefabs = sharedTall;
+            config.lowBuildingPrefabs = sharedLow;
+            config.housePrefabs = sharedHouses;
+            config.storefrontPrefabs = commercialStorefronts;
             config.parkedVehiclePrefabs = vehicles;
-            config.storefrontPrefabs = new[] { buildings[3], buildings[4] };
+            config.treeVariants = new[]
+            {
+                new TreePrefabVariants { species = 0, prefabs = treeSpecies0 },
+                new TreePrefabVariants { species = 3, prefabs = treeSpecies3 }
+            };
+            config.propVariants = new[]
+            {
+                new PropPrefabVariants { kind = PropKind.Lamp, prefabs = new[] { sharedLamp } },
+                new PropPrefabVariants { kind = PropKind.Bench, prefabs = sharedBenchVariants },
+                new PropPrefabVariants { kind = PropKind.Container, prefabs = new[] { sharedContainer } },
+                new PropPrefabVariants { kind = PropKind.Planter, prefabs = planters }
+            };
             config.districtAssetSets = new[]
             {
                 new DistrictAssetSet
                 {
+                    district = DistrictType.Downtown,
+                    tallBuildingPrefabs = downtownTall,
+                    storefrontPrefabs = commercialStorefronts,
+                    propVariants = new[]
+                    {
+                        new PropPrefabVariants { kind = PropKind.Bench, prefabs = new[] { downtownBench } }
+                    }
+                },
+                new DistrictAssetSet
+                {
                     district = DistrictType.Suburban,
-                    propPrefabs = suburbanProps
+                    housePrefabs = sharedHouses,
+                    propVariants = new[]
+                    {
+                        new PropPrefabVariants { kind = PropKind.Lamp, prefabs = new[] { suburbanLamp } }
+                    }
                 },
                 new DistrictAssetSet
                 {
                     district = DistrictType.Industrial,
-                    propPrefabs = new GameObject[(int)PropKind.TrafficLight + 1]
+                    propVariants = new[]
                     {
-                        null, null, null, null, null, null, null, null,
-                        industrialDumpster, null, null, null
+                        new PropPrefabVariants { kind = PropKind.Container, prefabs = new[] { industrialContainer } }
                     }
                 }
             };
@@ -56,101 +93,106 @@ namespace NeonCity.Tests
         [TearDown]
         public void TearDown()
         {
-            DestroyAll(buildings);
-            DestroyAll(houses);
-            DestroyAll(trees);
-            DestroyAll(props);
-            DestroyAll(vehicles);
-            DestroyAll(suburbanProps);
-            if (industrialDumpster != null) Object.DestroyImmediate(industrialDumpster);
+            for (int i = 0; i < created.Count; i++)
+                if (created[i] != null)
+                    Object.DestroyImmediate(created[i]);
+            created.Clear();
+
             if (config != null)
                 Object.DestroyImmediate(config);
         }
 
         [Test]
-        public void BuildingModelsFollowDistrictAndHeightSelection()
+        public void BuildingModelsUseDistrictPoolsAndDeterministicVariantIndices()
         {
             Assert.AreSame(
-                buildings[6],
-                config.BuildingPrefabFor(DistrictType.Downtown, true, false, false, 0));
-            Assert.AreSame(
-                buildings[7],
-                config.BuildingPrefabFor(DistrictType.Downtown, true, false, false, 1));
-            Assert.AreSame(
-                buildings[13],
-                config.BuildingPrefabFor(DistrictType.Industrial, false, false, false, 0));
-            Assert.AreSame(
-                buildings[8],
-                config.BuildingPrefabFor(DistrictType.GreenBelt, false, false, false, 3));
-        }
+                downtownTall[2],
+                config.BuildingPrefabFor(DistrictType.Downtown, true, false, false, 2));
 
-        [Test]
-        public void StorefrontAndHouseModelsUseTheirOwnAssetSets()
-        {
             Assert.AreSame(
-                buildings[4],
+                commercialStorefronts[1],
                 config.BuildingPrefabFor(DistrictType.Commercial, false, false, true, 1));
+
             Assert.AreSame(
-                houses[1],
-                config.BuildingPrefabFor(DistrictType.Suburban, false, true, false, 1));
+                sharedHouses[2],
+                config.BuildingPrefabFor(DistrictType.Suburban, false, true, false, 2));
+
+            // Empty district pools fall back to the shared pools.
+            Assert.AreSame(
+                config.tallBuildingPrefabs[1],
+                config.BuildingPrefabFor(DistrictType.GreenBelt, true, false, false, 1));
         }
 
         [Test]
-        public void TreeSpeciesSelectionWrapsAcrossTheImportedSet()
+        public void TreeSpeciesAndVariantIndicesSelectTheirOwnPools()
         {
-            Assert.AreSame(trees[3], config.TreePrefabFor(DistrictType.GreenBelt, 3));
-            Assert.AreSame(trees[0], config.TreePrefabFor(DistrictType.GreenBelt, 4));
+            Assert.AreSame(treeSpecies0[1], config.TreePrefabFor(DistrictType.GreenBelt, 0, 1));
+            Assert.AreSame(treeSpecies3[2], config.TreePrefabFor(DistrictType.Suburban, 3, 2));
+            Assert.IsNull(config.TreePrefabFor(DistrictType.Downtown, 2, 0));
         }
 
         [Test]
-        public void StreetPropIndicesMatchPropKindContract()
+        public void PropKindsSelectVariantPoolsWithoutHardCodedArraySlots()
         {
             Assert.AreSame(
-                props[(int)PropKind.Bench],
-                config.PropPrefabFor(DistrictType.Downtown, (int)PropKind.Bench));
+                sharedBenchVariants[1],
+                config.PropPrefabFor(DistrictType.Commercial, (int)PropKind.Bench, 1));
+
             Assert.AreSame(
-                vehicles[4],
-                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.ParkedCar, 4));
+                vehicles[5],
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.ParkedCar, 5));
+
+            Assert.AreSame(
+                config.propVariants[3].prefabs[0],
+                config.PropPrefabFor(DistrictType.GreenBelt, (int)PropKind.Planter, 0));
         }
 
         [Test]
-        public void DistrictPropOverridesTakePrecedenceAndFallBackToSharedAssets()
+        public void DistrictPropOverridesTakePrecedenceAndUseSharedFallbacks()
         {
             Assert.AreSame(
-                suburbanProps[(int)PropKind.Lamp],
-                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Lamp));
+                suburbanLamp,
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Lamp, 0));
+
             Assert.AreSame(
-                props[(int)PropKind.Bench],
-                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Bench));
+                sharedBenchVariants[0],
+                config.PropPrefabFor(DistrictType.Suburban, (int)PropKind.Bench, 0));
+
             Assert.AreSame(
-                industrialDumpster,
-                config.PropPrefabFor(DistrictType.Industrial, (int)PropKind.Container));
+                industrialContainer,
+                config.PropPrefabFor(DistrictType.Industrial, (int)PropKind.Container, 0));
+
+            Assert.AreSame(
+                config.propVariants[3].prefabs[0],
+                config.PropPrefabFor(DistrictType.Industrial, (int)PropKind.Planter, 0));
         }
 
         [Test]
         public void MissingImportedBuildingModelsDoNotSelectAProceduralFallback()
         {
-            config.buildingPrefabs = null;
+            config.tallBuildingPrefabs = null;
+            config.districtAssetSets = new[]
+            {
+                new DistrictAssetSet { district = DistrictType.Downtown }
+            };
+
             Assert.IsNull(config.BuildingPrefabFor(
                 DistrictType.Downtown, true, false, false, 0));
         }
 
-        static GameObject[] CreateNamedObjects(string prefix, int count)
+        GameObject[] CreateNamedObjects(string prefix, int count)
         {
             var result = new GameObject[count];
             for (int i = 0; i < count; i++)
-                result[i] = new GameObject(prefix + "_" + i);
+                result[i] = CreateNamedObject(prefix + "_" + i);
             return result;
         }
 
-        static void DestroyAll(GameObject[] objects)
+        GameObject CreateNamedObject(string objectName)
         {
-            if (objects == null)
-                return;
-
-            for (int i = 0; i < objects.Length; i++)
-                if (objects[i] != null)
-                    Object.DestroyImmediate(objects[i]);
+            var item = new GameObject(objectName);
+            created.Add(item);
+            return item;
         }
     }
 }

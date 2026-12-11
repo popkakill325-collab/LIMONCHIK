@@ -674,7 +674,7 @@ namespace NeonCity
                 building.tall,
                 building.house,
                 storefront,
-                building.colorIdx);
+                building.assetVariantIndex);
 
             if (prefab == null)
             {
@@ -732,7 +732,7 @@ namespace NeonCity
 
         void BuildTree(TreeData tree)
         {
-            GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species);
+            GameObject treePrefab = cfg.TreePrefabFor(tree.district, tree.species, tree.variantIdx);
             if (treePrefab == null)
             {
                 WarnMissingPrefab(
@@ -752,7 +752,7 @@ namespace NeonCity
         void BuildProp(PropData prop)
         {
             int kindIndex = (int)prop.kind;
-            GameObject prefab = cfg.PropPrefabFor(prop.district, kindIndex, prop.colorIdx);
+            GameObject prefab = cfg.PropPrefabFor(prop.district, kindIndex, prop.variantIdx);
 
             if (prefab == null)
             {
