@@ -428,9 +428,11 @@ namespace NeonCity
                 yield break;
             }
 
-            if (!streamer.Chunks.ContainsKey(chunk))
+            if (streamer.IsPreloading || !streamer.Chunks.ContainsKey(chunk))
             {
-                Debug.LogError("[NeonCity] Стартовая область вокруг чанка " + chunk + " не сгенерировалась за 90 секунд. Машина не создана.");
+                Debug.LogError(
+                    "[NeonCity] Стартовое кольцо вокруг чанка " + chunk +
+                    " не было полностью сгенерировано за 90 секунд. Машина не создана.");
                 ReleaseSpawnAnchor(true);
                 startupRoutine = null;
                 yield break;
