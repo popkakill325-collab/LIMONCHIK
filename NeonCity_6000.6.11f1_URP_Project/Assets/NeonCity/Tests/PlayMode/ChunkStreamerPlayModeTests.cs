@@ -88,6 +88,33 @@ namespace NeonCity.Tests
             Assert.That(streamer.enabled, Is.True);
             Assert.That(streamer.target, Is.SameAs(gameplay.Car.transform),
                 "Streaming must follow the player vehicle after the gameplay handoff.");
+
+            BakedCityManifest gameplayManifest = streamer.config.bakedCity;
+            Vector3 localSpawn = streamer.transform.InverseTransformPoint(gameplay.Car.transform.position);
+            Vector2Int spawnChunk = new Vector2Int(
+                Mathf.FloorToInt(localSpawn.x / WorldMath.CH),
+                Mathf.FloorToInt(localSpawn.z / WorldMath.CH));
+            Assert.That(gameplayManifest.Contains(spawnChunk.x, spawnChunk.y), Is.True,
+                "The player must spawn inside the baked manifest region.");
+
+            Vector3 localForward = streamer.transform.InverseTransformDirection(
+                gameplay.Car.transform.forward).normalized;
+            bool bakedRunwayAlongX =
+                gameplayManifest.maxChunkX - gameplayManifest.minChunkX >=
+                gameplayManifest.maxChunkZ - gameplayManifest.minChunkZ;
+            Vector3 expectedForward;
+            if (bakedRunwayAlongX)
+                expectedForward = gameplayManifest.maxChunkX >= -gameplayManifest.minChunkX
+                    ? Vector3.right
+                    : Vector3.left;
+            else
+                expectedForward = gameplayManifest.maxChunkZ >= -gameplayManifest.minChunkZ
+                    ? Vector3.forward
+                    : Vector3.back;
+
+            Assert.That(Vector3.Dot(localForward, expectedForward), Is.GreaterThan(0.99f),
+                "The player must face along the longest available baked axis toward its larger runway.");
+
             Assert.That(gameplay.Car.GetComponent<Rigidbody>(), Is.Not.Null,
                 "The Rigidbody must be on the gameplay root so streaming, traffic and shop checks track the moving vehicle.");
 
