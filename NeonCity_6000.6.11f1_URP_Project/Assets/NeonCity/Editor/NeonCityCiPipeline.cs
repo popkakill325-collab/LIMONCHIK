@@ -344,18 +344,13 @@ namespace NeonCity.Editor
             BakedCityManifest manifest = config.bakedCity;
             if (!config.TryGetBakeChunkCount(out int expectedChunkCount, out string regionError))
                 throw new InvalidOperationException("Bake cache configuration is invalid: " + regionError);
-            if (manifest == null || manifest.chunks == null ||
-                manifest.chunks.Length != expectedChunkCount ||
-                manifest.seed != config.seed ||
-                manifest.minChunkX != config.minChunkX || manifest.maxChunkX != config.maxChunkX ||
-                manifest.minChunkZ != config.minChunkZ || manifest.maxChunkZ != config.maxChunkZ ||
-                string.IsNullOrWhiteSpace(manifest.buildId))
+            if (manifest == null || string.IsNullOrWhiteSpace(manifest.buildId) ||
+                !manifest.MatchesConfig(config, out string manifestError))
             {
                 throw new InvalidOperationException(
-                    "Bake cache hit, but its manifest is incomplete or incompatible with the configured city region.");
+                    "Bake cache hit, but its manifest is incomplete or incompatible with WorldConfig: " +
+                    (manifest == null ? "manifest is missing." : manifestError));
             }
-            if (!manifest.TryValidate(out string manifestError))
-                throw new InvalidOperationException("Bake cache manifest failed structural validation: " + manifestError);
 
             HashSet<Vector2Int> coordinates = new HashSet<Vector2Int>();
             HashSet<string> addresses = new HashSet<string>();
