@@ -786,9 +786,11 @@ namespace NeonCity
                     float aspectError = Mathf.Abs(
                         Mathf.Log((placedWidth / placedDepth) /
                                   Mathf.Max(0.001f, targetWidth / targetDepth)));
-                    float score = floorError * 100f +
-                                  (1f - usedArea / lotArea) * 8f +
-                                  aspectError * 2f;
+                    // Footprint coverage is the primary visual criterion. Floor labels are
+                    // approximate and must not force a tiny pencil tower into every lot.
+                    float score = floorError * 4f +
+                                  (1f - usedArea / lotArea) * 24f +
+                                  aspectError * 2.5f;
 
                     if (score < bestScore)
                     {
@@ -828,7 +830,9 @@ namespace NeonCity
             for (int i = 0; i < familyOrder.Count; i++)
             {
                 BuildingCandidate item = families[familyOrder[i]];
-                if (item.score <= minimumScore + 0.001f)
+                // Keep several near-best authored families eligible. Selecting only the
+                // exact minimum made entire neighborhoods repeat one model family.
+                if (item.score <= minimumScore + 18f)
                     bestFamilies.Add(item);
             }
 
