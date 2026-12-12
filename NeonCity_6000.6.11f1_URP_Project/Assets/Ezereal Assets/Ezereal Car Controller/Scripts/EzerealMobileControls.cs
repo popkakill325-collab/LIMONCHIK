@@ -22,8 +22,6 @@ namespace Ezereal
         RectTransform safeRoot;
         RectTransform joystickKnob;
         RectTransform joystickRect;
-        bool joystickActive;
-
         const float JoystickRadius = 82f;
 
         void Awake()
@@ -46,7 +44,6 @@ namespace Ezereal
             car.SetMobileThrottle(0f);
             car.SetMobileBrake(0f);
             car.SetMobileHandbrake(0f);
-            joystickActive = false;
             if (joystickKnob != null) joystickKnob.anchoredPosition = Vector2.zero;
         }
 
@@ -70,10 +67,6 @@ namespace Ezereal
                     eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             }
 
-            InputSystemUIInputModule inputModule =
-                eventSystem.GetComponent<InputSystemUIInputModule>();
-            if (inputModule != null)
-                inputModule.AssignDefaultActions();
         }
 
         void BuildOverlay()
@@ -156,7 +149,6 @@ namespace Ezereal
                 local / (joystickRect.rect.width * .5f), 1f);
 
             joystickKnob.anchoredPosition = value * JoystickRadius;
-            joystickActive = true;
             car.SetMobileSteer(Mathf.Abs(value.x) < .055f ? 0f : value.x);
         }
 
