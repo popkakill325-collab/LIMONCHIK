@@ -330,7 +330,7 @@ namespace NeonCity.Editor
                     if (grass && fine > 0.985f)
                     {
                         Color blade = new Color(0.72f, 1.08f, 0.68f, 1f);
-                        color = Color.Lerp(color, Color.Scale(color, blade), 0.42f);
+                        color = Color.Lerp(color, color * blade, 0.42f);
                     }
                     pixels[y * size + x] = color;
                 }
@@ -1197,7 +1197,7 @@ namespace NeonCity.Editor
 
         public override uint GetVersion()
         {
-            return 4;
+            return 5;
         }
 
         void OnPreprocessModel()
