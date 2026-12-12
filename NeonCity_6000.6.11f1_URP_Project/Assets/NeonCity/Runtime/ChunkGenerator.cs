@@ -213,13 +213,13 @@ namespace NeonCity
             switch (district)
             {
                 case DistrictType.Downtown:
-                    floors = Ri(18, 35);
+                    floors = Ri(8, 25);
                     break;
                 case DistrictType.Commercial:
                     floors = Ri(3, 10);
                     break;
                 case DistrictType.Residential:
-                    floors = density > .62f ? Ri(8, 17) : Ri(4, 9);
+                    floors = density > .62f ? Ri(8, 11) : Ri(4, 9);
                     break;
                 case DistrictType.Suburban:
                     floors = Ri(2, 4);
@@ -246,18 +246,9 @@ namespace NeonCity
 
         void HouseLot(RectF lot)
         {
-            float houseWidth = Mathf.Min(lot.w - 4.8f, Ri(8, 12));
-            float houseDepth = Mathf.Min(lot.d - 4.8f, Ri(6, 9));
-            float houseX = lot.x + Ri(2, Mathf.Max(2, (int)(lot.w - houseWidth - 1.6f)));
-            float houseZ = lot.z + Ri(2, Mathf.Max(2, (int)(lot.d - houseDepth - 1.6f)));
-
-            BuildingData house = Building(
-                new RectF(houseX, houseZ, houseWidth, houseDepth),
-                FL,
-                1,
-                false,
-                Ri(0, 4));
-
+            // The parcel is a placement envelope, not a scale target. The selected
+            // house keeps its authored dimensions and is centred inside this envelope.
+            BuildingData house = Building(lot, FL, 1, false, Ri(0, 4));
             house.house = true;
 
             if (random.Next() < .8f) Tree(lot.Right - 1.6f, lot.Top - 1.6f);
@@ -351,10 +342,18 @@ namespace NeonCity
 
         void Industrial(RectF lot)
         {
-            float buildingDepth = Mathf.Min(12f, lot.d - 6f);
+            // The warehouse is placed in its authored footprint; the remaining lot
+            // stays available for loading lanes and industrial props.
+            const float warehouseWidth = 17.2f;
+            const float warehouseDepth = 12.88f;
+            float buildingDepth = Mathf.Min(warehouseDepth, lot.d - 6f);
+            float buildingWidth = Mathf.Min(warehouseWidth, lot.w - 1.6f);
 
             Building(
-                new RectF(lot.x + 0.8f, lot.z + 0.8f, lot.w - 1.6f, buildingDepth),
+                new RectF(lot.x + (lot.w - buildingWidth) * 0.5f,
+                          lot.z + 0.8f,
+                          buildingWidth,
+                          buildingDepth),
                 2f * FL,
                 2,
                 false,
