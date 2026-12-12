@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -44,7 +45,10 @@ namespace Ezereal
             car.SetMobileThrottle(0f);
             car.SetMobileBrake(0f);
             car.SetMobileHandbrake(0f);
+            joystickPointerId = int.MinValue;
             if (joystickKnob != null) joystickKnob.anchoredPosition = Vector2.zero;
+            for (int i = 0; i < resetHoldButtons.Count; i++)
+                resetHoldButtons[i]();
         }
 
         void EnsureEventSystem()
@@ -125,10 +129,24 @@ namespace Ezereal
             knobImage.raycastTarget = false;
 
             AddEvent(baseObject, EventTriggerType.PointerDown, data =>
-                UpdateJoystick((PointerEventData)data));
+            {
+                PointerEventData pointer = (PointerEventData)data;
+                if (joystickPointerId != int.MinValue) return;
+                joystickPointerId = pointer.pointerId;
+                UpdateJoystick(pointer);
+            });
             AddEvent(baseObject, EventTriggerType.Drag, data =>
-                UpdateJoystick((PointerEventData)data));
-            AddEvent(baseObject, EventTriggerType.PointerUp, _ => ResetJoystick());
+            {
+                PointerEventData pointer = (PointerEventData)data;
+                if (pointer.pointerId == joystickPointerId)
+                    UpdateJoystick(pointer);
+            });
+            AddEvent(baseObject, EventTriggerType.PointerUp, data =>
+            {
+                PointerEventData pointer = (PointerEventData)data;
+                if (pointer.pointerId == joystickPointerId)
+                    ResetJoystick();
+            });
 
             CreateLabel(baseObject.transform, "РУЛЬ", 22f,
                 new Color(.88f, .95f, 1f, .78f), new Vector2(0f, -72f));
@@ -243,9 +261,27 @@ namespace Ezereal
             CreateLabel(button.transform, caption, size.y > 120f ? 25f : 19f,
                 Color.white, Vector2.zero);
 
-            AddEvent(button, EventTriggerType.PointerDown, _ => pressed());
-            AddEvent(button, EventTriggerType.PointerUp, _ => released());
-            AddEvent(button, EventTriggerType.PointerExit, _ => released());
+            var heldPointers = new HashSet<int>();
+            AddEvent(button, EventTriggerType.PointerDown, data =>
+            {
+                int pointerId = ((PointerEventData)data).pointerId;
+                if (heldPointers.Add(pointerId) && heldPointers.Count == 1)
+                    pressed();
+            });
+
+            Action<BaseEventData> releasePointer = data =>
+            {
+                int pointerId = ((PointerEventData)data).pointerId;
+                if (heldPointers.Remove(pointerId) && heldPointers.Count == 0)
+                    released();
+            };
+            AddEvent(button, EventTriggerType.PointerUp, releasePointer);
+            AddEvent(button, EventTriggerType.PointerExit, releasePointer);
+            resetHoldButtons.Add(() =>
+            {
+                heldPointers.Clear();
+                released();
+            });
         }
 
         void CreateTapButton(
