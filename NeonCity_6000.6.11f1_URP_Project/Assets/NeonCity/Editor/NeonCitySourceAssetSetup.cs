@@ -270,11 +270,11 @@ namespace NeonCity.Editor
             houses = Combine(houses, suburbHouses);
 
             GameObject[] downtownTall = Japanese(
-                "tb_mansion_10f_01", "tb_mansion_10f_01_b", "tb_mansion_10f_01_c",
                 "tb_tower_mansion_24f_01",
+                "tb_mansion_10f_01", "tb_mansion_10f_01_b", "tb_mansion_10f_01_c",
                 "tb_office_building_8f_01", "tb_office_building_8f_01_b", "tb_office_building_8f_01_c",
                 "tb_tenant_building_7f_01", "tb_tenant_building_7f_01_b", "tb_tenant_building_7f_01_c",
-                "tb_danchi_5f_01", "tb_danchi_5f_01_b", "tb_danchi_5f_01_c");
+                "tb_pencil_building_6f_01", "tb_pencil_building_6f_01_b", "tb_pencil_building_6f_01_c");
 
             GameObject[] downtownLow = Japanese(
                 "tb_danchi_4f_01",
@@ -284,20 +284,22 @@ namespace NeonCity.Editor
                 "tb_parking_garage_3f_01");
 
             GameObject[] residentialTall = Japanese(
-                "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_mansion_5f_01_c",
                 "tb_mansion_10f_01", "tb_mansion_10f_01_b", "tb_mansion_10f_01_c",
-                "tb_danchi_4f_01", "tb_danchi_5f_01", "tb_danchi_5f_01_b", "tb_danchi_5f_01_c");
-
-            GameObject[] residentialLow = Japanese(
-                "tb_danchi_4f_01", "tb_danchi_5f_01", "tb_danchi_5f_01_b", "tb_danchi_5f_01_c",
-                "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b", "tb_wooden_apartment_2f_01_c",
-                "tb_house_modern_2f_01", "tb_house_tile_2f_01");
-
-            GameObject[] commercialTall = Japanese(
                 "tb_office_building_8f_01", "tb_office_building_8f_01_b", "tb_office_building_8f_01_c",
                 "tb_tenant_building_7f_01", "tb_tenant_building_7f_01_b", "tb_tenant_building_7f_01_c",
-                "tb_pencil_building_6f_01", "tb_pencil_building_6f_01_b", "tb_pencil_building_6f_01_c",
-                "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_mansion_5f_01_c");
+                "tb_pencil_building_6f_01", "tb_pencil_building_6f_01_b", "tb_pencil_building_6f_01_c");
+
+            GameObject[] residentialLow = Japanese(
+                "tb_danchi_4f_01",
+                "tb_danchi_5f_01", "tb_danchi_5f_01_b", "tb_danchi_5f_01_c",
+                "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_mansion_5f_01_c",
+                "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b", "tb_wooden_apartment_2f_01_c");
+
+            GameObject[] commercialTall = Japanese(
+                "tb_mansion_10f_01", "tb_mansion_10f_01_b", "tb_mansion_10f_01_c",
+                "tb_office_building_8f_01", "tb_office_building_8f_01_b", "tb_office_building_8f_01_c",
+                "tb_tenant_building_7f_01", "tb_tenant_building_7f_01_b", "tb_tenant_building_7f_01_c",
+                "tb_pencil_building_6f_01", "tb_pencil_building_6f_01_b", "tb_pencil_building_6f_01_c");
 
             GameObject[] commercialLow = Japanese(
                 "tb_shop_house_3f_01", "tb_shop_house_3f_01_b", "tb_shop_house_3f_01_c",
@@ -309,7 +311,7 @@ namespace NeonCity.Editor
                 "tb_office_building_8f_01", "tb_office_building_8f_01_b", "tb_office_building_8f_01_c");
 
             GameObject[] industrialLow = Japanese(
-                "tb_warehouse_workshop_01", "tb_parking_garage_3f_01", "tb_danchi_4f_01");
+                "tb_warehouse_workshop_01", "tb_parking_garage_3f_01");
 
             GameObject[] greenTall = Japanese(
                 "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_danchi_4f_01");
@@ -318,8 +320,7 @@ namespace NeonCity.Editor
                 "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b");
 
             GameObject[] suburbanTall = Japanese(
-                "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b",
-                "tb_danchi_4f_01", "tb_house_tile_2f_01");
+                "tb_danchi_4f_01", "tb_mansion_5f_01", "tb_mansion_5f_01_b");
             GameObject[] suburbanLow = Combine(
                 Japanese(
                     "tb_house_modern_2f_01", "tb_house_modern_2f_01_b", "tb_house_modern_2f_01_c",
