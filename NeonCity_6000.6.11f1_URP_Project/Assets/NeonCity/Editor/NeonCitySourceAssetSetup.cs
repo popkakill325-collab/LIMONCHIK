@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -886,6 +887,7 @@ namespace NeonCity.Editor
             }
 
             bool passed = true;
+            passed &= ValidateImportedModelCatalog();
             passed &= ValidatePool("tall buildings", config.tallBuildingPrefabs, 10);
             passed &= ValidatePool("low buildings", config.lowBuildingPrefabs, 10);
             passed &= ValidatePool("houses", config.housePrefabs, 8);
@@ -952,6 +954,140 @@ namespace NeonCity.Editor
                 Debug.Log("[Neon City] Source-art validation passed: model pools are populated and imported prefabs have renderer materials.");
             else
                 Debug.LogError("[Neon City] Source-art validation failed. See missing models/materials above.");
+        }
+
+        [MenuItem("Neon City/Сформировать ведомость моделей")]
+        static void ExportModelAuditMenu()
+        {
+            ValidateImportedModelCatalog();
+        }
+
+        static bool ValidateImportedModelCatalog()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:Model", new[] { ModelRoot.TrimEnd('/') });
+            var csv = new StringBuilder(guids.Length * 180);
+            csv.AppendLine("asset_path,model,width_m,height_m,depth_m,root_scale_x,root_scale_y,root_scale_z,renderers,materials,textured_materials,missing_materials,material_names");
+
+            int imported = 0;
+            int missingPrefabs = 0;
+            int missingRenderers = 0;
+            int missingMaterials = 0;
+            int texturedMaterials = 0;
+
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string assetPath = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (!assetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) &&
+                    !assetPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+                if (prefab == null)
+                {
+                    missingPrefabs++;
+                    csv.Append(Csv(assetPath)).Append(",,,,,,,,0,0,0,0,IMPORT_FAILED").AppendLine();
+                    continue;
+                }
+
+                imported++;
+                Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+                Vector3 rootScale = prefab.transform.localScale;
+                Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
+                bool hasBounds = false;
+                int materialCount = 0;
+                int texturedCount = 0;
+                int missingCount = 0;
+                var materialNames = new List<string>();
+
+                Matrix4x4 worldToRoot = prefab.transform.worldToLocalMatrix;
+                for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+                {
+                    Renderer renderer = renderers[rendererIndex];
+                    Bounds rendererBounds = renderer.bounds;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        Vector3 worldCorner = new Vector3(
+                            (corner & 1) == 0 ? rendererBounds.min.x : rendererBounds.max.x,
+                            (corner & 2) == 0 ? rendererBounds.min.y : rendererBounds.max.y,
+                            (corner & 4) == 0 ? rendererBounds.min.z : rendererBounds.max.z);
+                        Vector3 localCorner = worldToRoot.MultiplyPoint3x4(worldCorner);
+                        if (hasBounds) bounds.Encapsulate(localCorner);
+                        else { bounds = new Bounds(localCorner, Vector3.zero); hasBounds = true; }
+                    }
+
+                    Material[] materials = renderer.sharedMaterials;
+                    if (materials == null) continue;
+                    for (int materialIndex = 0; materialIndex < materials.Length; materialIndex++)
+                    {
+                        Material material = materials[materialIndex];
+                        materialCount++;
+                        if (material == null || material.shader == null)
+                        {
+                            missingCount++;
+                            continue;
+                        }
+
+                        if (!materialNames.Contains(material.name))
+                            materialNames.Add(material.name);
+                        bool hasTexture = false;
+                        string[] properties = material.GetTexturePropertyNames();
+                        for (int propertyIndex = 0; propertyIndex < properties.Length; propertyIndex++)
+                        {
+                            if (material.GetTexture(properties[propertyIndex]) != null)
+                            {
+                                hasTexture = true;
+                                break;
+                            }
+                        }
+                        if (hasTexture) texturedCount++;
+                    }
+                }
+
+                if (renderers.Length == 0) missingRenderers++;
+                if (missingCount > 0) missingMaterials += missingCount;
+
+                float width = bounds.size.x * Mathf.Abs(rootScale.x);
+                float height = bounds.size.y * Mathf.Abs(rootScale.y);
+                float depth = bounds.size.z * Mathf.Abs(rootScale.z);
+                csv.Append(Csv(assetPath)).Append(',')
+                    .Append(Csv(prefab.name)).Append(',')
+                    .Append(width.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(height.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(depth.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(rootScale.x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(rootScale.y.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(rootScale.z.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(renderers.Length).Append(',')
+                    .Append(materialCount).Append(',')
+                    .Append(texturedCount).Append(',')
+                    .Append(missingCount).Append(',')
+                    .Append(Csv(string.Join(";", materialNames))).AppendLine();
+                texturedMaterials += texturedCount;
+            }
+
+            string reportDirectory = Path.Combine(ProjectRoot, "Assets/NeonCity/Reports");
+            Directory.CreateDirectory(reportDirectory);
+            string reportPath = Path.Combine(reportDirectory, "SourceModelAudit.csv");
+            File.WriteAllText(reportPath, csv.ToString(), new UTF8Encoding(true));
+
+            bool passed = imported >= 300 && missingPrefabs == 0 &&
+                          missingRenderers == 0 && missingMaterials == 0;
+            Debug.Log(
+                "[Neon City] Model audit: " + imported + " imported / " + guids.Length +
+                " Model assets; " + missingPrefabs + " import failures; " +
+                missingRenderers + " without renderers; " + missingMaterials +
+                " missing materials; " + texturedMaterials +
+                " textured material slots. Report: Assets/NeonCity/Reports/SourceModelAudit.csv");
+
+            if (!passed)
+                Debug.LogError("[Neon City] Model audit failed. Expected at least 300 imported models and valid renderers/materials.");
+            return passed;
+        }
+
+        static string Csv(string value)
+        {
+            if (value == null) return string.Empty;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         static bool ValidatePool(string label, GameObject[] pool, int minimum)
