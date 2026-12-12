@@ -511,13 +511,13 @@ namespace NeonCity
 
         void Split(RectF lot, int depth, int maxDepth, List<RectF> output)
         {
-            // Keep enough depth on at least one axis for 20–22 m apartment
-            // footprints. A second split would turn those into undersized 20x20
-            // parcels and silently drop the larger authored families.
+            // Use a mixed parcel rhythm: some full blocks for towers, long lots
+            // for 20–22 m apartment footprints, and smaller 17 m lots for shops,
+            // offices and houses. Do not recursively fragment below authored scale.
             if (depth >= maxDepth ||
-                lot.w < 24f || lot.d < 24f ||
+                lot.w < 17f || lot.d < 17f ||
                 (depth == 0 && lot.w >= 32f && lot.d >= 32f && random.Next() < .15f) ||
-                (depth > 0 && random.Next() < .08f))
+                (depth > 0 && random.Next() < .55f))
             {
                 output.Add(lot);
                 return;
