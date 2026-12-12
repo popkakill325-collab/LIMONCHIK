@@ -292,6 +292,53 @@ namespace NeonCity.Tests
         }
 
         [Test]
+        public void ChunkParcelsStayLargeEnoughForAuthoredBuildingsAndParkingIsRare()
+        {
+            const int seed = 314159;
+            int previousSeed = NoiseUtil.Seed;
+            int totalLots = 0;
+            int parkingLots = 0;
+
+            try
+            {
+                NoiseUtil.Seed = seed;
+                for (int cx = -2; cx <= 2; cx++)
+                {
+                    for (int cz = -2; cz <= 2; cz++)
+                    {
+                        ChunkData data = new ChunkData(cx, cz, seed);
+                        IEnumerator generation = new ChunkGenerator(data).Run();
+                        while (generation.MoveNext()) { }
+
+                        foreach (LotData lot in data.lots)
+                        {
+                            totalLots++;
+                            Assert.That(
+                                Mathf.Min(lot.rect.w, lot.rect.d),
+                                Is.GreaterThanOrEqualTo(16.9f),
+                                "Parcel " + lot.rect.w.ToString("0.0") + " x " +
+                                lot.rect.d.ToString("0.0") +
+                                " m is too small for the authored building catalog.");
+
+                            if (lot.type == LotType.Parking)
+                                parkingLots++;
+                        }
+                    }
+                }
+
+                Assert.That(totalLots, Is.GreaterThan(0));
+                Assert.That(
+                    parkingLots,
+                    Is.LessThanOrEqualTo(Mathf.CeilToInt(totalLots * 0.05f)),
+                    "Parking must remain an exceptional land use, not a routine filler lot.");
+            }
+            finally
+            {
+                NoiseUtil.Seed = previousSeed;
+            }
+        }
+
+        [Test]
         public void NoiseHashNeverRoundsUpperBoundaryToOne()
         {
             int previousSeed = NoiseUtil.Seed;
