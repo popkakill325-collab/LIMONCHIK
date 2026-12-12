@@ -23,6 +23,9 @@ namespace Ezereal
         RectTransform safeRoot;
         RectTransform joystickKnob;
         RectTransform joystickRect;
+        int joystickPointerId = int.MinValue;
+        readonly List<Action> resetHoldButtons = new List<Action>();
+
         const float JoystickRadius = 82f;
 
         void Awake()
@@ -172,7 +175,7 @@ namespace Ezereal
 
         void ResetJoystick()
         {
-            joystickActive = false;
+            joystickPointerId = int.MinValue;
             if (joystickKnob != null) joystickKnob.anchoredPosition = Vector2.zero;
             if (car != null) car.SetMobileSteer(0f);
         }
