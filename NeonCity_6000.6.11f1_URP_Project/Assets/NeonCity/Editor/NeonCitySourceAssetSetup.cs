@@ -1223,7 +1223,8 @@ namespace NeonCity.Editor
 
             string name = Path.GetFileName(assetPath);
             bool palette = name.IndexOf("Palette", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                           name.IndexOf("palette32", StringComparison.OrdinalIgnoreCase) >= 0;
+                           name.IndexOf("palette32", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           string.Equals(name, "SSK_Atlas.png", StringComparison.OrdinalIgnoreCase);
             if (palette)
             {
                 importer.mipmapEnabled = false;
@@ -1323,6 +1324,16 @@ namespace NeonCity.Editor
             {
                 material.SetTexture("_MetallicGlossMap", metallicTexture);
                 material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            }
+
+            if (modelPath.Contains("/StoreSimulator/") &&
+                material.name.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+                if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = 3000;
+                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             }
 
             Texture normal = GetFirstTexture(material, "_BumpMap", "_NormalMap");
