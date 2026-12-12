@@ -67,12 +67,12 @@ namespace Ezereal
                 car.SetMobileThrottle(0f);
                 car.SetMobileBrake(0f);
                 car.SetMobileHandbrake(0f);
+                for (int i = 0; i < resetHoldButtons.Count; i++)
+                    resetHoldButtons[i]();
             }
 
             joystickPointerId = int.MinValue;
             if (joystickKnob != null) joystickKnob.anchoredPosition = Vector2.zero;
-            for (int i = 0; i < resetHoldButtons.Count; i++)
-                resetHoldButtons[i]();
         }
 
         void OnDestroy()
