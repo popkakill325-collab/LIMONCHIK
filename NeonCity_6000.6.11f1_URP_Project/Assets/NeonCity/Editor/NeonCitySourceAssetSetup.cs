@@ -421,8 +421,7 @@ namespace NeonCity.Editor
                 "tb_danchi_4f_01",
                 "tb_pencil_building_6f_01", "tb_pencil_building_6f_01_b", "tb_pencil_building_6f_01_c",
                 "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_mansion_5f_01_c",
-                "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b", "tb_wooden_apartment_2f_01_c",
-                "tb_parking_garage_3f_01");
+                "tb_wooden_apartment_2f_01", "tb_wooden_apartment_2f_01_b", "tb_wooden_apartment_2f_01_c");
 
             GameObject[] residentialTall = Japanese(
                 "tb_mansion_10f_01", "tb_mansion_10f_01_b", "tb_mansion_10f_01_c",
@@ -444,15 +443,14 @@ namespace NeonCity.Editor
 
             GameObject[] commercialLow = Japanese(
                 "tb_shop_house_3f_01", "tb_shop_house_3f_01_b", "tb_shop_house_3f_01_c",
-                "tb_kanban_shop_2f_01", "tb_kanban_shop_2f_01_b", "tb_kanban_shop_2f_01_c",
-                "tb_warehouse_workshop_01", "tb_parking_garage_3f_01");
+                "tb_kanban_shop_2f_01", "tb_kanban_shop_2f_01_b", "tb_kanban_shop_2f_01_c");
 
             GameObject[] industrialTall = Japanese(
-                "tb_warehouse_workshop_01", "tb_parking_garage_3f_01",
+                "tb_warehouse_workshop_01",
                 "tb_office_building_8f_01", "tb_office_building_8f_01_b", "tb_office_building_8f_01_c");
 
             GameObject[] industrialLow = Japanese(
-                "tb_warehouse_workshop_01", "tb_parking_garage_3f_01");
+                "tb_warehouse_workshop_01");
 
             GameObject[] greenTall = Japanese(
                 "tb_mansion_5f_01", "tb_mansion_5f_01_b", "tb_danchi_4f_01");
