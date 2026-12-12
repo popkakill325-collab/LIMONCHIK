@@ -378,6 +378,13 @@ namespace Ezereal
 
         public void ToggleMobileReverse()
         {
+            // Avoid selecting reverse while the vehicle is still moving.
+            if (Mathf.Abs(currentSpeed) > 2f) return;
+
+            currentAccelerationValue = 0f;
+            currentBrakeValue = 0f;
+            currentHandbrakeValue = 0f;
+
             if (currentGear == AutomaticGears.Reverse)
             {
                 currentGear = AutomaticGears.Drive;
@@ -545,20 +552,23 @@ namespace Ezereal
 
         void UpdateGearText(string gear)
         {
-            currentGearTMP_UI.text = gear;
-            currentGearTMP_Dashboard.text = gear;
+            if (currentGearTMP_UI != null) currentGearTMP_UI.text = gear;
+            if (currentGearTMP_Dashboard != null) currentGearTMP_Dashboard.text = gear;
         }
 
         void UpdateSpeedText(float speed)
         {
             speed = Mathf.Abs(speed);
+            string value = speed.ToString("F0");
 
-            currentSpeedTMP_UI.text = speed.ToString("F0");
-            currentSpeedTMP_Dashboard.text = speed.ToString("F0");
+            if (currentSpeedTMP_UI != null) currentSpeedTMP_UI.text = value;
+            if (currentSpeedTMP_Dashboard != null) currentSpeedTMP_Dashboard.text = value;
         }
 
         void UpdateAccelerationSlider()
         {
+            if (accelerationSlider == null) return;
+
             if (currentGear == AutomaticGears.Drive || currentGear == AutomaticGears.Reverse)
             {
                 accelerationSlider.value = Mathf.Lerp(accelerationSlider.value, currentAccelerationValue, Time.deltaTime * 15f);
