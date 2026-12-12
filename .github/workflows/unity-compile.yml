@@ -128,6 +128,14 @@ jobs:
           dockerCpuLimit: 2
           allowDirtyBuild: true
 
+      - name: Verify Android APK artifact
+        id: apk
+        if: steps.android.outcome == 'success'
+        shell: bash
+        run: |
+          test -s build/Android/NeonCity.apk
+          ls -lh build/Android/NeonCity.apk
+
       - name: Generate CI report and validate visual evidence
         if: always()
         shell: bash
@@ -135,6 +143,7 @@ jobs:
           EDITMODE_OUTCOME: ${{ steps.editmode.outcome }}
           PLAYMODE_OUTCOME: ${{ steps.playmode.outcome }}
           PLAYER_OUTCOME: ${{ steps.android.outcome }}
+          APK_VALIDATION_OUTCOME: ${{ steps.apk.outcome }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 CI_REPORTS/generate_report.py
@@ -159,12 +168,14 @@ jobs:
           EDITMODE_OUTCOME: ${{ steps.editmode.outcome }}
           PLAYMODE_OUTCOME: ${{ steps.playmode.outcome }}
           PLAYER_OUTCOME: ${{ steps.android.outcome }}
+          APK_VALIDATION_OUTCOME: ${{ steps.apk.outcome }}
         run: |
           {
             echo '## Runtime generation validation'
             echo "- EditMode: ${EDITMODE_OUTCOME:-unknown}"
             echo "- Runtime chunk generation PlayMode: ${PLAYMODE_OUTCOME:-unknown}"
             echo "- Android ARM64 APK build: ${PLAYER_OUTCOME:-unknown}"
+            echo "- APK artifact verification: ${APK_VALIDATION_OUTCOME:-not_run}"
             echo '- No Bake, Addressables content build, pre-generated city cache or manifest is used.'
             echo '- Android device performance remains unverified until the APK is installed and profiled on hardware.'
           } >> "$GITHUB_STEP_SUMMARY"
