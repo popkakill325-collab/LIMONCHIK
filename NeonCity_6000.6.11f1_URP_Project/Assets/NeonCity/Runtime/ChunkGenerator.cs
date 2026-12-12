@@ -721,7 +721,7 @@ namespace NeonCity
                                     ? LotType.House
                                     : roll < .75f ? LotType.Building
                                     : roll < .85f ? LotType.Park
-                                    : roll < .93f ? LotType.Meadow
+                                    : roll < .98f ? LotType.Meadow
                                     : LotType.Parking;
                                 break;
 
