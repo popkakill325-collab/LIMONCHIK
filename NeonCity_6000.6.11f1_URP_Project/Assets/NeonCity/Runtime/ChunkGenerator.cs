@@ -205,27 +205,32 @@ namespace NeonCity
 
         void Bld(RectF lot, float density, RectF block, DistrictType district)
         {
-            bool tall = district == DistrictType.Downtown || density > .72f;
-            bool medium = district == DistrictType.Commercial ||
-                          district == DistrictType.Residential || density > .42f;
+            // Pool choice and floor range must describe the same authored families.
+            // Previously Downtown was always tall, while Commercial and Suburban could
+            // never reach their tall pools because their district density was clamped.
+            bool tall =
+                (district == DistrictType.Downtown && density > .72f) ||
+                (district == DistrictType.Commercial && density > .55f) ||
+                (district == DistrictType.Residential && density > .62f) ||
+                (district == DistrictType.Suburban && density > .36f);
 
             int floors;
             switch (district)
             {
                 case DistrictType.Downtown:
-                    floors = Ri(8, 25);
+                    floors = tall ? Ri(6, 25) : Ri(2, 6);
                     break;
                 case DistrictType.Commercial:
-                    floors = Ri(3, 10);
+                    floors = tall ? Ri(6, 11) : Ri(2, 4);
                     break;
                 case DistrictType.Residential:
-                    floors = density > .62f ? Ri(8, 11) : Ri(4, 9);
+                    floors = tall ? Ri(6, 11) : Ri(2, 6);
                     break;
                 case DistrictType.Suburban:
-                    floors = Ri(2, 4);
+                    floors = tall ? Ri(4, 6) : Ri(2, 4);
                     break;
                 default:
-                    floors = tall ? Ri(14, 30) : medium ? Ri(4, 12) : Ri(2, 4);
+                    floors = Ri(2, 4);
                     break;
             }
             BuildingData building = Building(
