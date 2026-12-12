@@ -135,10 +135,7 @@ namespace NeonCity
 
             // 3. Тротуары кварталов и поверхности участков.
             foreach (var block in data.blocks)
-            {
-                Surf(block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk, block.district)
-                    .mb.GridGround(block.rect.x, block.rect.z, block.rect.Right, block.rect.Top, 4f, 0.02f);
-            }
+                BuildBlockPerimeter(block);
             yield return null;
 
             foreach (var lot in data.lots)
@@ -146,8 +143,8 @@ namespace NeonCity
                 int surface = LotSurface(lot.type);
                 if (surface >= 0)
                 {
-                    Surf((SurfaceKind)surface, lot.district).mb.Grid(
-                        Ground, lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 4f, 0.03f);
+                    Surf((SurfaceKind)surface, lot.district).mb.GridGroundOutsideRoads(
+                        lot.rect.x, lot.rect.z, lot.rect.Right, lot.rect.Top, 1f, 0.07f);
                 }
 
                 if (lot.type == LotType.Parking)
@@ -232,11 +229,36 @@ namespace NeonCity
             }
         }
 
+        void BuildBlockPerimeter(BlockData block)
+        {
+            // Lots begin 3.2 m inside the block. Keep sidewalks/forest margins in
+            // that perimeter only; the old full-block quad sat underneath every lot,
+            // causing concrete/grass overlap and z-fighting under buildings.
+            float inset = Mathf.Min(3.2f, Mathf.Min(block.rect.w, block.rect.d) * 0.25f);
+            if (inset <= 0.1f)
+                return;
+
+            MeshBuilder surface = Surf(
+                block.forest ? SurfaceKind.Forest : SurfaceKind.Sidewalk,
+                block.district).mb;
+
+            void Add(float x0, float z0, float x1, float z1)
+            {
+                if (x1 - x0 > 0.1f && z1 - z0 > 0.1f)
+                    surface.GridGroundOutsideRoads(x0, z0, x1, z1, 2f, 0.07f);
+            }
+
+            Add(block.rect.x, block.rect.z, block.rect.Right, block.rect.z + inset);
+            Add(block.rect.x, block.rect.Top - inset, block.rect.Right, block.rect.Top);
+            Add(block.rect.x, block.rect.z + inset, block.rect.x + inset, block.rect.Top - inset);
+            Add(block.rect.Right - inset, block.rect.z + inset, block.rect.Right, block.rect.Top - inset);
+        }
+
         void BuildParkingMarkings(RectF lot)
         {
             MeshBuilder markings = Surf(SurfaceKind.MarkingWhite).mb;
             const float lineWidth = 0.12f;
-            const float groundOffset = 0.055f;
+            const float groundOffset = 0.12f;
 
             if (lot.w >= lot.d)
             {
@@ -289,9 +311,9 @@ namespace NeonCity
             float p1 = roadLine.pos + roadLine.halfW;
 
             if (roadLine.alongZ)
-                road.GridGround(p0, roadLine.from, p1, roadLine.to, 2f, 0.01f);
+                road.GridGround(p0, roadLine.from, p1, roadLine.to, 2f, 0.06f);
             else
-                road.GridGround(roadLine.from, p0, roadLine.to, p1, 2f, 0.011f);
+                road.GridGround(roadLine.from, p0, roadLine.to, p1, 2f, 0.06f);
 
 
             for (float p = roadLine.from; p < roadLine.to; p += 4f)
@@ -372,20 +394,20 @@ namespace NeonCity
 
                         if (roadLine.alongZ)
                             Flat(markings, acrossStart, stripeCenter - 0.14f,
-                                acrossEnd, stripeCenter + 0.14f, 0.05f);
+                                acrossEnd, stripeCenter + 0.14f, 0.12f);
                         else
                             Flat(markings, stripeCenter - 0.14f, acrossStart,
-                                stripeCenter + 0.14f, acrossEnd, 0.05f);
+                                stripeCenter + 0.14f, acrossEnd, 0.12f);
                     }
 
                     // Stop bar sits one car-length before the zebra crossing.
                     float stopLine = center + side * 2.1f;
                     if (roadLine.alongZ)
                         Flat(markings, acrossStart, stopLine - 0.12f,
-                            acrossEnd, stopLine + 0.12f, 0.05f);
+                            acrossEnd, stopLine + 0.12f, 0.12f);
                     else
                         Flat(markings, stopLine - 0.12f, acrossStart,
-                            stopLine + 0.12f, acrossEnd, 0.05f);
+                            stopLine + 0.12f, acrossEnd, 0.12f);
                 }
             }
         }
@@ -393,9 +415,9 @@ namespace NeonCity
         static void Line(MeshBuilder mb, RoadLine road, float offset, float width, float start, float length)
         {
             if (road.alongZ)
-                Flat(mb, road.pos + offset, start, road.pos + offset + width, start + length, 0.024f);
+                Flat(mb, road.pos + offset, start, road.pos + offset + width, start + length, 0.12f);
             else
-                Flat(mb, start, road.pos + offset, start + length, road.pos + offset + width, 0.024f);
+                Flat(mb, start, road.pos + offset, start + length, road.pos + offset + width, 0.12f);
         }
 
         // ---------------------------------------------------------------- buildings
