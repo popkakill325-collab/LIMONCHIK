@@ -20,6 +20,8 @@ namespace Ezereal
 
         EzerealCarController car;
         Canvas canvas;
+        EventSystem mobileEventSystem;
+        bool ownsEventSystem;
         RectTransform safeRoot;
         RectTransform joystickKnob;
         RectTransform joystickRect;
@@ -41,17 +43,43 @@ namespace Ezereal
             BuildOverlay();
         }
 
+        void OnEnable()
+        {
+            if (canvas != null) canvas.enabled = true;
+        }
+
         void OnDisable()
         {
-            if (car == null) return;
-            car.SetMobileSteer(0f);
-            car.SetMobileThrottle(0f);
-            car.SetMobileBrake(0f);
-            car.SetMobileHandbrake(0f);
+            ResetInputs();
+            if (canvas != null) canvas.enabled = false;
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) ResetInputs();
+        }
+
+        void ResetInputs()
+        {
+            if (car != null)
+            {
+                car.SetMobileSteer(0f);
+                car.SetMobileThrottle(0f);
+                car.SetMobileBrake(0f);
+                car.SetMobileHandbrake(0f);
+            }
+
             joystickPointerId = int.MinValue;
             if (joystickKnob != null) joystickKnob.anchoredPosition = Vector2.zero;
             for (int i = 0; i < resetHoldButtons.Count; i++)
                 resetHoldButtons[i]();
+        }
+
+        void OnDestroy()
+        {
+            if (canvas != null) Destroy(canvas.gameObject);
+            if (ownsEventSystem && mobileEventSystem != null)
+                Destroy(mobileEventSystem.gameObject);
         }
 
         void EnsureEventSystem()
@@ -64,6 +92,7 @@ namespace Ezereal
                     typeof(EventSystem),
                     typeof(InputSystemUIInputModule));
                 eventSystem = eventObject.GetComponent<EventSystem>();
+                ownsEventSystem = true;
             }
             else
             {
@@ -74,6 +103,7 @@ namespace Ezereal
                     eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             }
 
+            mobileEventSystem = eventSystem;
         }
 
         void BuildOverlay()
