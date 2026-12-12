@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+include ':launcher', ':unityLibrary'
+**INCLUDES**
