@@ -142,7 +142,7 @@ namespace NeonCity.Editor
                  Path.GetFileName(file).StartsWith("KSK_Prop_", StringComparison.OrdinalIgnoreCase)));
             CopyFlat(Path.Combine(alleyRoot, "textures"), "KSKAlley/Textures", file =>
                 Path.GetFileName(file).StartsWith("KSK_Palette", StringComparison.OrdinalIgnoreCase) &&
-                file.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
+                file.EndsWith(".png", StringComparison.OrdinalIgnoreCase), allowEmpty: true);
 
             // Import the complete construction catalogue, not a hand-picked subset.
             // Source filenames are unique within this pack; keep the original filenames.
@@ -174,7 +174,11 @@ namespace NeonCity.Editor
             return true;
         }
 
-        static void CopyFlat(string sourceFolder, string destinationFolder, Predicate<string> include)
+        static void CopyFlat(
+            string sourceFolder,
+            string destinationFolder,
+            Predicate<string> include,
+            bool allowEmpty = false)
         {
             if (!Directory.Exists(sourceFolder))
                 throw new DirectoryNotFoundException("Required source-art folder was not found: " + sourceFolder);
@@ -192,7 +196,17 @@ namespace NeonCity.Editor
             }
 
             if (copied == 0)
+            {
+                if (allowEmpty)
+                {
+                    Debug.LogWarning(
+                        "[Neon City] Optional source-art files were not found; imported model materials will be preserved: " +
+                        sourceFolder);
+                    return;
+                }
+
                 throw new InvalidOperationException("No source-art files matched the catalog filter: " + sourceFolder);
+            }
         }
 
         static void CopyFile(string sourcePath, string destinationRelative)
