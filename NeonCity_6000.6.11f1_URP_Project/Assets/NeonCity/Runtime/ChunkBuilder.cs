@@ -708,6 +708,26 @@ namespace NeonCity
             return prefabName;
         }
 
+        static int AuthoredFloorCount(GameObject prefab, float height)
+        {
+            string name = prefab != null ? prefab.name : string.Empty;
+            for (int i = 1; i < name.Length; i++)
+            {
+                if (char.ToLowerInvariant(name[i]) != 'f' ||
+                    !char.IsDigit(name[i - 1]))
+                    continue;
+
+                int firstDigit = i - 1;
+                while (firstDigit > 0 && char.IsDigit(name[firstDigit - 1]))
+                    firstDigit--;
+                if (int.TryParse(name.Substring(firstDigit, i - firstDigit), out int floors) &&
+                    floors > 0 && floors <= 100)
+                    return floors;
+            }
+
+            return Mathf.Max(1, Mathf.RoundToInt(height / FL));
+        }
+
         GameObject SelectBuildingPrefab(
             GameObject[] candidates,
             BuildingData building,
@@ -759,7 +779,7 @@ namespace NeonCity
                         placedDepth > targetDepth + 0.05f)
                         continue;
 
-                    float floorEstimate = Mathf.Max(1f, Mathf.Round(height / FL));
+                    int floorEstimate = AuthoredFloorCount(candidate, height);
                     float floorError = Mathf.Abs(floorEstimate - Mathf.Max(1, building.floors));
                     float lotArea = Mathf.Max(0.01f, targetWidth * targetDepth);
                     float usedArea = placedWidth * placedDepth;
@@ -816,9 +836,25 @@ namespace NeonCity
                 ? 0
                 : building.assetVariantIndex);
             BuildingCandidate selected = bestFamilies[seed % bestFamilies.Count];
-            selectedBounds = selected.bounds;
+
+            // A/B/C files are colour variants of one authored building family.
+            // They do not increase that family's selection weight, but remain
+            // available for visual variety after the family has been selected.
+            var variants = new List<GameObject>();
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                GameObject variant = candidates[i];
+                if (variant != null &&
+                    string.Equals(BuildingFamily(variant.name), selected.family, StringComparison.Ordinal))
+                    variants.Add(variant);
+            }
+
+            GameObject selectedPrefab = variants.Count > 0
+                ? variants[seed % variants.Count]
+                : selected.prefab;
+            selectedBounds = GetPrefabLocalBounds(selectedPrefab);
             selectedYaw = selected.yaw;
-            return selected.prefab;
+            return selectedPrefab;
         }
 
         void BuildBuilding(BuildingData building)
@@ -859,8 +895,12 @@ namespace NeonCity
 
             // Collision uses the model's imported bounds at its authored scale.
             bool swapsAxes = Mathf.RoundToInt(Mathf.Repeat(yaw, 180f) / 90f) == 1;
-            float modelWidth = (swapsAxes ? bounds.size.z : bounds.size.x) * Mathf.Abs(scale.x);
-            float modelDepth = (swapsAxes ? bounds.size.x : bounds.size.z) * Mathf.Abs(scale.z);
+            float modelWidth = swapsAxes
+                ? bounds.size.z * Mathf.Abs(scale.z)
+                : bounds.size.x * Mathf.Abs(scale.x);
+            float modelDepth = swapsAxes
+                ? bounds.size.x * Mathf.Abs(scale.x)
+                : bounds.size.z * Mathf.Abs(scale.z);
             float collisionHeight = bounds.size.y * Mathf.Abs(scale.y);
             buildingCollider.Box(
                 center.x,
