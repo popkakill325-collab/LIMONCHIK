@@ -473,6 +473,41 @@ namespace NeonCity
                 variantIndex);
         }
 
+        /// <summary>
+        /// Returns the authored model candidates for a building role. Selection by
+        /// actual imported bounds is performed by ChunkBuilder; no candidate is
+        /// rescaled to fit a procedural parcel.
+        /// </summary>
+        public GameObject[] BuildingCandidatesFor(
+            DistrictType district,
+            bool tall,
+            bool isHouse,
+            bool isStorefront)
+        {
+            if (isHouse)
+            {
+                DistrictAssetSet houseSet = FindDistrictAssets(district);
+                GameObject[] districtHouses = houseSet != null ? houseSet.housePrefabs : null;
+                return districtHouses != null && districtHouses.Length > 0
+                    ? districtHouses
+                    : housePrefabs;
+            }
+
+            DistrictAssetSet set = FindDistrictAssets(district);
+            GameObject[] candidates = null;
+            if (set != null)
+                candidates = isStorefront
+                    ? set.storefrontPrefabs
+                    : tall ? set.tallBuildingPrefabs : set.lowBuildingPrefabs;
+
+            if (candidates != null && candidates.Length > 0)
+                return candidates;
+
+            return isStorefront
+                ? storefrontPrefabs
+                : tall ? tallBuildingPrefabs : lowBuildingPrefabs;
+        }
+
         public GameObject StorefrontPrefabFor(DistrictType district, int variantIndex)
         {
             DistrictAssetSet set = FindDistrictAssets(district);
