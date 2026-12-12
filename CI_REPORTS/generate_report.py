@@ -30,7 +30,7 @@ report = {
     "run": os.getenv("RUN_URL", ""),
     "editmode": os.getenv("EDITMODE_OUTCOME", "unknown"),
     "playmode": os.getenv("PLAYMODE_OUTCOME", "unknown"),
-    "player": os.getenv("PLAYER_OUTCOME", "unknown"),
+    "androidApk": os.getenv("PLAYER_OUTCOME", "unknown"),
     "testSuites": suites,
     "screenshots": [str(p) for p in screenshots]
 }
@@ -41,7 +41,7 @@ lines = [
     "- Run: " + report["run"],
     "- EditMode job: **" + report["editmode"] + "**",
     "- PlayMode job: **" + report["playmode"] + "**",
-    "- Linux Player build: **" + report["player"] + "**", "",
+    "- Android ARM64 APK build: **" + report["androidApk"] + "**", "",
     "## NUnit results", ""
 ]
 if suites:
