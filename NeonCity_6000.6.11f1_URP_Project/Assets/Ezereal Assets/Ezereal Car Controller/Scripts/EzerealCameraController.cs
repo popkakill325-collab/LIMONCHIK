@@ -16,6 +16,12 @@ namespace Ezereal
 
         void OnSwitchCamera()
         {
+            SwitchCamera();
+        }
+
+        public void SwitchCamera()
+        {
+            if (cameras == null || cameras.Length == 0) return;
             currentCameraView = (CameraViews)(((int)currentCameraView + 1) % cameras.Length);
             SetCameraView(currentCameraView);
         }
