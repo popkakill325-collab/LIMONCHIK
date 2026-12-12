@@ -101,6 +101,9 @@ namespace Ezereal
                 Debug.LogError("VehicleRB reference is missing for EzerealCarController!");
             }
 
+            if (Application.isMobilePlatform && GetComponent<EzerealMobileControls>() == null)
+                gameObject.AddComponent<EzerealMobileControls>();
+
             if (isStarted)
             {
                 Debug.Log("Car is started.");
@@ -332,6 +335,63 @@ namespace Ezereal
         void OnSteer(InputValue turnValue)
         {
             targetSteerAngle = turnValue.Get<float>() * maxSteerAngle;
+        }
+
+        // Direct touch-control entry points. They feed the same values consumed by
+        // the existing WheelCollider simulation, so mobile and keyboard share physics.
+        public void SetMobileSteer(float value)
+        {
+            targetSteerAngle = Mathf.Clamp(value, -1f, 1f) * maxSteerAngle;
+        }
+
+        public void SetMobileThrottle(float value)
+        {
+            currentAccelerationValue = Mathf.Clamp01(value);
+        }
+
+        public void SetMobileBrake(float value)
+        {
+            currentBrakeValue = Mathf.Clamp01(value);
+            if (isStarted && ezerealLightController != null)
+            {
+                if (currentBrakeValue > 0f) ezerealLightController.BrakeLightsOn();
+                else ezerealLightController.BrakeLightsOff();
+            }
+        }
+
+        public void SetMobileHandbrake(float value)
+        {
+            currentHandbrakeValue = Mathf.Clamp01(value);
+            if (!isStarted) return;
+
+            if (currentHandbrakeValue > 0f)
+            {
+                ezerealWheelFrictionController?.StartDrifting(currentHandbrakeValue);
+                ezerealLightController?.HandbrakeLightOn();
+            }
+            else
+            {
+                ezerealWheelFrictionController?.StopDrifting();
+                ezerealLightController?.HandbrakeLightOff();
+            }
+        }
+
+        public void ToggleMobileReverse()
+        {
+            if (currentGear == AutomaticGears.Reverse)
+            {
+                currentGear = AutomaticGears.Drive;
+                if (isStarted && ezerealLightController != null)
+                    ezerealLightController.ReverseLightsOff();
+                UpdateGearText("D");
+            }
+            else
+            {
+                currentGear = AutomaticGears.Reverse;
+                if (isStarted && ezerealLightController != null)
+                    ezerealLightController.ReverseLightsOn();
+                UpdateGearText("R");
+            }
         }
 
         void Steering()
