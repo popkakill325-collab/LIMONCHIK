@@ -689,7 +689,7 @@ namespace NeonCity
                                     ? LotType.Shop
                                     : roll < .88f ? LotType.Building
                                     : roll < .93f ? LotType.Plaza
-                                    : roll < .98f ? LotType.Park
+                                    : roll < .99f ? LotType.Park
                                     : LotType.Parking;
                                 break;
 
@@ -699,14 +699,14 @@ namespace NeonCity
                                     ? LotType.Shop
                                     : roll < .88f ? LotType.Building
                                     : roll < .92f ? LotType.Plaza
-                                    : roll < .96f ? LotType.Park
+                                    : roll < .99f ? LotType.Park
                                     : LotType.Parking;
                                 break;
 
                             case DistrictType.Industrial:
                                 type = lot.w >= 18f && lot.d >= 14f && roll < .84f
                                     ? LotType.Industrial
-                                    : roll < .92f ? LotType.Meadow
+                                    : roll < .98f ? LotType.Meadow
                                     : LotType.Parking;
                                 break;
 
