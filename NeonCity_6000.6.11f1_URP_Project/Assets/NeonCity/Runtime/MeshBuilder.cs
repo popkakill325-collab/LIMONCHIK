@@ -114,7 +114,7 @@ namespace NeonCity
 
         public void Grid(Func<float, float, float> height, float x0, float z0, float x1, float z1, float step, float yOff)
         {
-            GridInternal(height, x0, z0, x1, z1, step, yOff, false);
+            GridInternal(height, x0, z0, x1, z1, step, yOff, false, false);
         }
 
         /// <summary>
@@ -124,13 +124,24 @@ namespace NeonCity
         /// </summary>
         public void GridGround(float x0, float z0, float x1, float z1, float step, float yOff)
         {
-            GridInternal(null, x0, z0, x1, z1, step, yOff, true);
+            GridInternal(null, x0, z0, x1, z1, step, yOff, true, false);
+        }
+
+        /// <summary>
+        /// Ground grid for parcels and vegetation. Cells whose centres fall inside
+        /// a road or its shoulder blend are omitted so parcel surfaces cannot spill
+        /// across the carriageway.
+        /// </summary>
+        public void GridGroundOutsideRoads(
+            float x0, float z0, float x1, float z1, float step, float yOff)
+        {
+            GridInternal(null, x0, z0, x1, z1, step, yOff, true, true);
         }
 
         void GridInternal(
             Func<float, float, float> height,
             float x0, float z0, float x1, float z1,
-            float step, float yOff, bool useGroundSampler)
+            float step, float yOff, bool useGroundSampler, bool excludeRoads)
         {
 #if UNITY_EDITOR
             long gridStart = Stopwatch.GetTimestamp();
@@ -231,6 +242,14 @@ namespace NeonCity
                         int nextRow = row + rowStride;
                         for (int ix = 0; ix < nx; ix++)
                         {
+                            if (excludeRoads)
+                            {
+                                float sampleX = x0 + (ix + 0.5f) * dx;
+                                float sampleZ = z0 + (iz + 0.5f) * dz;
+                                if (WorldMath.RoadF(sampleX, sampleZ) > 0.001f)
+                                    continue;
+                            }
+
                             int i00 = row + ix;
                             int i10 = i00 + 1;
                             int i01 = nextRow + ix;
