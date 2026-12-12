@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   unity-tests-and-player:
-    name: Compile, deterministic EditMode, runtime PlayMode and Linux Player
+    name: Compile, deterministic EditMode, runtime PlayMode and Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -108,8 +108,8 @@ jobs:
           customParameters: -desiredWorkerCount 2 -standbyWorkerCount 1 -job-worker-count 2 -gc-helper-count 1
           artifactsPath: artifacts-playmode
 
-      - name: Build Linux Player without Bake or Addressables
-        id: player
+      - name: Build Android ARM64 APK without Bake or Addressables
+        id: android
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -119,7 +119,8 @@ jobs:
         with:
           projectPath: NeonCity_6000.6.11f1_URP_Project
           unityVersion: 6000.6.11f1
-          targetPlatform: StandaloneLinux64
+          targetPlatform: Android
+          androidExportType: androidPackage
           buildName: NeonCity
           buildsPath: build
           containerRegistryImageVersion: 4
@@ -133,7 +134,7 @@ jobs:
         env:
           EDITMODE_OUTCOME: ${{ steps.editmode.outcome }}
           PLAYMODE_OUTCOME: ${{ steps.playmode.outcome }}
-          PLAYER_OUTCOME: ${{ steps.player.outcome }}
+          PLAYER_OUTCOME: ${{ steps.android.outcome }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 CI_REPORTS/generate_report.py
@@ -144,7 +145,7 @@ jobs:
         with:
           name: unity-runtime-generation-validation
           path: |
-            build/StandaloneLinux64/NeonCity/**
+            build/Android/**
             artifacts-editmode/**
             artifacts-playmode/**
             CI_REPORTS/**
@@ -157,13 +158,13 @@ jobs:
         env:
           EDITMODE_OUTCOME: ${{ steps.editmode.outcome }}
           PLAYMODE_OUTCOME: ${{ steps.playmode.outcome }}
-          PLAYER_OUTCOME: ${{ steps.player.outcome }}
+          PLAYER_OUTCOME: ${{ steps.android.outcome }}
         run: |
           {
             echo '## Runtime generation validation'
             echo "- EditMode: ${EDITMODE_OUTCOME:-unknown}"
             echo "- Runtime chunk generation PlayMode: ${PLAYMODE_OUTCOME:-unknown}"
-            echo "- Linux Player build: ${PLAYER_OUTCOME:-unknown}"
+            echo "- Android ARM64 APK build: ${PLAYER_OUTCOME:-unknown}"
             echo '- No Bake, Addressables content build, pre-generated city cache or manifest is used.'
-            echo '- Android device performance remains unverified until a Development Player is profiled on hardware.'
+            echo '- Android device performance remains unverified until the APK is installed and profiled on hardware.'
           } >> "$GITHUB_STEP_SUMMARY"
