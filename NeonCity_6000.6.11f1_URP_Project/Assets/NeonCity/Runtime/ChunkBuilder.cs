@@ -665,49 +665,166 @@ namespace NeonCity
                 Debug.LogWarning("[NeonCity] " + message);
         }
 
+        sealed class BuildingCandidate
+        {
+            public GameObject prefab;
+            public Bounds bounds;
+            public float yaw;
+            public float score;
+            public string family;
+        }
+
+        static string BuildingFamily(string prefabName)
+        {
+            if (string.IsNullOrEmpty(prefabName) || prefabName.Length < 3)
+                return prefabName;
+
+            int suffix = prefabName.Length - 2;
+            char variant = char.ToLowerInvariant(prefabName[prefabName.Length - 1]);
+            if (prefabName[suffix] == '_' && variant >= 'b' && variant <= 'z')
+                return prefabName.Substring(0, suffix);
+            return prefabName;
+        }
+
+        GameObject SelectBuildingPrefab(
+            GameObject[] candidates,
+            BuildingData building,
+            out Bounds selectedBounds,
+            out float selectedYaw)
+        {
+            selectedBounds = default;
+            selectedYaw = 0f;
+            if (candidates == null || candidates.Length == 0)
+                return null;
+
+            var families = new Dictionary<string, BuildingCandidate>(StringComparer.Ordinal);
+            var familyOrder = new List<string>();
+            float targetWidth = building.rect.w;
+            float targetDepth = building.rect.d;
+            bool fixedFrontage = building.storefrontSide >= 0;
+            float frontageYaw = fixedFrontage ? SideYaw[building.storefrontSide] : 0f;
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                GameObject candidate = candidates[i];
+                if (candidate == null)
+                    continue;
+
+                Bounds bounds = GetPrefabLocalBounds(candidate);
+                Vector3 authoredScale = candidate.transform.localScale;
+                float width = bounds.size.x * Mathf.Abs(authoredScale.x);
+                float depth = bounds.size.z * Mathf.Abs(authoredScale.z);
+                float height = bounds.size.y * Mathf.Abs(authoredScale.y);
+                if (width <= 0.01f || depth <= 0.01f || height <= 0.01f)
+                    continue;
+
+                float[] rotations = fixedFrontage
+                    ? new[] { frontageYaw }
+                    : new[] { 0f, 90f };
+                float bestScore = float.PositiveInfinity;
+                float bestYaw = 0f;
+
+                for (int r = 0; r < rotations.Length; r++)
+                {
+                    float yaw = rotations[r];
+                    bool swaps = Mathf.RoundToInt(Mathf.Repeat(yaw, 180f) / 90f) == 1;
+                    float placedWidth = swaps ? depth : width;
+                    float placedDepth = swaps ? width : depth;
+
+                    // Authored dimensions are inviolable: an asset that does not fit
+                    // the parcel is rejected, never squeezed or stretched to fit.
+                    if (placedWidth > targetWidth + 0.05f ||
+                        placedDepth > targetDepth + 0.05f)
+                        continue;
+
+                    float floorEstimate = Mathf.Max(1f, Mathf.Round(height / FL));
+                    float floorError = Mathf.Abs(floorEstimate - Mathf.Max(1, building.floors));
+                    float lotArea = Mathf.Max(0.01f, targetWidth * targetDepth);
+                    float usedArea = placedWidth * placedDepth;
+                    float aspectError = Mathf.Abs(
+                        Mathf.Log((placedWidth / placedDepth) /
+                                  Mathf.Max(0.001f, targetWidth / targetDepth)));
+                    float score = floorError * 100f +
+                                  (1f - usedArea / lotArea) * 8f +
+                                  aspectError * 2f;
+
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestYaw = yaw;
+                    }
+                }
+
+                if (float.IsPositiveInfinity(bestScore))
+                    continue;
+
+                string family = BuildingFamily(candidate.name);
+                if (!families.ContainsKey(family))
+                    familyOrder.Add(family);
+                if (!families.TryGetValue(family, out BuildingCandidate existing) ||
+                    bestScore < existing.score)
+                {
+                    families[family] = new BuildingCandidate
+                    {
+                        prefab = candidate,
+                        bounds = bounds,
+                        yaw = bestYaw,
+                        score = bestScore,
+                        family = family
+                    };
+                }
+            }
+
+            if (familyOrder.Count == 0)
+                return null;
+
+            float minimumScore = float.PositiveInfinity;
+            for (int i = 0; i < familyOrder.Count; i++)
+                minimumScore = Mathf.Min(minimumScore, families[familyOrder[i]].score);
+
+            var bestFamilies = new List<BuildingCandidate>();
+            for (int i = 0; i < familyOrder.Count; i++)
+            {
+                BuildingCandidate item = families[familyOrder[i]];
+                if (item.score <= minimumScore + 0.001f)
+                    bestFamilies.Add(item);
+            }
+
+            int seed = Mathf.Abs(building.assetVariantIndex == int.MinValue
+                ? 0
+                : building.assetVariantIndex);
+            BuildingCandidate selected = bestFamilies[seed % bestFamilies.Count];
+            selectedBounds = selected.bounds;
+            selectedYaw = selected.yaw;
+            return selected.prefab;
+        }
+
         void BuildBuilding(BuildingData building)
         {
             Vector2 center = building.rect.Center;
             bool storefront = building.shop || building.storefrontSide >= 0;
-            GameObject prefab = cfg.BuildingPrefabFor(
+            GameObject[] candidates = cfg.BuildingCandidatesFor(
                 building.district,
                 building.tall,
                 building.house,
-                storefront,
-                building.assetVariantIndex);
+                storefront);
 
+            GameObject prefab = SelectBuildingPrefab(
+                candidates, building, out Bounds bounds, out float yaw);
             if (prefab == null)
             {
                 WarnMissingPrefab(
-                    "building_" + building.district,
-                    "No imported building model is assigned for district " +
-                    building.district + ". Run Neon City > Configure Source Art.");
+                    "building_fit_" + building.district + "_" + building.floors,
+                    "No authored building model fits parcel " +
+                    building.rect.w.ToString("0.0") + " x " +
+                    building.rect.d.ToString("0.0") + " m at " +
+                    building.floors + " floors in " + building.district +
+                    ". The building was omitted instead of rescaled.");
                 return;
             }
 
-            Bounds bounds = GetPrefabLocalBounds(prefab);
-            float yaw = building.storefrontSide >= 0
-                ? SideYaw[building.storefrontSide]
-                : 90f * (building.colorIdx % 4);
-            int quarterTurns = Mathf.RoundToInt(Mathf.Repeat(yaw, 360f) / 90f);
-            bool swapsHorizontalAxes = (quarterTurns & 1) != 0;
-            float modelWidth = swapsHorizontalAxes ? bounds.size.z : bounds.size.x;
-            float modelDepth = swapsHorizontalAxes ? bounds.size.x : bounds.size.z;
-            float scaleX = building.rect.w / modelWidth;
-            float scaleZ = building.rect.d / modelDepth;
-            float uniformScale = Mathf.Min(scaleX, scaleZ);
-
-            if (float.IsNaN(uniformScale) || float.IsInfinity(uniformScale) ||
-                uniformScale <= 0.0001f)
-            {
-                WarnMissingPrefab(
-                    "building_bounds_" + prefab.name,
-                    "Imported building model has invalid bounds: " + prefab.name);
-                return;
-            }
-
+            Vector3 scale = prefab.transform.localScale;
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
-            Vector3 scale = Vector3.one * uniformScale;
             Vector3 modelGroundCenter = new Vector3(
                 bounds.center.x,
                 bounds.min.y,
@@ -718,16 +835,18 @@ namespace NeonCity
 
             Spawn(prefab, position, yaw, scale, root);
 
-            // Collision follows the imported silhouette footprint and actual authored
-            // height. This collider is invisible and remains one merged mesh per chunk.
-            float collisionHeight = bounds.size.y * uniformScale;
+            // Collision uses the model's imported bounds at its authored scale.
+            bool swapsAxes = Mathf.RoundToInt(Mathf.Repeat(yaw, 180f) / 90f) == 1;
+            float modelWidth = (swapsAxes ? bounds.size.z : bounds.size.x) * Mathf.Abs(scale.x);
+            float modelDepth = (swapsAxes ? bounds.size.x : bounds.size.z) * Mathf.Abs(scale.z);
+            float collisionHeight = bounds.size.y * Mathf.Abs(scale.y);
             buildingCollider.Box(
                 center.x,
                 building.baseY + collisionHeight * 0.5f,
                 center.y,
-                modelWidth * uniformScale,
+                modelWidth,
                 collisionHeight,
-                modelDepth * uniformScale);
+                modelDepth);
         }
 
         void BuildTree(TreeData tree)
