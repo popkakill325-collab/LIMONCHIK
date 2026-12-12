@@ -261,8 +261,148 @@ namespace NeonCity.Editor
             return new PropPrefabVariants { kind = kind, prefabs = prefabs };
         }
 
+        const string SurfaceAssetRoot = "Assets/NeonCity/Art/Materials/Surfaces/";
+
+        static float SurfaceHash(int x, int y, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1442695041);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0x00ffffffu) / 16777215f;
+            }
+        }
+
+        static float SurfaceNoise(float u, float v, int cells, int seed)
+        {
+            float px = u * cells;
+            float py = v * cells;
+            int x0 = Mathf.FloorToInt(px);
+            int y0 = Mathf.FloorToInt(py);
+            int x1 = (x0 + 1) % cells;
+            int y1 = (y0 + 1) % cells;
+            x0 = (x0 % cells + cells) % cells;
+            y0 = (y0 % cells + cells) % cells;
+            float tx = px - Mathf.Floor(px);
+            float ty = py - Mathf.Floor(py);
+            tx = tx * tx * (3f - 2f * tx);
+            ty = ty * ty * (3f - 2f * ty);
+            float a = Mathf.Lerp(SurfaceHash(x0, y0, seed), SurfaceHash(x1, y0, seed), tx);
+            float b = Mathf.Lerp(SurfaceHash(x0, y1, seed), SurfaceHash(x1, y1, seed), tx);
+            return Mathf.Lerp(a, b, ty);
+        }
+
+        static Texture2D EnsureSurfaceTexture(string name, Color baseColor, int seed, bool asphalt, bool grass)
+        {
+            string path = SurfaceAssetRoot + name + ".asset";
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null)
+                return texture;
+
+            const int size = 256;
+            texture = new Texture2D(size, size, TextureFormat.RGBA32, true, false)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear,
+                anisoLevel = 2
+            };
+
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size;
+                    float v = y / (float)size;
+                    float broad = SurfaceNoise(u, v, 4, seed);
+                    float medium = SurfaceNoise(u, v, 17, seed + 31);
+                    float fine = SurfaceHash(x, y, seed + 79);
+                    float variation = (broad - 0.5f) * 0.16f +
+                                      (medium - 0.5f) * 0.12f +
+                                      (fine - 0.5f) * (asphalt ? 0.12f : 0.07f);
+
+                    Color color = baseColor * (1f + variation);
+                    if (asphalt && fine > 0.965f)
+                        color *= 0.78f + SurfaceHash(x + 13, y + 7, seed + 101) * 0.18f;
+                    if (grass && fine > 0.985f)
+                    {
+                        Color blade = new Color(0.72f, 1.08f, 0.68f, 1f);
+                        color = Color.Lerp(color, Color.Scale(color, blade), 0.42f);
+                    }
+                    pixels[y * size + x] = color;
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply(true, false);
+            Directory.CreateDirectory(Path.Combine(ProjectRoot, SurfaceAssetRoot.Replace('/', Path.DirectorySeparatorChar)));
+            AssetDatabase.CreateAsset(texture, path);
+            return texture;
+        }
+
+        static Material EnsureSurfaceMaterial(string name, Color tint, Texture2D texture, float smoothness)
+        {
+            string path = SurfaceAssetRoot + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Standard");
+
+            if (material == null)
+            {
+                material = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            if (texture != null && material.HasProperty("_BaseMap"))
+                material.SetTexture("_BaseMap", texture);
+            if (material.HasProperty("_MainTex") && texture != null)
+                material.SetTexture("_MainTex", texture);
+            if (material.HasProperty("_BaseColor"))
+                material.SetColor("_BaseColor", tint);
+            if (material.HasProperty("_Color"))
+                material.SetColor("_Color", tint);
+            if (material.HasProperty("_Smoothness"))
+                material.SetFloat("_Smoothness", smoothness);
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material[] EnsureSurfaceMaterials()
+        {
+            Directory.CreateDirectory(Path.Combine(ProjectRoot, SurfaceAssetRoot.Replace('/', Path.DirectorySeparatorChar)));
+
+            Texture2D asphaltTexture = EnsureSurfaceTexture(
+                "NC_Asphalt_Tile", new Color(0.19f, 0.205f, 0.22f, 1f), 101, true, false);
+            Texture2D grassTexture = EnsureSurfaceTexture(
+                "NC_Grass_Tile", new Color(0.22f, 0.34f, 0.19f, 1f), 211, false, true);
+            Texture2D concreteTexture = EnsureSurfaceTexture(
+                "NC_Concrete_Tile", new Color(0.48f, 0.49f, 0.47f, 1f), 307, false, false);
+            Texture2D paverTexture = EnsureSurfaceTexture(
+                "NC_Paver_Tile", new Color(0.42f, 0.43f, 0.41f, 1f), 401, false, false);
+
+            Material asphalt = EnsureSurfaceMaterial("NC_Asphalt", Color.white, asphaltTexture, 0.12f);
+            Material grass = EnsureSurfaceMaterial("NC_Grass", Color.white, grassTexture, 0.18f);
+            Material forest = EnsureSurfaceMaterial("NC_Forest", new Color(0.88f, 0.98f, 0.86f, 1f), grassTexture, 0.16f);
+            Material concrete = EnsureSurfaceMaterial("NC_Concrete", Color.white, concreteTexture, 0.2f);
+            Material pavers = EnsureSurfaceMaterial("NC_Pavers", Color.white, paverTexture, 0.22f);
+            Material industrial = EnsureSurfaceMaterial("NC_IndustrialConcrete", new Color(0.86f, 0.86f, 0.84f, 1f), concreteTexture, 0.16f);
+            Material yellow = EnsureSurfaceMaterial("NC_MarkingYellow", new Color(0.95f, 0.68f, 0.12f, 1f), null, 0.1f);
+            Material white = EnsureSurfaceMaterial("NC_MarkingWhite", new Color(0.88f, 0.9f, 0.91f, 1f), null, 0.1f);
+
+            return new[]
+            {
+                grass, asphalt, concrete, grass, grass, grass, forest,
+                pavers, asphalt, industrial, concrete, yellow, white
+            };
+        }
+
         static void ConfigureWorldConfig(WorldConfig config)
         {
+            Material[] surfaceMaterials = EnsureSurfaceMaterials();
             GameObject[] houses = Japanese(
                 "tb_house_modern_2f_01", "tb_house_modern_2f_01_b", "tb_house_modern_2f_01_c",
                 "tb_house_tile_2f_01", "tb_house_tile_2f_01_b", "tb_house_tile_2f_01_c");
@@ -529,7 +669,8 @@ namespace NeonCity.Editor
                 return;
             }
 
-            if (Same(config.tallBuildingPrefabs, sharedTall) &&
+            if (Same(config.surfaces, surfaceMaterials) &&
+                Same(config.tallBuildingPrefabs, sharedTall) &&
                 Same(config.lowBuildingPrefabs, sharedLow) &&
                 Same(config.housePrefabs, houses) &&
                 Same(config.storefrontPrefabs, storefronts) &&
@@ -543,6 +684,7 @@ namespace NeonCity.Editor
                 return;
 
             Undo.RecordObject(config, "Rebuild Neon City Source Art Catalog");
+            config.surfaces = surfaceMaterials;
             config.tallBuildingPrefabs = sharedTall;
             config.lowBuildingPrefabs = sharedLow;
             config.housePrefabs = houses;
@@ -617,6 +759,15 @@ namespace NeonCity.Editor
             if (pools == null || pools.Length == 0) return false;
             for (int i = 0; i < pools.Length; i++)
                 if (pools[i] == null || !AllAssigned(pools[i].prefabs)) return false;
+            return true;
+        }
+
+        static bool Same(Material[] left, Material[] right)
+        {
+            if (left == null || right == null || left.Length != right.Length)
+                return left == right;
+            for (int i = 0; i < left.Length; i++)
+                if (left[i] != right[i]) return false;
             return true;
         }
 
