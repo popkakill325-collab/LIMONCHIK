@@ -860,7 +860,7 @@ namespace NeonCity
         void BuildBuilding(BuildingData building)
         {
             Vector2 center = building.rect.Center;
-            bool storefront = building.shop || building.storefrontSide >= 0;
+            bool storefront = building.shop;
             GameObject[] candidates = cfg.BuildingCandidatesFor(
                 building.district,
                 building.tall,
