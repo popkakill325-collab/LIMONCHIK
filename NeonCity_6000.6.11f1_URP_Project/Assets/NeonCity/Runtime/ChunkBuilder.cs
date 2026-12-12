@@ -887,9 +887,15 @@ namespace NeonCity
 
             Vector3 scale = prefab.transform.localScale;
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            // JapaneseTown GLBs author their root at the plot's ground-level
+            // front-left origin; their 0.3 m foundation intentionally extends below it.
+            // Other packs keep the safe bounds-min alignment until their pivots are audited.
+            float authoredOriginY = prefab.name.StartsWith("tb_", StringComparison.Ordinal)
+                ? 0f
+                : bounds.min.y;
             Vector3 modelGroundCenter = new Vector3(
                 bounds.center.x,
-                bounds.min.y,
+                authoredOriginY,
                 bounds.center.z);
             Vector3 worldGroundCenter = new Vector3(center.x, building.baseY, center.y);
             Vector3 position = worldGroundCenter -
