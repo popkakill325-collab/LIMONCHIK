@@ -59,6 +59,11 @@ namespace Ezereal
             if (paused) ResetInputs();
         }
 
+        void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ResetInputs();
+        }
+
         void ResetInputs()
         {
             if (car != null)
@@ -268,6 +273,9 @@ namespace Ezereal
         {
             EzerealCameraController cameraController =
                 GetComponentInChildren<EzerealCameraController>(true);
+            if (cameraController == null)
+                cameraController = FindAnyObjectByType<EzerealCameraController>();
+
             if (cameraController != null)
                 cameraController.SwitchCamera();
         }
