@@ -323,6 +323,36 @@ namespace NeonCity.Tests
                             if (lot.type == LotType.Parking)
                                 parkingLots++;
                         }
+
+                        foreach (BuildingData building in data.buildings)
+                        {
+                            if (building.shop || building.house || building.industrial)
+                                continue;
+
+                            switch (building.district)
+                            {
+                                case DistrictType.Downtown:
+                                    Assert.That(building.floors, Is.InRange(
+                                        building.tall ? 6 : 2,
+                                        building.tall ? 24 : 5));
+                                    break;
+                                case DistrictType.Commercial:
+                                    Assert.That(building.floors, Is.InRange(
+                                        building.tall ? 6 : 2,
+                                        building.tall ? 10 : 3));
+                                    break;
+                                case DistrictType.Residential:
+                                    Assert.That(building.floors, Is.InRange(
+                                        building.tall ? 6 : 2,
+                                        building.tall ? 10 : 5));
+                                    break;
+                                case DistrictType.Suburban:
+                                    Assert.That(building.floors, Is.InRange(
+                                        building.tall ? 4 : 2,
+                                        building.tall ? 5 : 3));
+                                    break;
+                            }
+                        }
                     }
                 }
 
