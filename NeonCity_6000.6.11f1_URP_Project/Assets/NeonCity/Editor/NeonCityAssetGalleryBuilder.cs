@@ -170,7 +170,7 @@ namespace NeonCity.Editor
                     "Сцена создана и открыта.\n\nМоделей в сцене: " + models.Count +
                     "\nПостоянных ID в реестре: " + manifest.assets.Count +
                     "\n\nID находятся над моделями. Под ними указаны исходный пак и имя файла. " +
-                    "Доступные текстурные палитры показаны отдельными вариантами рядом с оригиналом.",
+                    "Для каждого ID показан один вариант: текстурная палитра пака, если она доступна; без дублирующей белой копии оригинала.",
                     "Открыть сцену");
             }
             catch (Exception exception)
@@ -464,7 +464,7 @@ namespace NeonCity.Editor
                 ModelMetrics metrics = MeasureModel(model.prefab, scene);
                 metricsById[model.id] = metrics;
                 float width = metrics.valid ? Mathf.Max(0.65f, metrics.bounds.size.x) : 4f;
-                int variantCount = model.textureVariant != null ? 2 : 1;
+                int variantCount = 1;
                 float groupWidth = width * variantCount + VariantGap * (variantCount - 1);
                 widestAssetGroup = Mathf.Max(widestAssetGroup, groupWidth);
             }
@@ -548,12 +548,19 @@ namespace NeonCity.Editor
                         "ID " + model.id + " — " + Path.GetFileNameWithoutExtension(model.originalName));
                     itemRoot.transform.SetParent(packRoot.transform, false);
 
-                    List<string> variantNames = new List<string> { "ОРИГИНАЛ" };
+                    // Show exactly one model per ID. If the pack has a mapped palette,
+                    // display that textured version instead of a separate white/original copy.
+                    List<string> variantNames = new List<string>();
                     List<TextureVariant> textureVariants = new List<TextureVariant>();
                     if (model.textureVariant != null)
                     {
                         textureVariants.Add(model.textureVariant);
                         variantNames.Add("ТЕКСТУРА: " + model.textureVariant.label);
+                    }
+                    else
+                    {
+                        textureVariants.Add(null);
+                        variantNames.Add("МАТЕРИАЛЫ ПАКА");
                     }
 
                     float itemTop = 0f;
@@ -572,9 +579,8 @@ namespace NeonCity.Editor
                             continue;
                         }
 
-                        instance.name = variantIndex == 0
-                            ? model.originalName
-                            : model.originalName + " — " + textureVariants[variantIndex - 1].label;
+                        instance.name = model.originalName +
+                            (model.textureVariant != null ? " — " + textureVariants[variantIndex].label : " — материалы пака");
                         instance.transform.SetParent(itemRoot.transform, true);
 
                         Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
@@ -603,9 +609,7 @@ namespace NeonCity.Editor
                         if (!after.valid)
                             continue;
 
-                        TextureVariant textures = variantIndex > 0
-                            ? textureVariants[variantIndex - 1]
-                            : null;
+                        TextureVariant textures = textureVariants[variantIndex];
                         AssignGalleryMaterials(instance, model.id, variantIndex, textures);
 
                         itemTop = Mathf.Max(itemTop, after.bounds.max.y);
@@ -948,7 +952,7 @@ namespace NeonCity.Editor
                 for (int materialIndex = 0; materialIndex < sourceMaterials.Length; materialIndex++)
                 {
                     Material source = sourceMaterials[materialIndex];
-                    string variantSuffix = variantIndex == 0 ? "Original" : "Texture";
+                    string variantSuffix = textureVariant != null ? "Texture" : "PackMaterials";
                     string path = GeneratedMaterialsRoot + "/ID_" + assetId + "_" + variantSuffix +
                                   "_R" + rendererIndex + "_M" + materialIndex + ".mat";
 
