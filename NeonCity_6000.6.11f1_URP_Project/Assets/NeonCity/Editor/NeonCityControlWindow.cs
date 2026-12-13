@@ -20,14 +20,14 @@ namespace NeonCity.Editor
         {
             NeonCityControlWindow window = GetWindow<NeonCityControlWindow>();
             window.titleContent = new GUIContent("Neon City");
-            window.minSize = new Vector2(390f, 470f);
+            window.minSize = new Vector2(420f, 600f);
             window.Show();
         }
 
         void OnEnable()
         {
             titleContent = new GUIContent("Neon City");
-            minSize = new Vector2(390f, 470f);
+            minSize = new Vector2(420f, 600f);
         }
 
         void OnGUI()
