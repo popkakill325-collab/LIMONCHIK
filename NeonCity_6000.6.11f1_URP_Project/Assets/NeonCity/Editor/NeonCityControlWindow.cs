@@ -111,6 +111,9 @@ namespace NeonCity.Editor
             {
                 if (GUILayout.Button("ОТКРЫТЬ / СОЗДАТЬ ГАЛЕРЕЮ 3D-АССЕТОВ", primaryButtonStyle))
                     NeonCityAssetGalleryBuilder.OpenOrBuild();
+
+                if (GUILayout.Button("ПЕРЕСОЗДАТЬ ГАЛЕРЕЮ 3D-АССЕТОВ", GUILayout.Height(38)))
+                    NeonCityAssetGalleryBuilder.RebuildAndOpen();
             }
 
             EditorGUILayout.HelpBox(
