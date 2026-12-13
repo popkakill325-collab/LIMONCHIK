@@ -786,9 +786,11 @@ namespace NeonCity
                     float aspectError = Mathf.Abs(
                         Mathf.Log((placedWidth / placedDepth) /
                                   Mathf.Max(0.001f, targetWidth / targetDepth)));
-                    float score = floorError * 100f +
-                                  (1f - usedArea / lotArea) * 8f +
-                                  aspectError * 2f;
+                    // Footprint coverage is the primary visual criterion. Floor labels are
+                    // approximate and must not force a tiny pencil tower into every lot.
+                    float score = floorError * 4f +
+                                  (1f - usedArea / lotArea) * 24f +
+                                  aspectError * 2.5f;
 
                     if (score < bestScore)
                     {
@@ -828,7 +830,9 @@ namespace NeonCity
             for (int i = 0; i < familyOrder.Count; i++)
             {
                 BuildingCandidate item = families[familyOrder[i]];
-                if (item.score <= minimumScore + 0.001f)
+                // Keep several near-best authored families eligible. Selecting only the
+                // exact minimum made entire neighborhoods repeat one model family.
+                if (item.score <= minimumScore + 18f)
                     bestFamilies.Add(item);
             }
 
@@ -883,9 +887,15 @@ namespace NeonCity
 
             Vector3 scale = prefab.transform.localScale;
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            // JapaneseTown GLBs author their root at the plot's ground-level
+            // front-left origin; their 0.3 m foundation intentionally extends below it.
+            // Other packs keep the safe bounds-min alignment until their pivots are audited.
+            float authoredOriginY = prefab.name.StartsWith("tb_", StringComparison.Ordinal)
+                ? 0f
+                : bounds.min.y;
             Vector3 modelGroundCenter = new Vector3(
                 bounds.center.x,
-                bounds.min.y,
+                authoredOriginY,
                 bounds.center.z);
             Vector3 worldGroundCenter = new Vector3(center.x, building.baseY, center.y);
             Vector3 position = worldGroundCenter -

@@ -205,27 +205,32 @@ namespace NeonCity
 
         void Bld(RectF lot, float density, RectF block, DistrictType district)
         {
-            bool tall = district == DistrictType.Downtown || density > .72f;
-            bool medium = district == DistrictType.Commercial ||
-                          district == DistrictType.Residential || density > .42f;
+            // Pool choice and floor range must describe the same authored families.
+            // Previously Downtown was always tall, while Commercial and Suburban could
+            // never reach their tall pools because their district density was clamped.
+            bool tall =
+                (district == DistrictType.Downtown && density > .72f) ||
+                (district == DistrictType.Commercial && density > .55f) ||
+                (district == DistrictType.Residential && density > .62f) ||
+                (district == DistrictType.Suburban && density > .36f);
 
             int floors;
             switch (district)
             {
                 case DistrictType.Downtown:
-                    floors = Ri(8, 25);
+                    floors = tall ? Ri(6, 25) : Ri(2, 6);
                     break;
                 case DistrictType.Commercial:
-                    floors = Ri(3, 10);
+                    floors = tall ? Ri(6, 11) : Ri(2, 4);
                     break;
                 case DistrictType.Residential:
-                    floors = density > .62f ? Ri(8, 11) : Ri(4, 9);
+                    floors = tall ? Ri(6, 11) : Ri(2, 6);
                     break;
                 case DistrictType.Suburban:
-                    floors = Ri(2, 4);
+                    floors = tall ? Ri(4, 6) : Ri(2, 4);
                     break;
                 default:
-                    floors = tall ? Ri(14, 30) : medium ? Ri(4, 12) : Ri(2, 4);
+                    floors = Ri(2, 4);
                     break;
             }
             BuildingData building = Building(
@@ -506,8 +511,13 @@ namespace NeonCity
 
         void Split(RectF lot, int depth, int maxDepth, List<RectF> output)
         {
-            if (depth >= maxDepth || (lot.w < 20f && lot.d < 20f) ||
-                (depth > 0 && random.Next() < .12f))
+            // Use a mixed parcel rhythm: some full blocks for towers, long lots
+            // for 20–22 m apartment footprints, and smaller 17 m lots for shops,
+            // offices and houses. Do not recursively fragment below authored scale.
+            if (depth >= maxDepth ||
+                lot.w < 17f || lot.d < 17f ||
+                (depth == 0 && lot.w >= 32f && lot.d >= 32f && random.Next() < .15f) ||
+                (depth > 0 && random.Next() < .55f))
             {
                 output.Add(lot);
                 return;
@@ -515,8 +525,8 @@ namespace NeonCity
 
             if (lot.w >= lot.d)
             {
-                int split = Ri(Mathf.FloorToInt(lot.w * .38f), Mathf.FloorToInt(lot.w * .62f));
-                if (split < 9 || lot.w - split - 1.2f < 9.2f)
+                int split = Ri(Mathf.FloorToInt(lot.w * .44f), Mathf.FloorToInt(lot.w * .56f));
+                if (split < 17 || lot.w - split - 1.2f < 17f)
                 {
                     output.Add(lot);
                     return;
@@ -527,8 +537,8 @@ namespace NeonCity
             }
             else
             {
-                int split = Ri(Mathf.FloorToInt(lot.d * .38f), Mathf.FloorToInt(lot.d * .62f));
-                if (split < 9 || lot.d - split - 1.2f < 9.2f)
+                int split = Ri(Mathf.FloorToInt(lot.d * .44f), Mathf.FloorToInt(lot.d * .56f));
+                if (split < 17 || lot.d - split - 1.2f < 17f)
                 {
                     output.Add(lot);
                     return;
@@ -655,9 +665,10 @@ namespace NeonCity
                     });
 
                     var lots = new List<RectF>();
-                    int subdivisionDepth = district == DistrictType.Downtown ? 4
-                        : district == DistrictType.Commercial || district == DistrictType.Residential ? 3
-                        : 2;
+                    // Parcels must remain large enough for the authored JapaneseTown footprints.
+                    // Deep recursive splitting produced 8-10 m lots, then BuildBuilding
+                    // rejected every real building that could not fit without scaling.
+                    int subdivisionDepth = district == DistrictType.GreenBelt ? 1 : 2;
                     Split(
                         new RectF(x0 + 3.2f, z0 + 3.2f, blockWidth - 6.4f, blockDepth - 6.4f),
                         0,
@@ -683,28 +694,29 @@ namespace NeonCity
                         {
                             case DistrictType.Downtown:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 16f &&
-                                       data.shops.Count < 3 && roll < .16f
+                                       data.shops.Count < 3 && roll < .12f
                                     ? LotType.Shop
-                                    : roll < .78f ? LotType.Building
-                                    : roll < .88f ? LotType.Plaza
-                                    : roll < .95f ? LotType.Parking
-                                    : LotType.Park;
+                                    : roll < .88f ? LotType.Building
+                                    : roll < .93f ? LotType.Plaza
+                                    : roll < .99f ? LotType.Park
+                                    : LotType.Parking;
                                 break;
 
                             case DistrictType.Commercial:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
-                                       data.shops.Count < 4 && roll < .34f
+                                       data.shops.Count < 4 && roll < .22f
                                     ? LotType.Shop
-                                    : roll < .66f ? LotType.Building
-                                    : roll < .78f ? LotType.Parking
-                                    : roll < .89f ? LotType.Plaza
-                                    : LotType.Park;
+                                    : roll < .88f ? LotType.Building
+                                    : roll < .92f ? LotType.Plaza
+                                    : roll < .99f ? LotType.Park
+                                    : LotType.Parking;
                                 break;
 
                             case DistrictType.Industrial:
-                                type = roll < .68f ? LotType.Industrial
-                                    : roll < .9f ? LotType.Parking
-                                    : LotType.Meadow;
+                                type = lot.w >= 18f && lot.d >= 14f && roll < .84f
+                                    ? LotType.Industrial
+                                    : roll < .98f ? LotType.Meadow
+                                    : LotType.Parking;
                                 break;
 
                             case DistrictType.GreenBelt:
@@ -714,35 +726,35 @@ namespace NeonCity
                                 break;
 
                             case DistrictType.Suburban:
-                                type = lot.w >= 14f && lot.d >= 12f && roll < .72f
+                                type = lot.w >= 14f && lot.d >= 12f && roll < .58f
                                     ? LotType.House
-                                    : roll < .58f ? LotType.Park
-                                    : roll < .78f ? LotType.Meadow
-                                    : roll < .9f ? LotType.Parking
-                                    : LotType.Building;
+                                    : roll < .75f ? LotType.Building
+                                    : roll < .85f ? LotType.Park
+                                    : roll < .98f ? LotType.Meadow
+                                    : LotType.Parking;
                                 break;
 
                             default: // Residential
-                                type = nearRoad && lot.w >= 18f && lot.d >= 14f &&
-                                       data.shops.Count < 2 && roll < .09f
+                                type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
+                                       data.shops.Count < 2 && roll < .07f
                                     ? LotType.Shop
-                                    : roll < .66f ? LotType.Building
-                                    : roll < .78f ? LotType.House
-                                    : roll < .88f ? LotType.Park
-                                    : roll < .95f ? LotType.Plaza
+                                    : roll < .88f ? LotType.Building
+                                    : roll < .95f ? LotType.House
+                                    : roll < .98f ? LotType.Park
+                                    : roll < .995f ? LotType.Plaza
                                     : LotType.Parking;
                                 break;
                         }
 
                         if (type == LotType.House && (lot.w < 14f || lot.d < 12f))
-                            type = LotType.Park;
+                            type = LotType.Building;
 
-                        if (type == LotType.Industrial && lot.d < 16f)
-                            type = LotType.Parking;
+                        if (type == LotType.Industrial && (lot.w < 18f || lot.d < 14f))
+                            type = LotType.Meadow;
 
                         if (type == LotType.Shop &&
                             (frontageSide < 0 || (frontageSide < 2 ? lot.d : lot.w) < 16f))
-                            type = LotType.Parking;
+                            type = LotType.Building;
 
                         data.lots.Add(new LotData { type = type, rect = lot, district = district });
 
