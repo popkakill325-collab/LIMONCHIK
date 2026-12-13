@@ -439,11 +439,11 @@ namespace NeonCity.Editor
             RenderSettings.ambientGroundColor = new Color(0.12f, 0.14f, 0.17f);
             RenderSettings.fog = false;
 
-            const float minimumRowWidth = 150f;
+            const float minimumRowWidth = 300f;
             const float horizontalClearance = 6f;
             const float rowClearance = 6f;
-            const float packGap = 18f;
-            const float boardMargin = 12f;
+            const float packGap = 24f;
+            const float boardMargin = 16f;
 
             GameObject root = new GameObject("ASSET GALLERY — PACK GRID");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -487,11 +487,17 @@ namespace NeonCity.Editor
             {
                 IGrouping<string, ModelRecord> pack = packs[packIndex];
                 List<ModelRecord> packModels = pack
-                    .OrderBy(model => NormalizeGalleryModelName(model.originalName), StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(model => IsMainCatalogSection(pack.Key) ? model.id :
+                        (IsMiddleRangeSection(pack.Key) ? model.id : int.MaxValue))
+                    .ThenBy(model => NormalizeGalleryModelName(model.originalName), StringComparer.OrdinalIgnoreCase)
                     .ThenBy(model => IsLodModel(model.originalName) ? 0 : 1)
                     .ThenBy(model => model.id)
                     .ToList();
 
+                float sectionSpacing = IsMiddleRangeSection(pack.Key) ? 2f : 1f;
+                float sectionHorizontalClearance = horizontalClearance * sectionSpacing;
+                float sectionRowClearance = rowClearance * sectionSpacing;
+                float sectionVariantGap = VariantGap * sectionSpacing;
                 float packStartZ = packZ;
                 float cursorX = 0f;
                 float rowZ = packStartZ;
@@ -521,12 +527,12 @@ namespace NeonCity.Editor
                     float modelWidth = metrics.valid ? Mathf.Max(0.65f, metrics.bounds.size.x) : 4f;
                     float modelDepth = metrics.valid ? Mathf.Max(0.65f, metrics.bounds.size.z) : 4f;
                     int variantCount = model.textureVariant != null ? 2 : 1;
-                    float groupWidth = modelWidth * variantCount + VariantGap * (variantCount - 1);
+                    float groupWidth = modelWidth * variantCount + sectionVariantGap * (variantCount - 1);
 
-                    if (cursorX > 0f && cursorX + groupWidth > boardWidth - horizontalClearance)
+                    if (cursorX > 0f && cursorX + groupWidth > boardWidth - sectionHorizontalClearance)
                     {
                         cursorX = 0f;
-                        rowZ += rowDepth + rowClearance;
+                        rowZ += rowDepth + sectionRowClearance;
                         rowDepth = 0f;
                     }
 
@@ -618,10 +624,10 @@ namespace NeonCity.Editor
                             new Vector3(after.bounds.center.x, 0.16f, after.bounds.max.z + 1.2f),
                             0.105f, new Color(0.76f, 0.84f, 0.93f), 48);
 
-                        if (model.id == 19 || model.id == 62 || model.id == 63 || model.id == 151)
+                        if (model.id == 19 || model.id == 20 || model.id == 62)
                             LogReviewAssetMaterials(model.id, instance);
 
-                        variantCursor += modelWidth + VariantGap;
+                        variantCursor += modelWidth + sectionVariantGap;
                     }
 
                     if (hasFirstBounds)
@@ -663,7 +669,7 @@ namespace NeonCity.Editor
                         globalTop = Mathf.Max(globalTop, itemTop + 3f);
                     }
 
-                    cursorX += groupWidth + horizontalClearance;
+                    cursorX += groupWidth + sectionHorizontalClearance;
                     rowDepth = Mathf.Max(rowDepth, modelDepth);
                     built++;
                 }
@@ -725,18 +731,32 @@ namespace NeonCity.Editor
 
         static string GetGallerySection(ModelRecord model)
         {
-            if (model.id == 322 || model.id == 323)
-                return "HOUSES — ID 322 / ID 323";
-            if (model.id == 19 || model.id == 62 || model.id == 63 || model.id == 151)
-                return "REVIEW — ID 19 / 62 / 63 / 151";
-            return model.packName;
+            if (model.id == 19) return "SPECIAL — ID 19 / EVERYTHING LIBRARY";
+            if (model.id == 20) return "SPECIAL — ID 20 / ALL VEHICLES";
+            if (model.id == 62) return "SPECIAL — ID 62 / KSK DEMO SCENE";
+            if (model.id >= 158 && model.id <= 265)
+                return "MIDDLE RANGE — ID 158–265 / DOUBLE SPACING";
+            return "MAIN CATALOG — ID 001–157 + 266+";
+        }
+
+        static bool IsMainCatalogSection(string section)
+        {
+            return section.StartsWith("MAIN CATALOG", StringComparison.Ordinal);
+        }
+
+        static bool IsMiddleRangeSection(string section)
+        {
+            return section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal);
         }
 
         static int GetSectionOrder(string section)
         {
-            if (section.StartsWith("REVIEW", StringComparison.Ordinal)) return 0;
-            if (section.StartsWith("HOUSES", StringComparison.Ordinal)) return 1;
-            return 2;
+            if (section.StartsWith("MAIN CATALOG", StringComparison.Ordinal)) return 0;
+            if (section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal)) return 1;
+            if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 2;
+            if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 3;
+            if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 4;
+            return 5;
         }
 
         static ModelMetrics MeasureModel(GameObject prefab, Scene scene)
