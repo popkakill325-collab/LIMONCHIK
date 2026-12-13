@@ -487,14 +487,13 @@ namespace NeonCity.Editor
             {
                 IGrouping<string, ModelRecord> pack = packs[packIndex];
                 List<ModelRecord> packModels = pack
-                    .OrderBy(model => IsMainCatalogSection(pack.Key) || IsMiddleRangeSection(pack.Key) ||
-                        IsCarsSection(pack.Key) ? model.id : int.MaxValue)
+                    .OrderBy(model => IsIdSortedSection(pack.Key) ? model.id : int.MaxValue)
                     .ThenBy(model => NormalizeGalleryModelName(model.originalName), StringComparer.OrdinalIgnoreCase)
                     .ThenBy(model => IsLodModel(model.originalName) ? 0 : 1)
                     .ThenBy(model => model.id)
                     .ToList();
 
-                float sectionSpacing = IsMiddleRangeSection(pack.Key) ? 2f : 1f;
+                float sectionSpacing = 1f;
                 float sectionHorizontalClearance = horizontalClearance * sectionSpacing;
                 float sectionRowClearance = rowClearance * sectionSpacing;
                 float sectionVariantGap = VariantGap * sectionSpacing;
@@ -731,43 +730,54 @@ namespace NeonCity.Editor
 
         static string GetGallerySection(ModelRecord model)
         {
-            if (model.id == 19) return "SPECIAL — ID 19 / EVERYTHING LIBRARY";
-            if (model.id == 20) return "SPECIAL — ID 20 / ALL VEHICLES";
-            if (model.id == 62) return "SPECIAL — ID 62 / KSK DEMO SCENE";
-            if (model.id == 265) return "UNSORTED / REVIEW — ID 265 / JAPANESE TOWN SCENE";
-            if ((model.id >= 21 && model.id <= 41) ||
-                (model.id >= 266 && model.id <= 272))
-                return "CARS — МАШИНЫ / ID 021–041 + 266–272";
-            if (model.id >= 158 && model.id <= 264)
-                return "MIDDLE RANGE — ID 158–264 / DOUBLE SPACING";
-            return "MAIN CATALOG — ID 001–157 + 273+";
+            int id = model.id;
+
+            if (id == 19) return "SPECIAL — ID 19 / EVERYTHING LIBRARY";
+            if (id == 20) return "SPECIAL — ID 20 / ALL VEHICLES";
+            if (id == 62) return "SPECIAL — ID 62 / KSK DEMO SCENE";
+            if (id == 265) return "UNSORTED / REVIEW — ID 265 / JAPANESE TOWN SCENE";
+
+            if ((id >= 21 && id <= 41) || (id >= 266 && id <= 272))
+                return "CARS — МАШИНЫ";
+
+            if ((id >= 72 && id <= 76) || (id >= 327 && id <= 329))
+                return "ROADS — ДОРОГИ И ТРОТУАРЫ";
+
+            if ((id >= 158 && id <= 164) ||
+                (id >= 170 && id <= 184) ||
+                (id >= 187 && id <= 193) ||
+                (id >= 195 && id <= 207) ||
+                (id >= 209 && id <= 212) ||
+                (id >= 222 && id <= 236) ||
+                (id >= 244 && id <= 250) ||
+                (id >= 254 && id <= 264))
+                return "BUILDINGS — ДОМА";
+
+            if (id >= 158 && id <= 264)
+                return "HOUSE ADDITIONS — ДОПОЛНЕНИЯ К ДОМАМ";
+
+            return "PACK — " + model.packName;
         }
 
-        static bool IsMainCatalogSection(string section)
+        static bool IsIdSortedSection(string section)
         {
-            return section.StartsWith("MAIN CATALOG", StringComparison.Ordinal);
-        }
-
-        static bool IsMiddleRangeSection(string section)
-        {
-            return section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal);
-        }
-
-        static bool IsCarsSection(string section)
-        {
-            return section.StartsWith("CARS — МАШИНЫ", StringComparison.Ordinal);
+            return section.StartsWith("CARS —", StringComparison.Ordinal) ||
+                   section.StartsWith("ROADS —", StringComparison.Ordinal) ||
+                   section.StartsWith("BUILDINGS —", StringComparison.Ordinal) ||
+                   section.StartsWith("HOUSE ADDITIONS —", StringComparison.Ordinal);
         }
 
         static int GetSectionOrder(string section)
         {
-            if (section.StartsWith("MAIN CATALOG", StringComparison.Ordinal)) return 0;
-            if (section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal)) return 1;
-            if (IsCarsSection(section)) return 2;
-            if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 3;
-            if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 4;
-            if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 5;
-            if (section.StartsWith("UNSORTED / REVIEW", StringComparison.Ordinal)) return 6;
-            return 7;
+            if (section.StartsWith("BUILDINGS —", StringComparison.Ordinal)) return 0;
+            if (section.StartsWith("HOUSE ADDITIONS —", StringComparison.Ordinal)) return 1;
+            if (section.StartsWith("ROADS —", StringComparison.Ordinal)) return 2;
+            if (section.StartsWith("CARS —", StringComparison.Ordinal)) return 3;
+            if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 4;
+            if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 5;
+            if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 6;
+            if (section.StartsWith("UNSORTED / REVIEW", StringComparison.Ordinal)) return 7;
+            return 8;
         }
 
         static ModelMetrics MeasureModel(GameObject prefab, Scene scene)
