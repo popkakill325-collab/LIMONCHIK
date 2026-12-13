@@ -9,6 +9,7 @@ namespace NeonCity.Editor
     {
         const string MainScenePath = "Assets/Scenes/NeonCity.unity";
         const string ConfigPath = "Assets/NeonCity/Config/DefaultWorldConfig.asset";
+        const string GalleryScenePath = "Assets/Scenes/AssetGallery.unity";
 
         GUIStyle titleStyle;
         GUIStyle sectionStyle;
@@ -19,14 +20,14 @@ namespace NeonCity.Editor
         {
             NeonCityControlWindow window = GetWindow<NeonCityControlWindow>();
             window.titleContent = new GUIContent("Neon City");
-            window.minSize = new Vector2(390f, 430f);
+            window.minSize = new Vector2(390f, 470f);
             window.Show();
         }
 
         void OnEnable()
         {
             titleContent = new GUIContent("Neon City");
-            minSize = new Vector2(390f, 430f);
+            minSize = new Vector2(390f, 470f);
         }
 
         void OnGUI()
@@ -46,8 +47,7 @@ namespace NeonCity.Editor
 
             GUILayout.FlexibleSpace();
             EditorGUILayout.HelpBox(
-                "«Играть» открывает основную сцену и сразу запускает Play Mode. " +
-                "«Открыть сцену» только загружает её в редакторе.",
+                "Галерея ассетов открывается в отдельной сцене редактора и не входит в игровую сборку.",
                 MessageType.Info);
         }
 
@@ -77,6 +77,7 @@ namespace NeonCity.Editor
 
             Scene activeScene = SceneManager.GetActiveScene();
             bool mainSceneExists = AssetDatabase.LoadAssetAtPath<SceneAsset>(MainScenePath) != null;
+            bool gallerySceneExists = AssetDatabase.LoadAssetAtPath<SceneAsset>(GalleryScenePath) != null;
             bool configExists = AssetDatabase.LoadAssetAtPath<WorldConfig>(ConfigPath) != null;
             bool mainSceneInBuild = false;
 
@@ -91,8 +92,9 @@ namespace NeonCity.Editor
             }
 
             DrawStatusRow("Основная сцена", mainSceneExists);
+            DrawStatusRow("Галерея ассетов", gallerySceneExists);
             DrawStatusRow("Конфигурация мира", configExists);
-            DrawStatusRow("Сцена включена в сборку", mainSceneInBuild);
+            DrawStatusRow("Игровая сцена в сборке", mainSceneInBuild);
             EditorGUILayout.LabelField("Открыта сейчас",
                 string.IsNullOrEmpty(activeScene.path) ? "Новая сцена без сохранения" : activeScene.name);
             EditorGUILayout.EndVertical();
@@ -102,6 +104,19 @@ namespace NeonCity.Editor
         {
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             GUILayout.Label("ИНСТРУМЕНТЫ", sectionStyle);
+
+            using (new EditorGUI.DisabledScope(EditorApplication.isCompiling ||
+                                               EditorApplication.isUpdating ||
+                                               EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                if (GUILayout.Button("ОТКРЫТЬ ГАЛЕРЕЮ 3D-АССЕТОВ", primaryButtonStyle))
+                    NeonCityAssetGalleryBuilder.BuildAndOpen();
+            }
+
+            EditorGUILayout.HelpBox(
+                "Галерея показывает все модели ASSET_LIBRARY с постоянными ID, исходными именами паков/файлов " +
+                "и дополнительными вариантами палитр там, где они есть.",
+                MessageType.None);
 
             if (GUILayout.Button("Настроить исходные ассеты", GUILayout.Height(28)))
                 EditorApplication.ExecuteMenuItem("Neon City/Настроить исходные ассеты");
@@ -142,9 +157,9 @@ namespace NeonCity.Editor
             };
             primaryButtonStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 17,
+                fontSize = 15,
                 fontStyle = FontStyle.Bold,
-                fixedHeight = 58
+                fixedHeight = 48
             };
         }
     }
