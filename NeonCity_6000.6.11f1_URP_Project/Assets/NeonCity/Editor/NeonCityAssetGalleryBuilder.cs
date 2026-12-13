@@ -63,8 +63,8 @@ namespace NeonCity.Editor
             public bool valid;
         }
 
-        [MenuItem("Neon City/Галерея ассетов/Создать и открыть", priority = 30)]
-        public static void BuildAndOpen()
+        [MenuItem("Neon City/Галерея ассетов/Открыть или создать", priority = 30)]
+        public static void OpenOrBuild()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -73,6 +73,44 @@ namespace NeonCity.Editor
                 return;
             }
 
+            if (File.Exists(ProjectAbsolutePath(ScenePath)))
+            {
+                if (SceneManager.GetActiveScene().path == ScenePath)
+                    return;
+
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return;
+            }
+
+            BuildNewGallery();
+        }
+
+        [MenuItem("Neon City/Галерея ассетов/Пересобрать (сбросить ручную раскладку)", priority = 31)]
+        public static void RebuildAndOpen()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("Галерея ассетов",
+                    "Сначала останови Play Mode.", "Понятно");
+                return;
+            }
+
+            if (File.Exists(ProjectAbsolutePath(ScenePath)) &&
+                !EditorUtility.DisplayDialog(
+                    "Пересобрать галерею?",
+                    "Сцена будет создана заново. Все ручные перемещения, переименования и категории в AssetGallery.unity будут сброшены. Реестр ID сохранится.",
+                    "Пересобрать",
+                    "Отмена"))
+                return;
+
+            BuildNewGallery();
+        }
+
+        static void BuildNewGallery()
+        {
             try
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
