@@ -1,9 +1,9 @@
 # LIMONCHIK engineering instructions
 
 Before changing the Unity project, inspect:
-1. `NeonCity_6000.6.11f1_URP_Project/AGENTS.md`
-2. `NeonCity_6000.6.11f1_URP_Project/Docs/SENIOR_ENGINEERING_REVIEW.md`
-3. `NeonCity_6000.6.11f1_URP_Project/Docs/MOBILE_GENERATION_REPAIR_PLAN.md`
+1. `NeonCity_6000.7.0f1_URP_Project/AGENTS.md`
+2. `NeonCity_6000.7.0f1_URP_Project/Docs/SENIOR_ENGINEERING_REVIEW.md`
+3. `NeonCity_6000.7.0f1_URP_Project/Docs/MOBILE_GENERATION_REPAIR_PLAN.md`
 
 ## Repository workflow
 - Respect the owner's explicit branch instruction. The current instruction is to work directly on `main`; do not create feature branches or PRs for this task.

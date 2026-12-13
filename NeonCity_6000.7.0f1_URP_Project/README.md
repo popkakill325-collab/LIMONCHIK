@@ -1,12 +1,12 @@
 # Neon City
 
-Unity **6000.6.11f1**, URP **17.6.0**.
+Unity **6000.7.0f1**, URP **17.7.0**.
 
 The city is an infinite, deterministic runtime world. It is not baked in the Editor and does not use Addressables.
 
 ## Run
 
-1. Open `NeonCity_6000.6.11f1_URP_Project` in Unity 6000.6.11f1.
+1. Open `NeonCity_6000.7.0f1_URP_Project` in Unity 6000.7.0f1.
 2. Allow Unity to import the FBX/GLB source models.
 3. Open `Assets/Scenes/NeonCity.unity` and press Play.
 
@@ -37,6 +37,10 @@ Generation is coroutine-driven and one chunk is built at a time. When the player
 Imported models are kept under `Assets/NeonCity/Art/Models`; original source packs remain in `ASSET_LIBRARY/SourcePacks`. `NeonCitySourceAssetSetup` is Editor-only import/assignment tooling. It assigns imported references to `DefaultWorldConfig`; it does not generate or bake the city.
 
 The runtime must use the authored source models. Do not replace missing buildings, trees or props with permanent primitive placeholders.
+
+## Unity 6.7 package policy
+
+Unity 6.7 creates `ProjectSettings/PackageManager.policy` on the first Editor open. Review the generated default trusted-package policy and commit it after the first open so all collaborators use the same threshold. Do not loosen package trust just to bypass an unsigned or untrusted package; resolve its source first.
 
 ## Validation
 

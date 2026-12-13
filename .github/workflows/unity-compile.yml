@@ -6,17 +6,17 @@ on:
       - main
     paths:
       - '.github/workflows/unity-compile.yml'
-      - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
-      - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
-      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/Assets/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/Packages/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/ProjectSettings/**'
   pull_request:
     branches:
       - main
     paths:
       - '.github/workflows/unity-compile.yml'
-      - 'NeonCity_6000.6.11f1_URP_Project/Assets/**'
-      - 'NeonCity_6000.6.11f1_URP_Project/Packages/**'
-      - 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/Assets/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/Packages/**'
+      - 'NeonCity_6000.7.0f1_URP_Project/ProjectSettings/**'
   workflow_dispatch:
 
 permissions:
@@ -41,10 +41,10 @@ jobs:
       - name: Cache Unity Library
         uses: actions/cache@v6
         with:
-          path: NeonCity_6000.6.11f1_URP_Project/Library
-          key: unity-library-${{ runner.os }}-6000.6.11f1-${{ hashFiles('NeonCity_6000.6.11f1_URP_Project/Assets/**', 'NeonCity_6000.6.11f1_URP_Project/Packages/**', 'NeonCity_6000.6.11f1_URP_Project/ProjectSettings/**') }}
+          path: NeonCity_6000.7.0f1_URP_Project/Library
+          key: unity-library-${{ runner.os }}-6000.7.0f1-${{ hashFiles('NeonCity_6000.7.0f1_URP_Project/Assets/**', 'NeonCity_6000.7.0f1_URP_Project/Packages/**', 'NeonCity_6000.7.0f1_URP_Project/ProjectSettings/**') }}
           restore-keys: |
-            unity-library-${{ runner.os }}-6000.6.11f1-
+            unity-library-${{ runner.os }}-6000.7.0f1-
 
       - name: Prepare visual CI report directory
         shell: bash
@@ -78,10 +78,10 @@ jobs:
           GAME_CI_UNITY_LICENSING_METHOD: personal
           GAME_CI_COVERAGE_ENABLED: 'false'
         with:
-          projectPath: NeonCity_6000.6.11f1_URP_Project
+          projectPath: NeonCity_6000.7.0f1_URP_Project
           cliVersion: v0.1.73
           testMode: EditMode
-          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          customImage: unityci/editor:ubuntu-6000.7.0f1-base-4
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
@@ -98,10 +98,10 @@ jobs:
           GAME_CI_UNITY_LICENSING_METHOD: personal
           GAME_CI_COVERAGE_ENABLED: 'false'
         with:
-          projectPath: NeonCity_6000.6.11f1_URP_Project
+          projectPath: NeonCity_6000.7.0f1_URP_Project
           cliVersion: v0.1.73
           testMode: PlayMode
-          customImage: unityci/editor:ubuntu-6000.6.11f1-base-4
+          customImage: unityci/editor:ubuntu-6000.7.0f1-base-4
           containerRegistryImageVersion: 4
           dockerMemoryLimit: 6g
           dockerCpuLimit: 2
@@ -117,8 +117,8 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           GAME_CI_UNITY_LICENSING_METHOD: personal
         with:
-          projectPath: NeonCity_6000.6.11f1_URP_Project
-          unityVersion: 6000.6.11f1
+          projectPath: NeonCity_6000.7.0f1_URP_Project
+          unityVersion: 6000.7.0f1
           targetPlatform: Android
           androidExportType: androidPackage
           buildName: NeonCity
@@ -158,7 +158,7 @@ jobs:
             artifacts-editmode/**
             artifacts-playmode/**
             CI_REPORTS/**
-            NeonCity_6000.6.11f1_URP_Project/Packages/packages-lock.json
+            NeonCity_6000.7.0f1_URP_Project/Packages/packages-lock.json
           if-no-files-found: warn
           retention-days: 30
 
