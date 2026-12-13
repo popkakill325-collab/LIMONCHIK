@@ -524,7 +524,7 @@ namespace NeonCity.Editor
                     ModelMetrics metrics = metricsById[model.id];
                     float modelWidth = metrics.valid ? Mathf.Max(0.65f, metrics.bounds.size.x) : 4f;
                     float modelDepth = metrics.valid ? Mathf.Max(0.65f, metrics.bounds.size.z) : 4f;
-                    int variantCount = model.textureVariant != null ? 2 : 1;
+                    int variantCount = 1;
                     float groupWidth = modelWidth * variantCount + sectionVariantGap * (variantCount - 1);
 
                     if (cursorX > 0f && cursorX + groupWidth > boardWidth - sectionHorizontalClearance)
