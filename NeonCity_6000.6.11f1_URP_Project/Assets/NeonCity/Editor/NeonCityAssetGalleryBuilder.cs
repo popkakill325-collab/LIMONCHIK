@@ -218,11 +218,12 @@ namespace NeonCity.Editor
         static IdManifest LoadOrCreateIdManifest(List<string> sourceModels)
         {
             IdManifest manifest = new IdManifest();
-            if (File.Exists(IdManifestPath))
+            string manifestAbsolutePath = ProjectAbsolutePath(IdManifestPath);
+            if (File.Exists(manifestAbsolutePath))
             {
                 try
                 {
-                    IdManifest loaded = JsonUtility.FromJson<IdManifest>(File.ReadAllText(IdManifestPath));
+                    IdManifest loaded = JsonUtility.FromJson<IdManifest>(File.ReadAllText(manifestAbsolutePath));
                     if (loaded != null && loaded.assets != null)
                         manifest = loaded;
                 }
@@ -257,9 +258,7 @@ namespace NeonCity.Editor
 
         static void SaveIdManifest(IdManifest manifest)
         {
-            string absolute = Path.Combine(
-                Directory.GetParent(Application.dataPath).FullName,
-                IdManifestPath.Replace('/', Path.DirectorySeparatorChar));
+            string absolute = ProjectAbsolutePath(IdManifestPath);
             Directory.CreateDirectory(Path.GetDirectoryName(absolute));
             File.WriteAllText(absolute, JsonUtility.ToJson(manifest, true), new UTF8Encoding(false));
             AssetDatabase.ImportAsset(IdManifestPath, ImportAssetOptions.ForceUpdate);
@@ -302,7 +301,6 @@ namespace NeonCity.Editor
 
         static TextureVariant FindTextureVariant(string sourcePath)
         {
-            string packPrefix = sourcePath.Split('/')[0] + "/";
             string baseTexture = null;
             string emissionTexture = null;
             string metallicTexture = null;
@@ -440,9 +438,19 @@ namespace NeonCity.Editor
                     if (renderers.Length == 0)
                     {
                         Debug.LogWarning("[Neon City] Модель без Renderer: " + model.assetPath);
-                        CreateText(itemRoot.transform, "НЕТ RENDERER: " + model.originalName,
-                            new Vector3(cursor, 1.4f, -2f), 0.25f, Color.yellow, 70);
-                        cursor += 5f;
+                        CreateText(itemRoot.transform, "ID " + model.id,
+                            new Vector3(cursor + 2.5f, 8.2f, -2f), 0.55f,
+                            new Color(1f, 0.82f, 0.35f), 112);
+                        CreateText(itemRoot.transform, model.packName,
+                            new Vector3(cursor + 2.5f, 7.1f, -2f), 0.18f,
+                            new Color(0.83f, 0.88f, 0.94f), 58);
+                        CreateText(itemRoot.transform, model.originalName,
+                            new Vector3(cursor + 2.5f, 6.2f, -2f), 0.16f,
+                            new Color(0.65f, 0.75f, 0.85f), 52);
+                        CreateText(itemRoot.transform, "NO RENDERER",
+                            new Vector3(cursor + 2.5f, 2.8f, -2f), 0.25f, Color.yellow, 70);
+                        globalTop = Mathf.Max(globalTop, 9f);
+                        cursor += 5f + AssetGap;
                         continue;
                     }
 
@@ -605,6 +613,14 @@ namespace NeonCity.Editor
 
             Texture baseTexture = GetTexture(source, "_BaseMap", "_MainTex", "_BaseColorMap");
             Color baseColor = GetColor(source, Color.white, "_BaseColor", "_Color");
+            int sourceRenderQueue = source != null ? source.renderQueue : -1;
+            bool sourceTransparent = source != null &&
+                (sourceRenderQueue >= 3000 ||
+                 (source.HasProperty("_Surface") && source.GetFloat("_Surface") > 0.5f) ||
+                 (source.HasProperty("_Mode") && source.GetFloat("_Mode") > 0.1f) ||
+                 baseColor.a < 0.98f);
+            bool sourceGlass = source != null &&
+                source.name.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0;
             Texture emissionTexture = GetTexture(source, "_EmissionMap");
             Color emissionColor = GetColor(source, Color.white, "_EmissionColor");
             Texture metallicTexture = GetTexture(source, "_MetallicGlossMap");
@@ -612,11 +628,14 @@ namespace NeonCity.Editor
             float metallic = GetFloat(source, 0f, "_Metallic");
             float smoothness = GetFloat(source, 0.35f, "_Smoothness", "_Glossiness");
 
-            if (textureVariant != null && textureVariant.baseMap != null)
+            if (textureVariant != null && textureVariant.baseMap != null &&
+                !sourceTransparent && !sourceGlass)
                 baseTexture = textureVariant.baseMap;
-            if (textureVariant != null && textureVariant.emissionMap != null)
+            if (textureVariant != null && textureVariant.emissionMap != null &&
+                !sourceTransparent && !sourceGlass)
                 emissionTexture = textureVariant.emissionMap;
-            if (textureVariant != null && textureVariant.metallicMap != null)
+            if (textureVariant != null && textureVariant.metallicMap != null &&
+                !sourceTransparent && !sourceGlass)
                 metallicTexture = textureVariant.metallicMap;
 
             SetTexture(material, baseTexture, "_BaseMap", "_MainTex");
@@ -627,6 +646,19 @@ namespace NeonCity.Editor
             SetTexture(material, normalTexture, "_BumpMap");
             SetFloat(material, metallic, "_Metallic");
             SetFloat(material, smoothness, "_Smoothness");
+            if (sourceTransparent)
+            {
+                if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+                if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = 3000;
+                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
+            else if (source != null && sourceRenderQueue >= 0)
+            {
+                material.renderQueue = sourceRenderQueue;
+            }
+
             material.enableInstancing = true;
 
             if (emissionTexture != null && material.HasProperty("_EmissionMap"))
@@ -762,6 +794,13 @@ namespace NeonCity.Editor
             }
             AssetDatabase.CreateAsset(material, path);
             return material;
+        }
+
+        static string ProjectAbsolutePath(string assetPath)
+        {
+            return Path.Combine(
+                Directory.GetParent(Application.dataPath).FullName,
+                assetPath.Replace('/', Path.DirectorySeparatorChar));
         }
 
         static string NormalizePath(string path)
