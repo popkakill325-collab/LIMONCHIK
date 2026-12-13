@@ -751,14 +751,7 @@ namespace NeonCity.Editor
             if ((id >= 72 && id <= 76) || (id >= 327 && id <= 329))
                 return "ROADS — ДОРОГИ И ТРОТУАРЫ";
 
-            if ((id >= 158 && id <= 164) ||
-                (id >= 170 && id <= 184) ||
-                (id >= 187 && id <= 193) ||
-                (id >= 195 && id <= 207) ||
-                (id >= 209 && id <= 212) ||
-                (id >= 222 && id <= 236) ||
-                (id >= 244 && id <= 250) ||
-                (id >= 254 && id <= 264))
+            if (IsBuildingAsset(id))
                 return "BUILDINGS — ДОМА";
 
             if (IsYellowHouseAddition(id))
@@ -776,11 +769,29 @@ namespace NeonCity.Editor
                    id == 220 || id == 221 || id == 252;
         }
 
+        static bool IsBuildingAsset(int id)
+        {
+            return (id >= 158 && id <= 164) ||
+                   (id >= 170 && id <= 184) ||
+                   (id >= 187 && id <= 193) ||
+                   (id >= 195 && id <= 207) ||
+                   (id >= 209 && id <= 212) ||
+                   (id >= 222 && id <= 236) ||
+                   (id >= 244 && id <= 250) ||
+                   (id >= 254 && id <= 264);
+        }
+
+        static bool IsRejectedHouseAddition(int id)
+        {
+            return id >= 158 && id <= 264 &&
+                   !IsBuildingAsset(id) && !IsYellowHouseAddition(id);
+        }
+
         static Color GetAssetStatusColor(int id)
         {
             if (IsYellowHouseAddition(id))
                 return new Color(1f, 0.78f, 0.18f);
-            if (id >= 158 && id <= 264)
+            if (IsRejectedHouseAddition(id))
                 return new Color(0.92f, 0.24f, 0.22f);
             return new Color(1f, 0.82f, 0.35f);
         }
@@ -789,7 +800,7 @@ namespace NeonCity.Editor
         {
             if (IsYellowHouseAddition(id))
                 return "НА РАССМОТРЕНИИ";
-            if (id >= 158 && id <= 264)
+            if (IsRejectedHouseAddition(id))
                 return "ОТКЛОНЁН";
             return null;
         }
