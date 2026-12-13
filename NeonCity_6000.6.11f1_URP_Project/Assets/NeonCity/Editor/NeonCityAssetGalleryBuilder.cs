@@ -365,14 +365,14 @@ namespace NeonCity.Editor
 
         static void RebuildMaterialsFolder()
         {
-            string absolute = Path.Combine(
-                Directory.GetParent(Application.dataPath).FullName,
-                GeneratedMaterialsRoot.Replace('/', Path.DirectorySeparatorChar));
-            if (Directory.Exists(absolute))
-                Directory.Delete(absolute, true);
-            string meta = absolute + ".meta";
-            if (File.Exists(meta)) File.Delete(meta);
+            string absolute = ProjectAbsolutePath(GeneratedMaterialsRoot);
             Directory.CreateDirectory(absolute);
+
+            // Keep each .meta file so material GUIDs remain stable between gallery rebuilds.
+            string[] oldMaterials = Directory.GetFiles(absolute, "*.mat", SearchOption.AllDirectories);
+            for (int i = 0; i < oldMaterials.Length; i++)
+                File.Delete(oldMaterials[i]);
+
             AssetDatabase.Refresh();
         }
 
@@ -614,13 +614,18 @@ namespace NeonCity.Editor
             Texture baseTexture = GetTexture(source, "_BaseMap", "_MainTex", "_BaseColorMap");
             Color baseColor = GetColor(source, Color.white, "_BaseColor", "_Color");
             int sourceRenderQueue = source != null ? source.renderQueue : -1;
+            bool sourceGlass = source != null &&
+                source.name.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0;
+            float sourceMode = source != null && source.HasProperty("_Mode")
+                ? source.GetFloat("_Mode")
+                : 0f;
+            bool sourceAlphaClip = source != null && sourceMode > 0.5f && sourceMode < 1.5f;
             bool sourceTransparent = source != null &&
                 (sourceRenderQueue >= 3000 ||
                  (source.HasProperty("_Surface") && source.GetFloat("_Surface") > 0.5f) ||
-                 (source.HasProperty("_Mode") && source.GetFloat("_Mode") > 0.1f) ||
+                 sourceMode >= 2f ||
+                 sourceGlass ||
                  baseColor.a < 0.98f);
-            bool sourceGlass = source != null &&
-                source.name.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0;
             Texture emissionTexture = GetTexture(source, "_EmissionMap");
             Color emissionColor = GetColor(source, Color.white, "_EmissionColor");
             Texture metallicTexture = GetTexture(source, "_MetallicGlossMap");
@@ -654,9 +659,16 @@ namespace NeonCity.Editor
                 material.renderQueue = 3000;
                 material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             }
-            else if (source != null && sourceRenderQueue >= 0)
+            else
             {
-                material.renderQueue = sourceRenderQueue;
+                if (sourceAlphaClip && material.HasProperty("_AlphaClip"))
+                {
+                    material.SetFloat("_AlphaClip", 1f);
+                    material.EnableKeyword("_ALPHATEST_ON");
+                }
+
+                if (source != null && sourceRenderQueue >= 0)
+                    material.renderQueue = sourceRenderQueue;
             }
 
             material.enableInstancing = true;
