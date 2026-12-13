@@ -487,8 +487,8 @@ namespace NeonCity.Editor
             {
                 IGrouping<string, ModelRecord> pack = packs[packIndex];
                 List<ModelRecord> packModels = pack
-                    .OrderBy(model => IsMainCatalogSection(pack.Key) ? model.id :
-                        (IsMiddleRangeSection(pack.Key) ? model.id : int.MaxValue))
+                    .OrderBy(model => IsMainCatalogSection(pack.Key) || IsMiddleRangeSection(pack.Key) ||
+                        IsCarsSection(pack.Key) ? model.id : int.MaxValue)
                     .ThenBy(model => NormalizeGalleryModelName(model.originalName), StringComparer.OrdinalIgnoreCase)
                     .ThenBy(model => IsLodModel(model.originalName) ? 0 : 1)
                     .ThenBy(model => model.id)
@@ -735,9 +735,12 @@ namespace NeonCity.Editor
             if (model.id == 20) return "SPECIAL — ID 20 / ALL VEHICLES";
             if (model.id == 62) return "SPECIAL — ID 62 / KSK DEMO SCENE";
             if (model.id == 265) return "UNSORTED / REVIEW — ID 265 / JAPANESE TOWN SCENE";
+            if ((model.id >= 21 && model.id <= 41) ||
+                (model.id >= 266 && model.id <= 272))
+                return "CARS — МАШИНЫ / ID 021–041 + 266–272";
             if (model.id >= 158 && model.id <= 264)
                 return "MIDDLE RANGE — ID 158–264 / DOUBLE SPACING";
-            return "MAIN CATALOG — ID 001–157 + 266+";
+            return "MAIN CATALOG — ID 001–157 + 273+";
         }
 
         static bool IsMainCatalogSection(string section)
@@ -750,15 +753,21 @@ namespace NeonCity.Editor
             return section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal);
         }
 
+        static bool IsCarsSection(string section)
+        {
+            return section.StartsWith("CARS — МАШИНЫ", StringComparison.Ordinal);
+        }
+
         static int GetSectionOrder(string section)
         {
             if (section.StartsWith("MAIN CATALOG", StringComparison.Ordinal)) return 0;
             if (section.StartsWith("MIDDLE RANGE", StringComparison.Ordinal)) return 1;
-            if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 2;
-            if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 3;
-            if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 4;
-            if (section.StartsWith("UNSORTED / REVIEW", StringComparison.Ordinal)) return 5;
-            return 6;
+            if (IsCarsSection(section)) return 2;
+            if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 3;
+            if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 4;
+            if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 5;
+            if (section.StartsWith("UNSORTED / REVIEW", StringComparison.Ordinal)) return 6;
+            return 7;
         }
 
         static ModelMetrics MeasureModel(GameObject prefab, Scene scene)
@@ -998,107 +1007,3 @@ namespace NeonCity.Editor
         {
             if (material == null || texture == null) return;
             for (int i = 0; i < properties.Length; i++)
-                if (material.HasProperty(properties[i]))
-                    material.SetTexture(properties[i], texture);
-        }
-
-        static void SetColor(Material material, Color color, params string[] properties)
-        {
-            if (material == null) return;
-            for (int i = 0; i < properties.Length; i++)
-                if (material.HasProperty(properties[i]))
-                    material.SetColor(properties[i], color);
-        }
-
-        static void SetFloat(Material material, float value, params string[] properties)
-        {
-            if (material == null) return;
-            for (int i = 0; i < properties.Length; i++)
-                if (material.HasProperty(properties[i]))
-                    material.SetFloat(properties[i], value);
-        }
-
-        static ModelBounds GetBounds(Renderer[] renderers)
-        {
-            ModelBounds result = new ModelBounds { valid = false };
-            if (renderers == null) return result;
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer renderer = renderers[i];
-                if (renderer == null || !renderer.enabled) continue;
-                if (!result.valid)
-                {
-                    result.bounds = renderer.bounds;
-                    result.valid = true;
-                }
-                else
-                {
-                    result.bounds.Encapsulate(renderer.bounds);
-                }
-            }
-            return result;
-        }
-
-        static void CreateText(
-            Transform parent,
-            string text,
-            Vector3 position,
-            float characterSize,
-            Color color,
-            int fontSize)
-        {
-            GameObject label = new GameObject("Label — " + text);
-            label.transform.SetParent(parent, false);
-            label.transform.position = position;
-            label.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-
-            TextMesh mesh = label.AddComponent<TextMesh>();
-            mesh.text = text;
-            mesh.anchor = TextAnchor.MiddleCenter;
-            mesh.alignment = TextAlignment.Center;
-            mesh.fontSize = fontSize;
-            mesh.characterSize = Mathf.Max(0.055f, characterSize);
-            mesh.color = color;
-            mesh.richText = false;
-            mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            mesh.fontStyle = FontStyle.Bold;
-
-            MeshRenderer renderer = label.GetComponent<MeshRenderer>();
-            if (renderer != null)
-            {
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-            }
-        }
-
-        static Material CreateSimpleMaterial(string name, Color color, bool emission)
-        {
-            string path = GeneratedMaterialsRoot + "/" + name + ".mat";
-            Material material = new Material(Shader.Find("Universal Render Pipeline/Lit") ??
-                                             Shader.Find("Standard"));
-            material.name = name;
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-            if (emission && material.HasProperty("_EmissionColor"))
-            {
-                material.SetColor("_EmissionColor", color);
-                material.EnableKeyword("_EMISSION");
-            }
-            AssetDatabase.CreateAsset(material, path);
-            return material;
-        }
-
-        static string ProjectAbsolutePath(string assetPath)
-        {
-            return Path.Combine(
-                Directory.GetParent(Application.dataPath).FullName,
-                assetPath.Replace('/', Path.DirectorySeparatorChar));
-        }
-
-        static string NormalizePath(string path)
-        {
-            return (path ?? string.Empty).Replace('\\', '/').TrimStart('/');
-        }
-    }
-}
