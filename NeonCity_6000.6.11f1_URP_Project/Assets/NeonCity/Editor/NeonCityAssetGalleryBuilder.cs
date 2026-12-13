@@ -133,8 +133,14 @@ namespace NeonCity.Editor
                 SaveIdManifest(manifest);
 
                 List<ModelRecord> models = LoadModelRecords(sourceModels, manifest);
-                if (models.Count == 0)
-                    throw new InvalidOperationException("Unity не смогла импортировать ни одну модель из исходной библиотеки.");
+                if (models.Count != sourceModels.Count)
+                {
+                    throw new InvalidOperationException(
+                        "Каталог неполный: в ASSET_LIBRARY найдено " + sourceModels.Count +
+                        " моделей, Unity импортировала " + models.Count + ". " +
+                        "Смотри предупреждения выше в Console — там перечислены файлы без GameObject. " +
+                        "Галерея не была пересоздана, чтобы не показывать неполный результат.");
+                }
 
                 RebuildMaterialsFolder();
                 Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
