@@ -428,9 +428,9 @@ namespace NeonCity.Editor
             RenderSettings.ambientGroundColor = new Color(0.12f, 0.14f, 0.17f);
             RenderSettings.fog = false;
 
-            const int columnsPerPack = 8;
-            const float cellWidth = 22f;
-            const float cellDepth = 22f;
+            const int columnsPerPack = 12;
+            const float cellWidth = 14f;
+            const float cellDepth = 14f;
             const float packGap = 18f;
             const float boardMargin = 12f;
 
