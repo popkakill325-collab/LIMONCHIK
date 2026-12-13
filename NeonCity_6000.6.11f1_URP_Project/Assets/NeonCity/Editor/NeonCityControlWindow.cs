@@ -109,8 +109,8 @@ namespace NeonCity.Editor
                                                EditorApplication.isUpdating ||
                                                EditorApplication.isPlayingOrWillChangePlaymode))
             {
-                if (GUILayout.Button("ОТКРЫТЬ ГАЛЕРЕЮ 3D-АССЕТОВ", primaryButtonStyle))
-                    NeonCityAssetGalleryBuilder.BuildAndOpen();
+                if (GUILayout.Button("ОТКРЫТЬ / СОЗДАТЬ ГАЛЕРЕЮ 3D-АССЕТОВ", primaryButtonStyle))
+                    NeonCityAssetGalleryBuilder.OpenOrBuild();
             }
 
             EditorGUILayout.HelpBox(
