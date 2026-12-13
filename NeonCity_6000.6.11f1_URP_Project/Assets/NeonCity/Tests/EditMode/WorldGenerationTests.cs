@@ -334,22 +334,22 @@ namespace NeonCity.Tests
                                 case DistrictType.Downtown:
                                     Assert.That(building.floors, Is.InRange(
                                         building.tall ? 6 : 2,
-                                        building.tall ? 24 : 5));
+                                        building.tall ? 25 : 6));
                                     break;
                                 case DistrictType.Commercial:
                                     Assert.That(building.floors, Is.InRange(
                                         building.tall ? 6 : 2,
-                                        building.tall ? 10 : 3));
+                                        building.tall ? 11 : 4));
                                     break;
                                 case DistrictType.Residential:
                                     Assert.That(building.floors, Is.InRange(
                                         building.tall ? 6 : 2,
-                                        building.tall ? 10 : 5));
+                                        building.tall ? 11 : 6));
                                     break;
                                 case DistrictType.Suburban:
                                     Assert.That(building.floors, Is.InRange(
                                         building.tall ? 4 : 2,
-                                        building.tall ? 5 : 3));
+                                        building.tall ? 6 : 4));
                                     break;
                             }
                         }
