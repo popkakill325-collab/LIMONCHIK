@@ -428,154 +428,227 @@ namespace NeonCity.Editor
             RenderSettings.ambientGroundColor = new Color(0.12f, 0.14f, 0.17f);
             RenderSettings.fog = false;
 
-            GameObject root = new GameObject("ASSET GALLERY — 331 SOURCE MODELS");
+            const int columnsPerPack = 8;
+            const float cellWidth = 22f;
+            const float cellDepth = 22f;
+            const float packGap = 18f;
+            const float boardMargin = 12f;
+
+            GameObject root = new GameObject("ASSET GALLERY — PACK GRID");
             SceneManager.MoveGameObjectToScene(root, scene);
 
             Material floorMaterial = CreateSimpleMaterial(
                 "Gallery_Floor", new Color(0.105f, 0.12f, 0.145f), false);
             Material markerMaterial = CreateSimpleMaterial(
                 "Gallery_Pack_Marker", new Color(0.18f, 0.22f, 0.27f), false);
+            Material signMaterial = CreateSimpleMaterial(
+                "Gallery_Pack_Sign", new Color(0.075f, 0.095f, 0.12f), false);
 
-            float cursor = 0f;
+            // Keep every source model and its permanent ID, but group the catalogue by pack.
+            // LOD files are sorted beside their matching full-detail model instead of being
+            // sent to a distant part of the gallery.
+            List<IGrouping<string, ModelRecord>> packs = models
+                .GroupBy(model => model.packName)
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            float packZ = 0f;
             float globalTop = 0f;
             int built = 0;
+            float boardWidth = columnsPerPack * cellWidth;
 
-            for (int i = 0; i < models.Count; i++)
+            for (int packIndex = 0; packIndex < packs.Count; packIndex++)
             {
-                ModelRecord model = models[i];
-                EditorUtility.DisplayProgressBar(
-                    "Галерея ассетов",
-                    "Размещение ID " + model.id + " — " + model.originalName,
-                    0.38f + 0.55f * (i / (float)Mathf.Max(1, models.Count)));
+                IGrouping<string, ModelRecord> pack = packs[packIndex];
+                List<ModelRecord> packModels = pack
+                    .OrderBy(model => NormalizeGalleryModelName(model.originalName), StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(model => IsLodModel(model.originalName) ? 0 : 1)
+                    .ThenBy(model => model.id)
+                    .ToList();
 
-                GameObject itemRoot = new GameObject("ID " + model.id + " — " + Path.GetFileNameWithoutExtension(model.originalName));
-                itemRoot.transform.SetParent(root.transform, false);
+                int row = 0;
+                int column = 0;
+                float packStartZ = packZ;
 
-                List<string> variantNames = new List<string> { "ОРИГИНАЛ" };
-                List<TextureVariant> textureVariants = new List<TextureVariant>();
-                if (model.textureVariant != null)
+                GameObject packRoot = new GameObject(
+                    "PACK " + (packIndex + 1).ToString("00") + " — " + pack.Key);
+                packRoot.transform.SetParent(root.transform, false);
+
+                // Pack title sits at the front edge of its own section.
+                GameObject sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sign.name = "Pack title board";
+                sign.transform.SetParent(packRoot.transform, false);
+                sign.transform.position = new Vector3(boardWidth * 0.5f, 3.2f, packStartZ - 5.5f);
+                sign.transform.localScale = new Vector3(boardWidth - 2f, 6.4f, 0.45f);
+                sign.GetComponent<Renderer>().sharedMaterial = signMaterial;
+                Collider signCollider = sign.GetComponent<Collider>();
+                if (signCollider != null) UnityEngine.Object.DestroyImmediate(signCollider);
+
+                CreateText(packRoot.transform,
+                    "PACK " + (packIndex + 1).ToString("00") + "  /  " + pack.Key,
+                    new Vector3(boardWidth * 0.5f, 3.2f, packStartZ - 5.2f),
+                    0.30f, new Color(0.92f, 0.95f, 1f), 72);
+
+                for (int i = 0; i < packModels.Count; i++)
                 {
-                    textureVariants.Add(model.textureVariant);
-                    variantNames.Add("ТЕКСТУРА: " + model.textureVariant.label);
-                }
+                    ModelRecord model = packModels[i];
+                    EditorUtility.DisplayProgressBar(
+                        "Галерея ассетов",
+                        "Пак " + (packIndex + 1) + "/" + packs.Count +
+                        " — ID " + model.id + " — " + model.originalName,
+                        0.38f + 0.55f * (built / (float)Mathf.Max(1, models.Count)));
 
-                float itemStart = cursor;
-                float itemTop = 0f;
-                Bounds firstBounds = new Bounds(Vector3.zero, Vector3.one);
-                bool hasFirstBounds = false;
-
-                for (int variantIndex = 0; variantIndex < variantNames.Count; variantIndex++)
-                {
-                    GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(model.prefab, scene);
-                    if (instance == null)
+                    // Keep a matching LOD/full-detail pair together even when it reaches
+                    // the last column of a row.
+                    if (column == columnsPerPack - 1 &&
+                        i + 1 < packModels.Count &&
+                        NormalizeGalleryModelName(model.originalName).Equals(
+                            NormalizeGalleryModelName(packModels[i + 1].originalName),
+                            StringComparison.OrdinalIgnoreCase))
                     {
-                        Debug.LogWarning("[Neon City] Не удалось создать экземпляр: " + model.assetPath);
-                        continue;
+                        column = 0;
+                        row++;
                     }
 
-                    instance.name = variantIndex == 0
-                        ? model.originalName
-                        : model.originalName + " — " + textureVariants[variantIndex - 1].label;
-                    instance.transform.SetParent(itemRoot.transform, true);
+                    float cellCenterX = (column + 0.5f) * cellWidth;
+                    float cellCenterZ = packStartZ + (row + 0.5f) * cellDepth;
 
-                    Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
-                    if (renderers.Length == 0)
+                    GameObject itemRoot = new GameObject(
+                        "ID " + model.id + " — " + Path.GetFileNameWithoutExtension(model.originalName));
+                    itemRoot.transform.SetParent(packRoot.transform, false);
+
+                    List<string> variantNames = new List<string> { "ОРИГИНАЛ" };
+                    List<TextureVariant> textureVariants = new List<TextureVariant>();
+                    if (model.textureVariant != null)
                     {
-                        Debug.LogWarning("[Neon City] Модель без Renderer: " + model.assetPath);
+                        textureVariants.Add(model.textureVariant);
+                        variantNames.Add("ТЕКСТУРА: " + model.textureVariant.label);
+                    }
+
+                    Bounds firstBounds = new Bounds(Vector3.zero, Vector3.one);
+                    bool hasFirstBounds = false;
+                    float itemTop = 0f;
+                    float variantCursor = 0f;
+                    float groupMinX = float.MaxValue;
+                    float groupMaxX = float.MinValue;
+
+                    for (int variantIndex = 0; variantIndex < variantNames.Count; variantIndex++)
+                    {
+                        GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(model.prefab, scene);
+                        if (instance == null)
+                        {
+                            Debug.LogWarning("[Neon City] Не удалось создать экземпляр: " + model.assetPath);
+                            continue;
+                        }
+
+                        instance.name = variantIndex == 0
+                            ? model.originalName
+                            : model.originalName + " — " + textureVariants[variantIndex - 1].label;
+                        instance.transform.SetParent(itemRoot.transform, true);
+
+                        Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+                        if (renderers.Length == 0)
+                        {
+                            Debug.LogWarning("[Neon City] Модель без Renderer: " + model.assetPath);
+                            CreateText(itemRoot.transform, "NO RENDERER",
+                                new Vector3(cellCenterX, 0.3f, cellCenterZ),
+                                0.18f, Color.yellow, 56);
+                            continue;
+                        }
+
+                        ModelBounds before = GetBounds(renderers);
+                        if (!before.valid)
+                            continue;
+
+                        float modelWidth = Mathf.Max(0.65f, before.bounds.size.x);
+                        float modelDepth = Mathf.Max(0.65f, before.bounds.size.z);
+                        float variantOffset = variantCursor + modelWidth * 0.5f;
+                        float groupWidthEstimate = variantNames.Count == 1
+                            ? modelWidth
+                            : modelWidth * variantNames.Count + VariantGap * (variantNames.Count - 1);
+                        float groupStartX = cellCenterX - groupWidthEstimate * 0.5f;
+                        float targetX = groupStartX + variantOffset;
+
+                        Vector3 correction = new Vector3(
+                            targetX - before.bounds.center.x,
+                            -before.bounds.min.y,
+                            cellCenterZ - before.bounds.center.z);
+                        instance.transform.position += correction;
+
+                        ModelBounds after = GetBounds(instance.GetComponentsInChildren<Renderer>(true));
+                        if (!after.valid)
+                            continue;
+
+                        TextureVariant textures = variantIndex > 0
+                            ? textureVariants[variantIndex - 1]
+                            : null;
+                        AssignGalleryMaterials(instance, model.id, variantIndex, textures);
+
+                        itemTop = Mathf.Max(itemTop, after.bounds.max.y);
+                        groupMinX = Mathf.Min(groupMinX, after.bounds.min.x);
+                        groupMaxX = Mathf.Max(groupMaxX, after.bounds.max.x);
+
+                        if (!hasFirstBounds)
+                        {
+                            firstBounds = after.bounds;
+                            hasFirstBounds = true;
+                        }
+
+                        CreateText(itemRoot.transform, variantNames[variantIndex],
+                            new Vector3(after.bounds.center.x, 0.16f, after.bounds.max.z + 1.2f),
+                            0.105f, new Color(0.76f, 0.84f, 0.93f), 48);
+
+                        variantCursor += modelWidth + VariantGap;
+                    }
+
+                    if (hasFirstBounds)
+                    {
+                        float maxDimension = Mathf.Max(
+                            firstBounds.size.x, firstBounds.size.y, firstBounds.size.z);
+                        float idSize = Mathf.Clamp(maxDimension * 0.045f, 0.20f, 0.62f);
+                        float groupCenterX = (groupMinX + groupMaxX) * 0.5f;
+
                         CreateText(itemRoot.transform, "ID " + model.id,
-                            new Vector3(cursor + 2.5f, 8.2f, -2f), 0.55f,
-                            new Color(1f, 0.82f, 0.35f), 112);
-                        CreateText(itemRoot.transform, model.packName,
-                            new Vector3(cursor + 2.5f, 7.1f, -2f), 0.18f,
-                            new Color(0.83f, 0.88f, 0.94f), 58);
-                        CreateText(itemRoot.transform, model.originalName,
-                            new Vector3(cursor + 2.5f, 6.2f, -2f), 0.16f,
-                            new Color(0.65f, 0.75f, 0.85f), 52);
-                        CreateText(itemRoot.transform, "NO RENDERER",
-                            new Vector3(cursor + 2.5f, 2.8f, -2f), 0.25f, Color.yellow, 70);
-                        globalTop = Mathf.Max(globalTop, 9f);
-                        cursor += 5f + AssetGap;
-                        continue;
+                            new Vector3(groupCenterX, itemTop + Mathf.Max(1.0f, maxDimension * 0.18f),
+                                firstBounds.center.z),
+                            idSize, new Color(1f, 0.82f, 0.35f), 112);
+
+                        // A small floor marker identifies the cell without imposing a
+                        // fake scale on the source model.
+                        GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        marker.name = "Asset cell marker";
+                        marker.transform.SetParent(itemRoot.transform, false);
+                        marker.transform.position = new Vector3(cellCenterX, -0.08f, cellCenterZ);
+                        marker.transform.localScale = new Vector3(cellWidth - 1.0f, 0.10f, cellDepth - 1.0f);
+                        marker.GetComponent<Renderer>().sharedMaterial = markerMaterial;
+                        Collider markerCollider = marker.GetComponent<Collider>();
+                        if (markerCollider != null) UnityEngine.Object.DestroyImmediate(markerCollider);
+
+                        globalTop = Mathf.Max(globalTop, itemTop + 3f);
                     }
 
-                    ModelBounds before = GetBounds(renderers);
-                    Vector3 correction = new Vector3(
-                        cursor - before.bounds.min.x,
-                        -before.bounds.min.y,
-                        -before.bounds.center.z);
-                    instance.transform.position += correction;
-
-                    ModelBounds after = GetBounds(instance.GetComponentsInChildren<Renderer>(true));
-                    if (!after.valid)
+                    column++;
+                    if (column >= columnsPerPack)
                     {
-                        cursor += 5f;
-                        continue;
+                        column = 0;
+                        row++;
                     }
-
-                    bool usePalette = variantIndex > 0;
-                    TextureVariant textures = usePalette ? textureVariants[variantIndex - 1] : null;
-                    AssignGalleryMaterials(instance, model.id, variantIndex, textures);
-
-                    float width = Mathf.Max(0.65f, after.bounds.size.x);
-                    float depth = Mathf.Max(0.65f, after.bounds.size.z);
-                    itemTop = Mathf.Max(itemTop, after.bounds.max.y);
-                    if (!hasFirstBounds)
-                    {
-                        firstBounds = after.bounds;
-                        hasFirstBounds = true;
-                    }
-
-                    CreateText(itemRoot.transform, variantNames[variantIndex],
-                        new Vector3(after.bounds.center.x, 0.55f, after.bounds.min.z - 1.1f),
-                        Mathf.Clamp(width / 28f, 0.10f, 0.28f),
-                        new Color(0.76f, 0.84f, 0.93f), 56);
-
-                    cursor += width + VariantGap;
-                    if (depth > 0f) itemTop = Mathf.Max(itemTop, after.bounds.max.y);
+                    built++;
                 }
 
-                float groupWidth = Mathf.Max(1f, cursor - itemStart - VariantGap);
-                float groupCenter = itemStart + groupWidth * 0.5f;
-                float labelZ = hasFirstBounds ? firstBounds.min.z - 1.8f : -2f;
-
-                CreateText(itemRoot.transform, "ID " + model.id,
-                    new Vector3(groupCenter, itemTop + 3.1f, labelZ),
-                    Mathf.Clamp(groupWidth / 10f, 0.35f, 0.75f),
-                    new Color(1f, 0.82f, 0.35f), 128);
-
-                CreateText(itemRoot.transform, model.packName,
-                    new Vector3(groupCenter, itemTop + 2.15f, labelZ),
-                    Mathf.Clamp(groupWidth / Mathf.Max(22f, model.packName.Length * 0.55f), 0.08f, 0.25f),
-                    new Color(0.83f, 0.88f, 0.94f), 58);
-
-                CreateText(itemRoot.transform, model.originalName,
-                    new Vector3(groupCenter, itemTop + 1.35f, labelZ),
-                    Mathf.Clamp(groupWidth / Mathf.Max(24f, model.originalName.Length * 0.55f), 0.07f, 0.23f),
-                    new Color(0.65f, 0.75f, 0.85f), 52);
-
-                // A subtle separator below each asset keeps a long row readable without
-                // changing the model scale or the measured natural spacing.
-                GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                marker.name = "Asset separator";
-                marker.transform.SetParent(itemRoot.transform, false);
-                marker.transform.position = new Vector3(groupCenter, -0.1f, 1.8f);
-                marker.transform.localScale = new Vector3(groupWidth + 1.2f, 0.12f, 0.12f);
-                marker.GetComponent<Renderer>().sharedMaterial = markerMaterial;
-                Collider markerCollider = marker.GetComponent<Collider>();
-                if (markerCollider != null) UnityEngine.Object.DestroyImmediate(markerCollider);
-
-                globalTop = Mathf.Max(globalTop, itemTop + 4f);
-                cursor += AssetGap;
-                built++;
+                int usedRows = row + (column > 0 ? 1 : 0);
+                packZ += Mathf.Max(1, usedRows) * cellDepth + packGap;
             }
 
-            float totalWidth = Mathf.Max(40f, cursor);
-            float centerX = totalWidth * 0.5f;
+            float totalDepth = Mathf.Max(cellDepth * 2f, packZ - packGap);
+            float floorWidth = boardWidth + boardMargin * 2f;
+            float floorDepth = totalDepth + boardMargin * 2f;
+
             GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Gallery floor — editor reference only";
             floor.transform.SetParent(root.transform, false);
-            floor.transform.position = new Vector3(centerX, -0.32f, 0f);
-            floor.transform.localScale = new Vector3(totalWidth + 24f, 0.5f, 28f);
+            floor.transform.position = new Vector3(boardWidth * 0.5f, -0.32f, totalDepth * 0.5f);
+            floor.transform.localScale = new Vector3(floorWidth, 0.5f, floorDepth);
             floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
             Collider floorCollider = floor.GetComponent<Collider>();
             if (floorCollider != null) UnityEngine.Object.DestroyImmediate(floorCollider);
@@ -594,25 +667,44 @@ namespace NeonCity.Editor
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.075f, 0.09f, 0.115f);
             camera.orthographic = true;
-            camera.orthographicSize = Mathf.Clamp(totalWidth * 0.35f, 35f, 3000f);
-            camera.farClipPlane = Mathf.Max(1000f, totalWidth * 3f);
+            camera.orthographicSize = Mathf.Clamp(Mathf.Max(floorWidth, floorDepth) * 0.48f, 35f, 1200f);
+            camera.farClipPlane = Mathf.Max(1500f, floorDepth * 2.5f);
             camera.nearClipPlane = 0.1f;
-            Vector3 target = new Vector3(centerX, Mathf.Min(8f, globalTop * 0.25f), 0f);
-            cameraObject.transform.position = target + new Vector3(0f, Mathf.Max(65f, totalWidth * 0.12f), -Mathf.Max(100f, totalWidth * 0.10f));
+            Vector3 target = new Vector3(boardWidth * 0.5f, Mathf.Min(8f, globalTop * 0.25f), totalDepth * 0.5f);
+            cameraObject.transform.position = target +
+                new Vector3(0f, Mathf.Max(65f, floorDepth * 0.10f), -Mathf.Max(100f, floorDepth * 0.12f));
             cameraObject.transform.rotation = Quaternion.LookRotation(target - cameraObject.transform.position, Vector3.up);
 
             Selection.activeGameObject = root;
             SceneView sceneView = SceneView.lastActiveSceneView;
             if (sceneView != null)
             {
-                sceneView.pivot = new Vector3(centerX, Mathf.Min(4f, globalTop * 0.15f), 0f);
+                sceneView.pivot = new Vector3(boardWidth * 0.5f, Mathf.Min(4f, globalTop * 0.15f), totalDepth * 0.5f);
                 sceneView.rotation = Quaternion.Euler(24f, 0f, 0f);
-                sceneView.size = Mathf.Clamp(totalWidth * 0.52f, 50f, 4000f);
+                sceneView.size = Mathf.Clamp(Mathf.Max(floorWidth, floorDepth) * 0.55f, 50f, 1500f);
                 sceneView.Repaint();
             }
 
-            Debug.Log("[Neon City] В галерее размещено " + built + " из " + models.Count +
-                      " импортированных моделей. Общая длина ряда: " + totalWidth.ToString("0") + " м.");
+            Debug.Log("[Neon City] Галерея размещена по " + packs.Count + " пакам: " +
+                      built + " из " + models.Count + " моделей. Размер площадки: " +
+                      floorWidth.ToString("0") + " x " + floorDepth.ToString("0") + " м. " +
+                      "ID сохранены; LOD-модели стоят рядом с соответствующими основными моделями.");
+        }
+
+        static bool IsLodModel(string fileName)
+        {
+            string name = Path.GetFileNameWithoutExtension(fileName);
+            return name.IndexOf("_LOD", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.EndsWith("LOD", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string NormalizeGalleryModelName(string fileName)
+        {
+            string name = Path.GetFileNameWithoutExtension(fileName);
+            int lodIndex = name.IndexOf("_LOD", StringComparison.OrdinalIgnoreCase);
+            if (lodIndex >= 0)
+                name = name.Substring(0, lodIndex);
+            return name;
         }
 
         static void AssignGalleryMaterials(
