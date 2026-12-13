@@ -734,8 +734,9 @@ namespace NeonCity.Editor
             if (model.id == 19) return "SPECIAL — ID 19 / EVERYTHING LIBRARY";
             if (model.id == 20) return "SPECIAL — ID 20 / ALL VEHICLES";
             if (model.id == 62) return "SPECIAL — ID 62 / KSK DEMO SCENE";
-            if (model.id >= 158 && model.id <= 265)
-                return "MIDDLE RANGE — ID 158–265 / DOUBLE SPACING";
+            if (model.id == 265) return "UNSORTED / REVIEW — ID 265 / JAPANESE TOWN SCENE";
+            if (model.id >= 158 && model.id <= 264)
+                return "MIDDLE RANGE — ID 158–264 / DOUBLE SPACING";
             return "MAIN CATALOG — ID 001–157 + 266+";
         }
 
@@ -756,7 +757,8 @@ namespace NeonCity.Editor
             if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 2;
             if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 3;
             if (section.StartsWith("SPECIAL — ID 62", StringComparison.Ordinal)) return 4;
-            return 5;
+            if (section.StartsWith("UNSORTED / REVIEW", StringComparison.Ordinal)) return 5;
+            return 6;
         }
 
         static ModelMetrics MeasureModel(GameObject prefab, Scene scene)
