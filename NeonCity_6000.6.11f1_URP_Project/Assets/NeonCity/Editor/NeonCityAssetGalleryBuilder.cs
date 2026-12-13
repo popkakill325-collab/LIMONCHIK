@@ -1,0 +1,867 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NeonCity.Editor
+{
+    /// <summary>
+    /// Builds an editor-only scene containing every source model in ASSET_LIBRARY.
+    /// Source files are copied into an ignored generated folder; original packs stay untouched.
+    /// </summary>
+    public static class NeonCityAssetGalleryBuilder
+    {
+        const string SourceFolder = "ASSET_LIBRARY/SourcePacks";
+        const string GeneratedRoot = "Assets/NeonCity/EditorGenerated/AssetGallery";
+        const string GeneratedModelsRoot = GeneratedRoot + "/SourcePacks";
+        const string GeneratedMaterialsRoot = GeneratedRoot + "/Materials";
+        const string IdManifestPath = "Assets/NeonCity/Editor/AssetGalleryIds.json";
+        const string ScenePath = "Assets/Scenes/AssetGallery.unity";
+        const float VariantGap = 1.5f;
+        const float AssetGap = 4f;
+
+        [Serializable]
+        sealed class IdManifest
+        {
+            public List<IdRecord> assets = new List<IdRecord>();
+        }
+
+        [Serializable]
+        sealed class IdRecord
+        {
+            public int id;
+            public string sourcePath;
+        }
+
+        sealed class TextureVariant
+        {
+            public string label;
+            public Texture2D baseMap;
+            public Texture2D emissionMap;
+            public Texture2D metallicMap;
+        }
+
+        sealed class ModelRecord
+        {
+            public int id;
+            public string sourcePath;
+            public string packName;
+            public string originalName;
+            public string assetPath;
+            public GameObject prefab;
+            public TextureVariant textureVariant;
+        }
+
+        struct ModelBounds
+        {
+            public Bounds bounds;
+            public bool valid;
+        }
+
+        [MenuItem("Neon City/Галерея ассетов/Открыть или создать", priority = 30)]
+        public static void OpenOrBuild()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("Галерея ассетов",
+                    "Сначала останови Play Mode.", "Понятно");
+                return;
+            }
+
+            if (File.Exists(ProjectAbsolutePath(ScenePath)))
+            {
+                if (SceneManager.GetActiveScene().path == ScenePath)
+                    return;
+
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return;
+            }
+
+            BuildNewGallery();
+        }
+
+        [MenuItem("Neon City/Галерея ассетов/Пересобрать (сбросить ручную раскладку)", priority = 31)]
+        public static void RebuildAndOpen()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("Галерея ассетов",
+                    "Сначала останови Play Mode.", "Понятно");
+                return;
+            }
+
+            if (File.Exists(ProjectAbsolutePath(ScenePath)) &&
+                !EditorUtility.DisplayDialog(
+                    "Пересобрать галерею?",
+                    "Сцена будет создана заново. Все ручные перемещения, переименования и категории в AssetGallery.unity будут сброшены. Реестр ID сохранится.",
+                    "Пересобрать",
+                    "Отмена"))
+                return;
+
+            BuildNewGallery();
+        }
+
+        static void BuildNewGallery()
+        {
+            try
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+
+                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+                string sourceRoot = Path.Combine(projectRoot, SourceFolder);
+                if (!Directory.Exists(sourceRoot))
+                    throw new DirectoryNotFoundException("Не найдена папка " + SourceFolder);
+
+                EditorUtility.DisplayProgressBar("Галерея ассетов", "Копирование моделей и текстур…", 0.05f);
+                List<string> sourceModels = CopyGallerySources(sourceRoot, projectRoot);
+                if (sourceModels.Count == 0)
+                    throw new InvalidOperationException("В ASSET_LIBRARY/SourcePacks не найдено ни одной 3D-модели.");
+
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                EditorUtility.DisplayProgressBar("Галерея ассетов", "Импорт Unity и чтение материалов…", 0.3f);
+
+                IdManifest manifest = LoadOrCreateIdManifest(sourceModels);
+                SaveIdManifest(manifest);
+
+                List<ModelRecord> models = LoadModelRecords(sourceModels, manifest);
+                if (models.Count != sourceModels.Count)
+                {
+                    throw new InvalidOperationException(
+                        "Каталог неполный: в ASSET_LIBRARY найдено " + sourceModels.Count +
+                        " моделей, Unity импортировала " + models.Count + ". " +
+                        "Смотри предупреждения выше в Console — там перечислены файлы без GameObject. " +
+                        "Галерея не была пересоздана, чтобы не показывать неполный результат.");
+                }
+
+                RebuildMaterialsFolder();
+                Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                BuildGalleryScene(scene, models);
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                    throw new IOException("Unity не смогла сохранить сцену: " + ScenePath);
+
+                Selection.activeObject = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+                AssetDatabase.Refresh();
+                Debug.Log("[Neon City] Галерея создана: " + models.Count + " моделей, " +
+                          manifest.assets.Count + " постоянных ID. Сцена: " + ScenePath +
+                          ". Исходные текстуры/палитры показаны отдельными вариантами там, где они предусмотрены паком.");
+                EditorUtility.DisplayDialog("Галерея ассетов готова",
+                    "Сцена создана и открыта.\n\nМоделей в сцене: " + models.Count +
+                    "\nПостоянных ID в реестре: " + manifest.assets.Count +
+                    "\n\nID находятся над моделями. Под ними указаны исходный пак и имя файла. " +
+                    "Доступные текстурные палитры показаны отдельными вариантами рядом с оригиналом.",
+                    "Открыть сцену");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[Neon City] Не удалось построить галерею ассетов.");
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Ошибка галереи ассетов", exception.Message, "Закрыть");
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        static List<string> CopyGallerySources(string sourceRoot, string projectRoot)
+        {
+            string targetRoot = Path.Combine(projectRoot, GeneratedModelsRoot.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(targetRoot);
+
+            string[] files = Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories);
+            List<string> modelPaths = new List<string>();
+            HashSet<string> expectedGeneratedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < files.Length; i++)
+            {
+                string source = files[i];
+                string extension = Path.GetExtension(source);
+                bool isModel = IsModelExtension(extension);
+                bool isTexture = IsTextureExtension(extension);
+                if (!isModel && !isTexture)
+                    continue;
+
+                string relative = source.Substring(sourceRoot.Length)
+                    .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    .Replace(Path.DirectorySeparatorChar, '/')
+                    .Replace(Path.AltDirectorySeparatorChar, '/');
+
+                string destination = Path.Combine(targetRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+                expectedGeneratedFiles.Add(destination);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+
+                FileInfo sourceInfo = new FileInfo(source);
+                FileInfo destinationInfo = File.Exists(destination) ? new FileInfo(destination) : null;
+                if (destinationInfo == null ||
+                    destinationInfo.Length != sourceInfo.Length ||
+                    destinationInfo.LastWriteTimeUtc != sourceInfo.LastWriteTimeUtc)
+                {
+                    File.Copy(source, destination, true);
+                    File.SetLastWriteTimeUtc(destination, sourceInfo.LastWriteTimeUtc);
+                }
+
+                if (isModel)
+                    modelPaths.Add(relative);
+            }
+
+            // Remove stale generated model/texture files only. Do not touch Unity metadata for
+            // files that still exist, since their GUIDs are used by the generated scene.
+            string[] generatedFiles = Directory.GetFiles(targetRoot, "*", SearchOption.AllDirectories);
+            for (int i = 0; i < generatedFiles.Length; i++)
+            {
+                string file = generatedFiles[i];
+                if (!IsModelExtension(Path.GetExtension(file)) &&
+                    !IsTextureExtension(Path.GetExtension(file)))
+                    continue;
+
+                if (!expectedGeneratedFiles.Contains(file))
+                {
+                    File.Delete(file);
+                    string meta = file + ".meta";
+                    if (File.Exists(meta)) File.Delete(meta);
+                }
+            }
+
+            modelPaths.Sort(StringComparer.OrdinalIgnoreCase);
+            Debug.Log("[Neon City] Каталог галереи: " + modelPaths.Count + " моделей и " +
+                      expectedGeneratedFiles.Count.ToString() + " исходных файлов моделей/текстур.");
+            return modelPaths;
+        }
+
+        static bool IsModelExtension(string extension)
+        {
+            return extension.Equals(".fbx", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".glb", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".obj", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool IsTextureExtension(string extension)
+        {
+            return extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".tga", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".psd", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".exr", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static IdManifest LoadOrCreateIdManifest(List<string> sourceModels)
+        {
+            IdManifest manifest = new IdManifest();
+            string manifestAbsolutePath = ProjectAbsolutePath(IdManifestPath);
+            if (File.Exists(manifestAbsolutePath))
+            {
+                try
+                {
+                    IdManifest loaded = JsonUtility.FromJson<IdManifest>(File.ReadAllText(manifestAbsolutePath));
+                    if (loaded != null && loaded.assets != null)
+                        manifest = loaded;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[Neon City] Реестр ID повреждён; будет создан новый. " + exception.Message);
+                }
+            }
+
+            HashSet<string> known = new HashSet<string>(
+                manifest.assets.Where(record => record != null && !string.IsNullOrEmpty(record.sourcePath))
+                    .Select(record => NormalizePath(record.sourcePath)),
+                StringComparer.OrdinalIgnoreCase);
+            int nextId = manifest.assets.Where(record => record != null).Select(record => record.id)
+                .DefaultIfEmpty(0).Max() + 1;
+
+            for (int i = 0; i < sourceModels.Count; i++)
+            {
+                string path = NormalizePath(sourceModels[i]);
+                if (known.Add(path))
+                {
+                    manifest.assets.Add(new IdRecord { id = nextId++, sourcePath = path });
+                }
+            }
+
+            manifest.assets = manifest.assets
+                .Where(record => record != null && !string.IsNullOrEmpty(record.sourcePath) && record.id > 0)
+                .OrderBy(record => record.id)
+                .ToList();
+            return manifest;
+        }
+
+        static void SaveIdManifest(IdManifest manifest)
+        {
+            string absolute = ProjectAbsolutePath(IdManifestPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(absolute));
+            File.WriteAllText(absolute, JsonUtility.ToJson(manifest, true), new UTF8Encoding(false));
+            AssetDatabase.ImportAsset(IdManifestPath, ImportAssetOptions.ForceUpdate);
+        }
+
+        static List<ModelRecord> LoadModelRecords(List<string> sourcePaths, IdManifest manifest)
+        {
+            Dictionary<string, int> ids = manifest.assets.ToDictionary(
+                record => NormalizePath(record.sourcePath), record => record.id,
+                StringComparer.OrdinalIgnoreCase);
+            List<ModelRecord> result = new List<ModelRecord>(sourcePaths.Count);
+
+            for (int i = 0; i < sourcePaths.Count; i++)
+            {
+                string sourcePath = NormalizePath(sourcePaths[i]);
+                string assetPath = GeneratedModelsRoot + "/" + sourcePath;
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+                if (prefab == null)
+                {
+                    Debug.LogWarning("[Neon City] Модель не импортирована как GameObject: " + assetPath);
+                    continue;
+                }
+
+                string[] segments = sourcePath.Split('/');
+                result.Add(new ModelRecord
+                {
+                    id = ids[sourcePath],
+                    sourcePath = sourcePath,
+                    packName = segments.Length > 0 ? segments[0] : "Unknown pack",
+                    originalName = Path.GetFileName(sourcePath),
+                    assetPath = assetPath,
+                    prefab = prefab,
+                    textureVariant = FindTextureVariant(sourcePath)
+                });
+            }
+
+            result.Sort((a, b) => a.id.CompareTo(b.id));
+            return result;
+        }
+
+        static TextureVariant FindTextureVariant(string sourcePath)
+        {
+            string baseTexture = null;
+            string emissionTexture = null;
+            string metallicTexture = null;
+            string label = null;
+
+            if (sourcePath.StartsWith("City_Street_Props_FREE_v2/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "City_Street_Props_FREE_v2/City_Street_Props_FREE_v2/Textures/T_DS_Palette.png";
+                emissionTexture = "City_Street_Props_FREE_v2/City_Street_Props_FREE_v2/Textures/T_DS_Palette_E.png";
+                label = "T_DS_Palette.png";
+            }
+            else if (sourcePath.StartsWith("Suburb_Street_Starter_FREE_v2/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "Suburb_Street_Starter_FREE_v2/Suburb_Street_Starter_FREE_v2/Textures/T_DS_Palette.png";
+                emissionTexture = "Suburb_Street_Starter_FREE_v2/Suburb_Street_Starter_FREE_v2/Textures/T_DS_Palette_E.png";
+                label = "T_DS_Palette.png";
+            }
+            else if (sourcePath.StartsWith("Free Shrubs Flowers and Mushrooms 3D Low Poly Pack/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "Free Shrubs Flowers and Mushrooms 3D Low Poly Pack/texture/Ekfs_bush_map.png";
+                label = "Ekfs_bush_map.png";
+            }
+            else if (sourcePath.StartsWith("KSK_Alley_Sample_v1.0.2/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "KSK_Alley_Sample_v1.0.2/KSK_Alley_Sample_v1.0.2/textures/KSK_Palette.png";
+                emissionTexture = "KSK_Alley_Sample_v1.0.2/KSK_Alley_Sample_v1.0.2/textures/KSK_Palette_E.png";
+                metallicTexture = "KSK_Alley_Sample_v1.0.2/KSK_Alley_Sample_v1.0.2/textures/KSK_Palette_MR.png";
+                label = "KSK_Palette.png";
+            }
+            else if (sourcePath.StartsWith("Store-Simulator-Lite-44-Models-All-Formats-v1.0.1/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "Store-Simulator-Lite-44-Models-All-Formats-v1.0.1/SSK_Atlas.png";
+                label = "SSK_Atlas.png";
+            }
+            else if (sourcePath.StartsWith("LowPolyJapaneseTownBuildings_GLB_v1.2.1 (1)/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseTexture = "LowPolyJapaneseTownBuildings_GLB_v1.2.1 (1)/LowPolyJapaneseTownBuildings/palette/palette32_tone.png";
+                label = "palette32_tone.png";
+            }
+
+            if (string.IsNullOrEmpty(baseTexture) || string.IsNullOrEmpty(label))
+                return null;
+
+            string basePath = GeneratedModelsRoot + "/" + baseTexture;
+            Texture2D baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(basePath);
+            if (baseMap == null)
+                return null;
+
+            Texture2D emission = string.IsNullOrEmpty(emissionTexture) ? null :
+                AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedModelsRoot + "/" + emissionTexture);
+            Texture2D metallic = string.IsNullOrEmpty(metallicTexture) ? null :
+                AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedModelsRoot + "/" + metallicTexture);
+
+            return new TextureVariant
+            {
+                label = label,
+                baseMap = baseMap,
+                emissionMap = emission,
+                metallicMap = metallic
+            };
+        }
+
+        static void RebuildMaterialsFolder()
+        {
+            string absolute = ProjectAbsolutePath(GeneratedMaterialsRoot);
+            Directory.CreateDirectory(absolute);
+
+            // Keep each .meta file so material GUIDs remain stable between gallery rebuilds.
+            string[] oldMaterials = Directory.GetFiles(absolute, "*.mat", SearchOption.AllDirectories);
+            for (int i = 0; i < oldMaterials.Length; i++)
+                File.Delete(oldMaterials[i]);
+
+            AssetDatabase.Refresh();
+        }
+
+        static void BuildGalleryScene(Scene scene, List<ModelRecord> models)
+        {
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.52f, 0.56f, 0.62f);
+            RenderSettings.ambientEquatorColor = new Color(0.30f, 0.33f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.12f, 0.14f, 0.17f);
+            RenderSettings.fog = false;
+
+            GameObject root = new GameObject("ASSET GALLERY — 331 SOURCE MODELS");
+            SceneManager.MoveGameObjectToScene(root, scene);
+
+            Material floorMaterial = CreateSimpleMaterial(
+                "Gallery_Floor", new Color(0.105f, 0.12f, 0.145f), false);
+            Material markerMaterial = CreateSimpleMaterial(
+                "Gallery_Pack_Marker", new Color(0.18f, 0.22f, 0.27f), false);
+
+            float cursor = 0f;
+            float globalTop = 0f;
+            int built = 0;
+
+            for (int i = 0; i < models.Count; i++)
+            {
+                ModelRecord model = models[i];
+                EditorUtility.DisplayProgressBar(
+                    "Галерея ассетов",
+                    "Размещение ID " + model.id + " — " + model.originalName,
+                    0.38f + 0.55f * (i / (float)Mathf.Max(1, models.Count)));
+
+                GameObject itemRoot = new GameObject("ID " + model.id + " — " + Path.GetFileNameWithoutExtension(model.originalName));
+                itemRoot.transform.SetParent(root.transform, false);
+
+                List<string> variantNames = new List<string> { "ОРИГИНАЛ" };
+                List<TextureVariant> textureVariants = new List<TextureVariant>();
+                if (model.textureVariant != null)
+                {
+                    textureVariants.Add(model.textureVariant);
+                    variantNames.Add("ТЕКСТУРА: " + model.textureVariant.label);
+                }
+
+                float itemStart = cursor;
+                float itemTop = 0f;
+                Bounds firstBounds = new Bounds(Vector3.zero, Vector3.one);
+                bool hasFirstBounds = false;
+
+                for (int variantIndex = 0; variantIndex < variantNames.Count; variantIndex++)
+                {
+                    GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(model.prefab, scene);
+                    if (instance == null)
+                    {
+                        Debug.LogWarning("[Neon City] Не удалось создать экземпляр: " + model.assetPath);
+                        continue;
+                    }
+
+                    instance.name = variantIndex == 0
+                        ? model.originalName
+                        : model.originalName + " — " + textureVariants[variantIndex - 1].label;
+                    instance.transform.SetParent(itemRoot.transform, true);
+
+                    Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+                    if (renderers.Length == 0)
+                    {
+                        Debug.LogWarning("[Neon City] Модель без Renderer: " + model.assetPath);
+                        CreateText(itemRoot.transform, "ID " + model.id,
+                            new Vector3(cursor + 2.5f, 8.2f, -2f), 0.55f,
+                            new Color(1f, 0.82f, 0.35f), 112);
+                        CreateText(itemRoot.transform, model.packName,
+                            new Vector3(cursor + 2.5f, 7.1f, -2f), 0.18f,
+                            new Color(0.83f, 0.88f, 0.94f), 58);
+                        CreateText(itemRoot.transform, model.originalName,
+                            new Vector3(cursor + 2.5f, 6.2f, -2f), 0.16f,
+                            new Color(0.65f, 0.75f, 0.85f), 52);
+                        CreateText(itemRoot.transform, "NO RENDERER",
+                            new Vector3(cursor + 2.5f, 2.8f, -2f), 0.25f, Color.yellow, 70);
+                        globalTop = Mathf.Max(globalTop, 9f);
+                        cursor += 5f + AssetGap;
+                        continue;
+                    }
+
+                    ModelBounds before = GetBounds(renderers);
+                    Vector3 correction = new Vector3(
+                        cursor - before.bounds.min.x,
+                        -before.bounds.min.y,
+                        -before.bounds.center.z);
+                    instance.transform.position += correction;
+
+                    ModelBounds after = GetBounds(instance.GetComponentsInChildren<Renderer>(true));
+                    if (!after.valid)
+                    {
+                        cursor += 5f;
+                        continue;
+                    }
+
+                    bool usePalette = variantIndex > 0;
+                    TextureVariant textures = usePalette ? textureVariants[variantIndex - 1] : null;
+                    AssignGalleryMaterials(instance, model.id, variantIndex, textures);
+
+                    float width = Mathf.Max(0.65f, after.bounds.size.x);
+                    float depth = Mathf.Max(0.65f, after.bounds.size.z);
+                    itemTop = Mathf.Max(itemTop, after.bounds.max.y);
+                    if (!hasFirstBounds)
+                    {
+                        firstBounds = after.bounds;
+                        hasFirstBounds = true;
+                    }
+
+                    CreateText(itemRoot.transform, variantNames[variantIndex],
+                        new Vector3(after.bounds.center.x, 0.55f, after.bounds.min.z - 1.1f),
+                        Mathf.Clamp(width / 28f, 0.10f, 0.28f),
+                        new Color(0.76f, 0.84f, 0.93f), 56);
+
+                    cursor += width + VariantGap;
+                    if (depth > 0f) itemTop = Mathf.Max(itemTop, after.bounds.max.y);
+                }
+
+                float groupWidth = Mathf.Max(1f, cursor - itemStart - VariantGap);
+                float groupCenter = itemStart + groupWidth * 0.5f;
+                float labelZ = hasFirstBounds ? firstBounds.min.z - 1.8f : -2f;
+
+                CreateText(itemRoot.transform, "ID " + model.id,
+                    new Vector3(groupCenter, itemTop + 3.1f, labelZ),
+                    Mathf.Clamp(groupWidth / 10f, 0.35f, 0.75f),
+                    new Color(1f, 0.82f, 0.35f), 128);
+
+                CreateText(itemRoot.transform, model.packName,
+                    new Vector3(groupCenter, itemTop + 2.15f, labelZ),
+                    Mathf.Clamp(groupWidth / Mathf.Max(22f, model.packName.Length * 0.55f), 0.08f, 0.25f),
+                    new Color(0.83f, 0.88f, 0.94f), 58);
+
+                CreateText(itemRoot.transform, model.originalName,
+                    new Vector3(groupCenter, itemTop + 1.35f, labelZ),
+                    Mathf.Clamp(groupWidth / Mathf.Max(24f, model.originalName.Length * 0.55f), 0.07f, 0.23f),
+                    new Color(0.65f, 0.75f, 0.85f), 52);
+
+                // A subtle separator below each asset keeps a long row readable without
+                // changing the model scale or the measured natural spacing.
+                GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                marker.name = "Asset separator";
+                marker.transform.SetParent(itemRoot.transform, false);
+                marker.transform.position = new Vector3(groupCenter, -0.1f, 1.8f);
+                marker.transform.localScale = new Vector3(groupWidth + 1.2f, 0.12f, 0.12f);
+                marker.GetComponent<Renderer>().sharedMaterial = markerMaterial;
+                Collider markerCollider = marker.GetComponent<Collider>();
+                if (markerCollider != null) UnityEngine.Object.DestroyImmediate(markerCollider);
+
+                globalTop = Mathf.Max(globalTop, itemTop + 4f);
+                cursor += AssetGap;
+                built++;
+            }
+
+            float totalWidth = Mathf.Max(40f, cursor);
+            float centerX = totalWidth * 0.5f;
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "Gallery floor — editor reference only";
+            floor.transform.SetParent(root.transform, false);
+            floor.transform.position = new Vector3(centerX, -0.32f, 0f);
+            floor.transform.localScale = new Vector3(totalWidth + 24f, 0.5f, 28f);
+            floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+            Collider floorCollider = floor.GetComponent<Collider>();
+            if (floorCollider != null) UnityEngine.Object.DestroyImmediate(floorCollider);
+
+            GameObject lightObject = new GameObject("Gallery directional light");
+            lightObject.transform.SetParent(root.transform, false);
+            lightObject.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
+            Light directional = lightObject.AddComponent<Light>();
+            directional.type = LightType.Directional;
+            directional.intensity = 1.25f;
+            directional.shadows = LightShadows.Soft;
+
+            GameObject cameraObject = new GameObject("Gallery overview camera");
+            cameraObject.transform.SetParent(root.transform, false);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.075f, 0.09f, 0.115f);
+            camera.orthographic = true;
+            camera.orthographicSize = Mathf.Clamp(totalWidth * 0.35f, 35f, 3000f);
+            camera.farClipPlane = Mathf.Max(1000f, totalWidth * 3f);
+            camera.nearClipPlane = 0.1f;
+            Vector3 target = new Vector3(centerX, Mathf.Min(8f, globalTop * 0.25f), 0f);
+            cameraObject.transform.position = target + new Vector3(0f, Mathf.Max(65f, totalWidth * 0.12f), -Mathf.Max(100f, totalWidth * 0.10f));
+            cameraObject.transform.rotation = Quaternion.LookRotation(target - cameraObject.transform.position, Vector3.up);
+
+            Selection.activeGameObject = root;
+            SceneView sceneView = SceneView.lastActiveSceneView;
+            if (sceneView != null)
+            {
+                sceneView.pivot = new Vector3(centerX, Mathf.Min(4f, globalTop * 0.15f), 0f);
+                sceneView.rotation = Quaternion.Euler(24f, 0f, 0f);
+                sceneView.size = Mathf.Clamp(totalWidth * 0.52f, 50f, 4000f);
+                sceneView.Repaint();
+            }
+
+            Debug.Log("[Neon City] В галерее размещено " + built + " из " + models.Count +
+                      " импортированных моделей. Общая длина ряда: " + totalWidth.ToString("0") + " м.");
+        }
+
+        static void AssignGalleryMaterials(
+            GameObject instance,
+            int assetId,
+            int variantIndex,
+            TextureVariant textureVariant)
+        {
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+            {
+                Material[] sourceMaterials = renderers[rendererIndex].sharedMaterials;
+                Material[] resultMaterials = new Material[sourceMaterials.Length];
+
+                for (int materialIndex = 0; materialIndex < sourceMaterials.Length; materialIndex++)
+                {
+                    Material source = sourceMaterials[materialIndex];
+                    string variantSuffix = variantIndex == 0 ? "Original" : "Texture";
+                    string path = GeneratedMaterialsRoot + "/ID_" + assetId + "_" + variantSuffix +
+                                  "_R" + rendererIndex + "_M" + materialIndex + ".mat";
+
+                    Material material = CreateDisplayMaterial(source, textureVariant);
+                    material.name = "ID " + assetId + " " + variantSuffix + " R" +
+                                    rendererIndex + " M" + materialIndex;
+                    AssetDatabase.CreateAsset(material, path);
+                    resultMaterials[materialIndex] = material;
+                }
+
+                renderers[rendererIndex].sharedMaterials = resultMaterials;
+            }
+        }
+
+        static Material CreateDisplayMaterial(Material source, TextureVariant textureVariant)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            Shader shader = urpLit != null ? urpLit :
+                (source != null && source.shader != null ? source.shader : Shader.Find("Standard"));
+
+            Material material = source != null ? new Material(source) : new Material(shader);
+            if (shader != null && material.shader != shader)
+                material.shader = shader;
+
+            Texture baseTexture = GetTexture(source, "_BaseMap", "_MainTex", "_BaseColorMap");
+            Color baseColor = GetColor(source, Color.white, "_BaseColor", "_Color");
+            int sourceRenderQueue = source != null ? source.renderQueue : -1;
+            bool sourceGlass = source != null &&
+                source.name.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0;
+            float sourceMode = source != null && source.HasProperty("_Mode")
+                ? source.GetFloat("_Mode")
+                : 0f;
+            bool sourceAlphaClip = source != null && sourceMode > 0.5f && sourceMode < 1.5f;
+            bool sourceTransparent = source != null &&
+                (sourceRenderQueue >= 3000 ||
+                 (source.HasProperty("_Surface") && source.GetFloat("_Surface") > 0.5f) ||
+                 sourceMode >= 2f ||
+                 sourceGlass ||
+                 baseColor.a < 0.98f);
+            Texture emissionTexture = GetTexture(source, "_EmissionMap");
+            Color emissionColor = GetColor(source, Color.white, "_EmissionColor");
+            Texture metallicTexture = GetTexture(source, "_MetallicGlossMap");
+            Texture normalTexture = GetTexture(source, "_BumpMap", "_NormalMap");
+            float metallic = GetFloat(source, 0f, "_Metallic");
+            float smoothness = GetFloat(source, 0.35f, "_Smoothness", "_Glossiness");
+
+            if (textureVariant != null && textureVariant.baseMap != null &&
+                !sourceTransparent && !sourceGlass)
+                baseTexture = textureVariant.baseMap;
+            if (textureVariant != null && textureVariant.emissionMap != null &&
+                !sourceTransparent && !sourceGlass)
+                emissionTexture = textureVariant.emissionMap;
+            if (textureVariant != null && textureVariant.metallicMap != null &&
+                !sourceTransparent && !sourceGlass)
+                metallicTexture = textureVariant.metallicMap;
+
+            SetTexture(material, baseTexture, "_BaseMap", "_MainTex");
+            SetColor(material, baseColor, "_BaseColor", "_Color");
+            SetTexture(material, emissionTexture, "_EmissionMap");
+            SetColor(material, emissionColor, "_EmissionColor");
+            SetTexture(material, metallicTexture, "_MetallicGlossMap");
+            SetTexture(material, normalTexture, "_BumpMap");
+            SetFloat(material, metallic, "_Metallic");
+            SetFloat(material, smoothness, "_Smoothness");
+            if (sourceTransparent)
+            {
+                if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+                if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = 3000;
+                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
+            else
+            {
+                if (sourceAlphaClip && material.HasProperty("_AlphaClip"))
+                {
+                    material.SetFloat("_AlphaClip", 1f);
+                    material.EnableKeyword("_ALPHATEST_ON");
+                }
+
+                if (source != null && sourceRenderQueue >= 0)
+                    material.renderQueue = sourceRenderQueue;
+            }
+
+            material.enableInstancing = true;
+
+            if (emissionTexture != null && material.HasProperty("_EmissionMap"))
+                material.EnableKeyword("_EMISSION");
+            if (metallicTexture != null && material.HasProperty("_MetallicGlossMap"))
+                material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (normalTexture != null && material.HasProperty("_BumpMap"))
+                material.EnableKeyword("_NORMALMAP");
+
+            return material;
+        }
+
+        static Texture GetTexture(Material material, params string[] properties)
+        {
+            if (material == null) return null;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                {
+                    Texture value = material.GetTexture(properties[i]);
+                    if (value != null) return value;
+                }
+            return null;
+        }
+
+        static Color GetColor(Material material, Color fallback, params string[] properties)
+        {
+            if (material == null) return fallback;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    return material.GetColor(properties[i]);
+            return fallback;
+        }
+
+        static float GetFloat(Material material, float fallback, params string[] properties)
+        {
+            if (material == null) return fallback;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    return material.GetFloat(properties[i]);
+            return fallback;
+        }
+
+        static void SetTexture(Material material, Texture texture, params string[] properties)
+        {
+            if (material == null || texture == null) return;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetTexture(properties[i], texture);
+        }
+
+        static void SetColor(Material material, Color color, params string[] properties)
+        {
+            if (material == null) return;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetColor(properties[i], color);
+        }
+
+        static void SetFloat(Material material, float value, params string[] properties)
+        {
+            if (material == null) return;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetFloat(properties[i], value);
+        }
+
+        static ModelBounds GetBounds(Renderer[] renderers)
+        {
+            ModelBounds result = new ModelBounds { valid = false };
+            if (renderers == null) return result;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled) continue;
+                if (!result.valid)
+                {
+                    result.bounds = renderer.bounds;
+                    result.valid = true;
+                }
+                else
+                {
+                    result.bounds.Encapsulate(renderer.bounds);
+                }
+            }
+            return result;
+        }
+
+        static void CreateText(
+            Transform parent,
+            string text,
+            Vector3 position,
+            float characterSize,
+            Color color,
+            int fontSize)
+        {
+            GameObject label = new GameObject("Label — " + text);
+            label.transform.SetParent(parent, false);
+            label.transform.position = position;
+            label.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            TextMesh mesh = label.AddComponent<TextMesh>();
+            mesh.text = text;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.fontSize = fontSize;
+            mesh.characterSize = Mathf.Max(0.055f, characterSize);
+            mesh.color = color;
+            mesh.richText = false;
+            mesh.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            mesh.fontStyle = FontStyle.Bold;
+
+            MeshRenderer renderer = label.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+        }
+
+        static Material CreateSimpleMaterial(string name, Color color, bool emission)
+        {
+            string path = GeneratedMaterialsRoot + "/" + name + ".mat";
+            Material material = new Material(Shader.Find("Universal Render Pipeline/Lit") ??
+                                             Shader.Find("Standard"));
+            material.name = name;
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            if (emission && material.HasProperty("_EmissionColor"))
+            {
+                material.SetColor("_EmissionColor", color);
+                material.EnableKeyword("_EMISSION");
+            }
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        static string ProjectAbsolutePath(string assetPath)
+        {
+            return Path.Combine(
+                Directory.GetParent(Application.dataPath).FullName,
+                assetPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        static string NormalizePath(string path)
+        {
+            return (path ?? string.Empty).Replace('\\', '/').TrimStart('/');
+        }
+    }
+}
