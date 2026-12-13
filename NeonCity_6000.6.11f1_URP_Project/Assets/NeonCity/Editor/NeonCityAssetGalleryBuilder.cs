@@ -787,20 +787,34 @@ namespace NeonCity.Editor
                    !IsBuildingAsset(id) && !IsYellowHouseAddition(id);
         }
 
+        static bool IsApprovedRoadAsset(int id)
+        {
+            return (id >= 72 && id <= 76) || (id >= 327 && id <= 329);
+        }
+
+        static bool IsRejectedSpecialAsset(int id)
+        {
+            return id == 20 || id == 265;
+        }
+
         static Color GetAssetStatusColor(int id)
         {
+            if (IsApprovedRoadAsset(id))
+                return new Color(0.20f, 0.82f, 0.38f);
             if (IsYellowHouseAddition(id))
                 return new Color(1f, 0.78f, 0.18f);
-            if (IsRejectedHouseAddition(id))
+            if (IsRejectedHouseAddition(id) || IsRejectedSpecialAsset(id))
                 return new Color(0.92f, 0.24f, 0.22f);
             return new Color(1f, 0.82f, 0.35f);
         }
 
         static string GetAssetStatusLabel(int id)
         {
+            if (IsApprovedRoadAsset(id))
+                return "УТВЕРЖДЁН";
             if (IsYellowHouseAddition(id))
                 return "НА РАССМОТРЕНИИ";
-            if (IsRejectedHouseAddition(id))
+            if (IsRejectedHouseAddition(id) || IsRejectedSpecialAsset(id))
                 return "ОТКЛОНЁН";
             return null;
         }
