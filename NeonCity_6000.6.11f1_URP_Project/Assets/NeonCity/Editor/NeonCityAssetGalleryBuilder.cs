@@ -1017,3 +1017,107 @@ namespace NeonCity.Editor
         {
             if (material == null || texture == null) return;
             for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetTexture(properties[i], texture);
+        }
+
+        static void SetColor(Material material, Color color, params string[] properties)
+        {
+            if (material == null) return;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetColor(properties[i], color);
+        }
+
+        static void SetFloat(Material material, float value, params string[] properties)
+        {
+            if (material == null) return;
+            for (int i = 0; i < properties.Length; i++)
+                if (material.HasProperty(properties[i]))
+                    material.SetFloat(properties[i], value);
+        }
+
+        static ModelBounds GetBounds(Renderer[] renderers)
+        {
+            ModelBounds result = new ModelBounds { valid = false };
+            if (renderers == null) return result;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled) continue;
+                if (!result.valid)
+                {
+                    result.bounds = renderer.bounds;
+                    result.valid = true;
+                }
+                else
+                {
+                    result.bounds.Encapsulate(renderer.bounds);
+                }
+            }
+            return result;
+        }
+
+        static void CreateText(
+            Transform parent,
+            string text,
+            Vector3 position,
+            float characterSize,
+            Color color,
+            int fontSize)
+        {
+            GameObject label = new GameObject("Label — " + text);
+            label.transform.SetParent(parent, false);
+            label.transform.position = position;
+            label.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            TextMesh mesh = label.AddComponent<TextMesh>();
+            mesh.text = text;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.fontSize = fontSize;
+            mesh.characterSize = Mathf.Max(0.055f, characterSize);
+            mesh.color = color;
+            mesh.richText = false;
+            mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            mesh.fontStyle = FontStyle.Bold;
+
+            MeshRenderer renderer = label.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+        }
+
+        static Material CreateSimpleMaterial(string name, Color color, bool emission)
+        {
+            string path = GeneratedMaterialsRoot + "/" + name + ".mat";
+            Material material = new Material(Shader.Find("Universal Render Pipeline/Lit") ??
+                                             Shader.Find("Standard"));
+            material.name = name;
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            if (emission && material.HasProperty("_EmissionColor"))
+            {
+                material.SetColor("_EmissionColor", color);
+                material.EnableKeyword("_EMISSION");
+            }
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        static string ProjectAbsolutePath(string assetPath)
+        {
+            return Path.Combine(
+                Directory.GetParent(Application.dataPath).FullName,
+                assetPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        static string NormalizePath(string path)
+        {
+            return (path ?? string.Empty).Replace('\\', '/').TrimStart('/');
+        }
+    }
+}
