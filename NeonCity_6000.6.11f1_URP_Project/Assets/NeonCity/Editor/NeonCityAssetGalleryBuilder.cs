@@ -296,8 +296,7 @@ namespace NeonCity.Editor
                 .DefaultIfEmpty(0).Max() + 1;
 
             for (int i = 0; i < sourceModels.Count; i++)
-            {
-                string path = NormalizePath(sourceModels[i]);
+            {                string path = NormalizePath(sourceModels[i]);
                 if (known.Add(path))
                 {
                     manifest.assets.Add(new IdRecord { id = nextId++, sourcePath = path });
@@ -636,18 +635,27 @@ namespace NeonCity.Editor
                         float idSize = Mathf.Clamp(maxDimension * 0.045f, 0.20f, 0.62f);
                         float groupCenterX = (groupMinX + groupMaxX) * 0.5f;
 
+                        Color statusColor = GetAssetStatusColor(model.id);
                         CreateText(itemRoot.transform, "ID " + model.id,
                             new Vector3(groupCenterX, itemTop + Mathf.Max(1.0f, maxDimension * 0.18f),
                                 firstBounds.center.z),
-                            idSize, new Color(1f, 0.82f, 0.35f), 112);
+                            idSize, statusColor, 112);
+
+                        string statusLabel = GetAssetStatusLabel(model.id);
+                        if (!string.IsNullOrEmpty(statusLabel))
+                        {
+                            CreateText(itemRoot.transform, statusLabel,
+                                new Vector3(groupCenterX, itemTop + Mathf.Max(0.35f, maxDimension * 0.18f) - 0.45f,
+                                    firstBounds.center.z),
+                                Mathf.Clamp(idSize * 0.34f, 0.09f, 0.20f), statusColor, 42);
+                        }
 
                         string stats =
                             "RENDERERS " + metrics.rendererCount +
                             "  MESHES " + metrics.meshCount +
                             "\nVERTICES " + metrics.vertexCount.ToString("N0") +
                             "  TRIANGLES " + metrics.triangleCount.ToString("N0") +
-                            "\nBOUNDS " + firstBounds.size.x.ToString("0.0") + " × " +
-                            firstBounds.size.y.ToString("0.0") + " × " +
+                            "\nBOUNDS " + firstBounds.size.x.ToString("0.0") + " × " +                            firstBounds.size.y.ToString("0.0") + " × " +
                             firstBounds.size.z.ToString("0.0") + " m";
                         CreateText(itemRoot.transform, stats,
                             new Vector3(cellCenterX, 0.13f, cellCenterZ - modelDepth * 0.5f - 1.5f),
@@ -753,10 +761,37 @@ namespace NeonCity.Editor
                 (id >= 254 && id <= 264))
                 return "BUILDINGS — ДОМА";
 
+            if (IsYellowHouseAddition(id))
+                return "HOUSE ADDITIONS — НА РАССМОТРЕНИИ";
+
             if (id >= 158 && id <= 264)
-                return "HOUSE ADDITIONS — ДОПОЛНЕНИЯ К ДОМАМ";
+                return "REJECTED — ОТКЛОНЕНО";
 
             return "PACK — " + model.packName;
+        }
+
+        static bool IsYellowHouseAddition(int id)
+        {
+            return id == 168 || id == 169 || id == 208 ||
+                   id == 220 || id == 221 || id == 252;
+        }
+
+        static Color GetAssetStatusColor(int id)
+        {
+            if (IsYellowHouseAddition(id))
+                return new Color(1f, 0.78f, 0.18f);
+            if (id >= 158 && id <= 264)
+                return new Color(0.92f, 0.24f, 0.22f);
+            return new Color(1f, 0.82f, 0.35f);
+        }
+
+        static string GetAssetStatusLabel(int id)
+        {
+            if (IsYellowHouseAddition(id))
+                return "НА РАССМОТРЕНИИ";
+            if (id >= 158 && id <= 264)
+                return "ОТКЛОНЁН";
+            return null;
         }
 
         static bool IsIdSortedSection(string section)
@@ -764,14 +799,16 @@ namespace NeonCity.Editor
             return section.StartsWith("CARS —", StringComparison.Ordinal) ||
                    section.StartsWith("ROADS —", StringComparison.Ordinal) ||
                    section.StartsWith("BUILDINGS —", StringComparison.Ordinal) ||
-                   section.StartsWith("HOUSE ADDITIONS —", StringComparison.Ordinal);
+                   section.StartsWith("HOUSE ADDITIONS —", StringComparison.Ordinal) ||
+                   section.StartsWith("REJECTED —", StringComparison.Ordinal);
         }
 
         static int GetSectionOrder(string section)
         {
             if (section.StartsWith("BUILDINGS —", StringComparison.Ordinal)) return 0;
             if (section.StartsWith("HOUSE ADDITIONS —", StringComparison.Ordinal)) return 1;
-            if (section.StartsWith("ROADS —", StringComparison.Ordinal)) return 2;
+            if (section.StartsWith("REJECTED —", StringComparison.Ordinal)) return 2;
+            if (section.StartsWith("ROADS —", StringComparison.Ordinal)) return 3;
             if (section.StartsWith("CARS —", StringComparison.Ordinal)) return 3;
             if (section.StartsWith("SPECIAL — ID 19", StringComparison.Ordinal)) return 4;
             if (section.StartsWith("SPECIAL — ID 20", StringComparison.Ordinal)) return 5;
