@@ -824,7 +824,7 @@ namespace NeonCity.Editor
             mesh.characterSize = Mathf.Max(0.055f, characterSize);
             mesh.color = color;
             mesh.richText = false;
-            mesh.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             mesh.fontStyle = FontStyle.Bold;
 
             MeshRenderer renderer = label.GetComponent<MeshRenderer>();
