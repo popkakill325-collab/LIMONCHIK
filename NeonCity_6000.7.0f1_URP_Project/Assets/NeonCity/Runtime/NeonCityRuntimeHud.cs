@@ -1,36 +1,110 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace NeonCity
 {
     /// <summary>
-    /// Lightweight runtime diagnostics and localized driving hints.
-    /// Attached to the world root so it remains alive when the explorer camera is replaced by the player car.
+    /// Runtime HUD rendered by Unity 6.7 UI Toolkit PanelRenderer.
+    /// The visual layout is authored in NeonCityHUD.uxml / NeonCityHUD.uss.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class NeonCityRuntimeHud : MonoBehaviour
     {
-        const float SampleInterval = .25f;
+        const float SampleInterval = 0.25f;
+        const string LayoutResourcePath = "UI/NeonCityHUD";
 
         float sampleTime;
         int sampleFrames;
         float framesPerSecond = 60f;
         float frameTimeMs = 16.67f;
-        string fpsText = "60 FPS";
-        string frameTimeText = "16.7 мс";
-        NeonCityExplorer explorer;
-        NeonCityGameplay gameplay;
         float gameplaySearchTimer;
+        float uiRefreshTimer;
         bool showControls = true;
 
-        GUIStyle panelStyle;
-        GUIStyle titleStyle;
-        GUIStyle valueStyle;
-        GUIStyle bodyStyle;
+        NeonCityExplorer explorer;
+        NeonCityGameplay gameplay;
+        ChunkStreamer streamer;
+
+        GameObject panelObject;
+        PanelRenderer panelRenderer;
+        PanelSettings panelSettings;
+        VisualElement uiRoot;
+        VisualElement metricsPanel;
+        VisualElement explorerPanel;
+        VisualElement drivingControlsPanel;
+        Label fpsLabel;
+        Label frameTimeLabel;
+        Label explorerStatsLabel;
+
+        int uiVersion = int.MinValue;
 
         void Awake()
         {
             explorer = FindAnyObjectByType<NeonCityExplorer>();
+            streamer = FindAnyObjectByType<ChunkStreamer>();
+            CreateToolkitPanel();
+        }
+
+        void CreateToolkitPanel()
+        {
+            VisualTreeAsset layout = Resources.Load<VisualTreeAsset>(LayoutResourcePath);
+            if (layout == null)
+            {
+                Debug.LogError(
+                    $"[NeonCity] UI Toolkit layout was not found at Resources/{LayoutResourcePath}.uxml.",
+                    this);
+                enabled = false;
+                return;
+            }
+
+            // PanelSettings is created once for this runtime panel. The layout and
+            // styling remain separate UXML/USS assets and can be edited in UI Builder.
+            panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            panelSettings.name = "Neon City Runtime Panel Settings";
+            panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panelSettings.referenceResolution = new Vector2(1920f, 1080f);
+            panelSettings.match = 0.5f;
+            panelSettings.sortingOrder = 1000;
+            panelSettings.clearColor = false;
+
+            panelObject = new GameObject("Neon City UI Toolkit Panel");
+            panelObject.SetActive(false);
+
+            panelRenderer = panelObject.AddComponent<PanelRenderer>();
+            panelRenderer.panelSettings = panelSettings;
+            panelRenderer.visualTreeAsset = layout;
+            panelRenderer.RegisterUIReloadCallback(OnUIReload);
+
+            panelObject.SetActive(true);
+        }
+
+        void OnUIReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            if (version == uiVersion)
+                return;
+
+            uiVersion = version;
+            uiRoot = root;
+            uiRoot.pickingMode = PickingMode.Ignore;
+
+            metricsPanel = root.Q<VisualElement>("metrics-panel");
+            explorerPanel = root.Q<VisualElement>("explorer-panel");
+            drivingControlsPanel = root.Q<VisualElement>("driving-controls-panel");
+            fpsLabel = root.Q<Label>("fps-value");
+            frameTimeLabel = root.Q<Label>("frame-time-value");
+            explorerStatsLabel = root.Q<Label>("explorer-stats");
+
+            if (metricsPanel == null || explorerPanel == null ||
+                drivingControlsPanel == null || fpsLabel == null ||
+                frameTimeLabel == null || explorerStatsLabel == null)
+            {
+                Debug.LogError("[NeonCity] UI Toolkit HUD layout is missing required named elements.", this);
+                return;
+            }
+
+            ApplySafeArea();
+            RefreshUi();
         }
 
         void Update()
@@ -44,13 +118,19 @@ namespace NeonCity
                 if (sampleTime >= SampleInterval)
                 {
                     framesPerSecond = sampleFrames / sampleTime;
-                    frameTimeMs = 1000f / Mathf.Max(framesPerSecond, .01f);
-                    fpsText = Mathf.RoundToInt(framesPerSecond) + " FPS";
-                    frameTimeText = frameTimeMs.ToString("F1") + " мс";
-
+                    frameTimeMs = 1000f / Mathf.Max(framesPerSecond, 0.01f);
                     sampleTime = 0f;
                     sampleFrames = 0;
+                    uiRefreshTimer = 0f;
                 }
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (!Application.isMobilePlatform &&
+                keyboard != null && keyboard.f2Key.wasPressedThisFrame)
+            {
+                showControls = !showControls;
+                uiRefreshTimer = 0f;
             }
 
             if (gameplay == null)
@@ -59,103 +139,90 @@ namespace NeonCity
                 if (gameplaySearchTimer <= 0f)
                 {
                     gameplay = FindAnyObjectByType<NeonCityGameplay>();
-                    gameplaySearchTimer = .5f;
+                    gameplaySearchTimer = 0.5f;
                 }
             }
 
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.f2Key.wasPressedThisFrame)
-                showControls = !showControls;
+            uiRefreshTimer -= delta;
+            if (uiRefreshTimer <= 0f)
+            {
+                uiRefreshTimer = SampleInterval;
+                ApplySafeArea();
+                RefreshUi();
+            }
         }
 
-        void OnGUI()
+        void ApplySafeArea()
         {
-            // The explorer already owns an FPS readout. Avoid drawing a duplicate.
-            if (explorer != null && explorer.isActiveAndEnabled)
+            if (metricsPanel == null)
                 return;
 
-            EnsureStyles();
+            float screenWidth = Mathf.Max(1f, Screen.width);
+            float screenHeight = Mathf.Max(1f, Screen.height);
+            Rect safeArea = Screen.safeArea;
 
-            Rect safe = Screen.safeArea;
-            float scale = Mathf.Clamp(Screen.width / 1920f, .75f, 1.15f);
-            Matrix4x4 previousMatrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * scale);
+            float left = Mathf.Max(18f, safeArea.xMin / screenWidth * 1920f + 18f);
+            float top = Mathf.Max(18f, (screenHeight - safeArea.yMax) / screenHeight * 1080f + 18f);
+            float bottom = Mathf.Max(18f, safeArea.yMin / screenHeight * 1080f + 18f);
 
-            float left = safe.xMin / scale + 14f;
-            float top = (Screen.height - safe.yMax) / scale + 14f;
-            const float fpsWidth = 176f;
-            const float fpsHeight = 62f;
+            metricsPanel.style.left = left;
+            metricsPanel.style.top = top;
 
-            Color previousColor = GUI.color;
-            GUI.color = new Color(.025f, .045f, .07f, .9f);
-            GUI.Box(new Rect(left, top, fpsWidth, fpsHeight), GUIContent.none, panelStyle);
-            GUI.color = previousColor;
+            if (explorerPanel != null)
+            {
+                explorerPanel.style.left = left;
+                explorerPanel.style.top = top + 78f;
+            }
 
-            GUI.Label(new Rect(left + 12f, top + 7f, fpsWidth - 24f, 30f), fpsText, valueStyle);
-            GUI.Label(new Rect(left + 13f, top + 36f, fpsWidth - 24f, 18f), frameTimeText, bodyStyle);
-
-            // Touch controls are created by EzerealMobileControls on Android/iOS.
-            // Do not show desktop key bindings over the mobile driving overlay.
-            if (showControls && !Application.isMobilePlatform &&
-                gameplay != null && gameplay.Car != null)
-                DrawDrivingControls(scale);
-
-            GUI.matrix = previousMatrix;
+            if (drivingControlsPanel != null)
+            {
+                drivingControlsPanel.style.left = left;
+                drivingControlsPanel.style.bottom = bottom;
+            }
         }
 
-        void DrawDrivingControls(float scale)
+        void RefreshUi()
         {
-            Rect safe = Screen.safeArea;
-            const float panelWidth = 354f;
-            const float panelHeight = 190f;
-            float x = safe.xMin / scale + 14f;
-            float y = (Screen.height - safe.yMax) / scale + safe.height / scale - panelHeight - 14f;
-
-            Color previousColor = GUI.color;
-            GUI.color = new Color(.025f, .045f, .07f, .9f);
-            GUI.Box(new Rect(x, y, panelWidth, panelHeight), GUIContent.none, panelStyle);
-            GUI.color = previousColor;
-
-            GUI.Label(new Rect(x + 14f, y + 10f, panelWidth - 28f, 24f), "УПРАВЛЕНИЕ", titleStyle);
-            GUI.Label(new Rect(x + 14f, y + 39f, panelWidth - 28f, 137f),
-                "W / ↑     Газ                         S / ↓     Тормоз\n" +
-                "A / ←     Поворот влево       D / →     Поворот вправо\n" +
-                "Пробел   Ручной тормоз       Ctrl       Понизить передачу\n" +
-                "Shift      Повысить передачу  Alt        Завести / заглушить\n" +
-                "V           Сменить камеру       F2         Скрыть подсказки",
-                bodyStyle);
-        }
-
-        void EnsureStyles()
-        {
-            if (panelStyle != null)
+            if (uiRoot == null || fpsLabel == null)
                 return;
 
-            panelStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(0, 0, 0, 0)
-            };
+            bool explorerActive = explorer != null && explorer.isActiveAndEnabled;
+            bool hudVisible = !explorerActive || explorer.showHud;
 
-            titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color(.68f, .84f, 1f) }
-            };
+            uiRoot.style.display = hudVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            fpsLabel.text = $"{Mathf.RoundToInt(framesPerSecond)} FPS";
+            frameTimeLabel.text = $"{frameTimeMs:F1} мс";
 
-            valueStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color(.55f, .92f, .72f) }
-            };
+            explorerPanel.style.display = explorerActive ? DisplayStyle.Flex : DisplayStyle.None;
 
-            bodyStyle = new GUIStyle(GUI.skin.label)
+            if (explorerActive)
             {
-                fontSize = 12,
-                wordWrap = false,
-                normal = { textColor = new Color(.88f, .91f, .96f) }
-            };
+                explorerStatsLabel.text = streamer != null
+                    ? $"ЧАНКИ  {streamer.LoadedChunkCount}     ЗЕРНО  {streamer.ActiveSeed}"
+                    : "ИССЛЕДОВАНИЕ МИРА";
+            }
+
+            bool canShowDrivingControls =
+                !explorerActive &&
+                !Application.isMobilePlatform &&
+                showControls &&
+                gameplay != null &&
+                gameplay.Car != null;
+
+            drivingControlsPanel.style.display =
+                canShowDrivingControls ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        void OnDestroy()
+        {
+            if (panelRenderer != null)
+                panelRenderer.UnregisterUIReloadCallback(OnUIReload);
+
+            if (panelObject != null)
+                Destroy(panelObject);
+
+            if (panelSettings != null)
+                Destroy(panelSettings);
         }
     }
 }
