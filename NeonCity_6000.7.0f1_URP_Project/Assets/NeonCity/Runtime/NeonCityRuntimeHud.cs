@@ -94,7 +94,10 @@ namespace NeonCity
             GUI.Label(new Rect(left + 12f, top + 7f, fpsWidth - 24f, 30f), fpsText, valueStyle);
             GUI.Label(new Rect(left + 13f, top + 36f, fpsWidth - 24f, 18f), frameTimeText, bodyStyle);
 
-            if (showControls && gameplay != null && gameplay.Car != null)
+            // Touch controls are created by EzerealMobileControls on Android/iOS.
+            // Do not show desktop key bindings over the mobile driving overlay.
+            if (showControls && !Application.isMobilePlatform &&
+                gameplay != null && gameplay.Car != null)
                 DrawDrivingControls(scale);
 
             GUI.matrix = previousMatrix;
