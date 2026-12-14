@@ -7,6 +7,7 @@ namespace Ezereal
 {
     public class EzerealCarController : MonoBehaviour // This is the main system resposible for car control.
     {
+        const float DirectionChangeSpeedLimit = 2f;
         [Header("Ezereal References")]
 
         [SerializeField] EzerealLightController ezerealLightController;
@@ -215,8 +216,6 @@ namespace Ezereal
                 {
                     if (currentAccelerationValue > 0f && currentSpeed > -maxReverseSpeed)
                     {
-                        currentAccelerationValue = 1; //Invert Acceleration value
-
                         if (driveType == DriveTypes.RWD)
                         {
                             rearLeftWheelCollider.motorTorque = -currentAccelerationValue * horsePower;
@@ -234,7 +233,6 @@ namespace Ezereal
                             rearLeftWheelCollider.motorTorque = -currentAccelerationValue * horsePower;
                             rearRightWheelCollider.motorTorque = -currentAccelerationValue * horsePower;
                         }
-
                     }
                     else
                     {
@@ -243,6 +241,13 @@ namespace Ezereal
                         rearLeftWheelCollider.motorTorque = 0;
                         rearRightWheelCollider.motorTorque = 0;
                     }
+                }
+                else if (currentGear == AutomaticGears.Neutral)
+                {
+                    frontLeftWheelCollider.motorTorque = 0;
+                    frontRightWheelCollider.motorTorque = 0;
+                    rearLeftWheelCollider.motorTorque = 0;
+                    rearRightWheelCollider.motorTorque = 0;
                 }
 
                 UpdateAccelerationSlider();
@@ -379,7 +384,7 @@ namespace Ezereal
         public void ToggleMobileReverse()
         {
             // Avoid selecting reverse while the vehicle is still moving.
-            if (Mathf.Abs(currentSpeed) > 2f) return;
+            if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit) return;
 
             currentAccelerationValue = 0f;
             currentBrakeValue = 0f;
@@ -440,6 +445,9 @@ namespace Ezereal
                     break;
 
                 case AutomaticGears.Neutral:
+                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit)
+                        break;
+
                     currentGear--;
                     UpdateGearText("R");
                     if (isStarted && ezerealLightController != null)
@@ -470,6 +478,9 @@ namespace Ezereal
 
                     break;
                 case AutomaticGears.Neutral:
+                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit)
+                        break;
+
                     currentGear++;
                     UpdateGearText("D");
                     break;
