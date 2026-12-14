@@ -533,7 +533,6 @@ namespace NeonCity
                     !renderer.enabled ||
                     !renderer.gameObject.activeInHierarchy ||
                     renderer.lightmapIndex >= 0 ||
-                    renderer.realtimeLightmapIndex >= 0 ||
                     renderer.HasPropertyBlock() ||
                     renderer.shadowCastingMode != ShadowCastingMode.On ||
                     !renderer.receiveShadows ||
