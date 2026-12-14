@@ -160,7 +160,7 @@ namespace NeonCity
                              mechanicalRattle * 0.055f;
             }
 
-            CrossfadeLoop(samples, SampleRate / 5);
+            FadeLoopEdges(samples, SampleRate / 5);
             return CreateClip("NeonCity Engine Loop", samples, true);
         }
 
@@ -188,7 +188,7 @@ namespace NeonCity
                              Mathf.Sin(wheelPhase * 2f) * 0.008f;
             }
 
-            CrossfadeLoop(samples, SampleRate / 5);
+            FadeLoopEdges(samples, SampleRate / 5);
             return CreateClip("NeonCity Road And Tire Loop", samples, true);
         }
 
@@ -218,7 +218,7 @@ namespace NeonCity
                 samples[i] = distantRumble + tireWash;
             }
 
-            CrossfadeLoop(samples, SampleRate / 3);
+            FadeLoopEdges(samples, SampleRate / 3);
             return CreateClip("NeonCity Distant Traffic Loop", samples, true);
         }
 
@@ -264,17 +264,14 @@ namespace NeonCity
             return (state / (float)uint.MaxValue) * 2f - 1f;
         }
 
-        static void CrossfadeLoop(float[] samples, int fadeSamples)
+        static void FadeLoopEdges(float[] samples, int fadeSamples)
         {
-            int fade = Mathf.Clamp(fadeSamples, 1, samples.Length / 2);
-            int start = samples.Length - fade;
-
+            int fade = Mathf.Clamp(fadeSamples, 2, samples.Length / 2);
             for (int i = 0; i < fade; i++)
             {
-                float blend = i / (float)(fade - 1);
-                float value = Mathf.Lerp(samples[start + i], samples[i], blend);
-                samples[i] = value;
-                samples[start + i] = value;
+                float blend = Mathf.Sin((i / (float)(fade - 1)) * Mathf.PI * 0.5f);
+                samples[i] *= blend;
+                samples[samples.Length - 1 - i] *= blend;
             }
         }
 

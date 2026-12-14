@@ -467,6 +467,7 @@ namespace NeonCity
 
             Car.name = "Player Car";
             playerBody = body;
+            Car.AddComponent<NeonCityAudio>();
             previousPlayerPosition = Car.transform.position;
             hasPreviousPlayerPosition = true;
 

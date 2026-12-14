@@ -128,6 +128,9 @@ namespace NeonCity.Tests
 
             Assert.That(gameplay.Car.GetComponent<Rigidbody>(), Is.Not.Null,
                 "The Rigidbody must be on the gameplay root so streaming, traffic and shop checks track the vehicle.");
+            NeonCityAudio vehicleAudio = gameplay.Car.GetComponent<NeonCityAudio>();
+            Assert.That(vehicleAudio, Is.Not.Null, "The spawned player vehicle must initialize its engine, road and city audio.");
+            Assert.That(vehicleAudio.IsInitialized, Is.True, "All procedural vehicle audio clips and sources must be ready.");
 
             Camera playerCamera = Camera.main;
             Assert.That(playerCamera, Is.Not.Null,
