@@ -142,6 +142,13 @@ namespace NeonCity.Tests
             Assert.That(accelerate, Is.Not.Null, "The active Car action map must expose Accelerate.");
 
             yield return new WaitForSecondsRealtime(0.75f);
+
+            Vector3 cameraOffset = Camera.main.transform.position - gameplay.Car.transform.position;
+            Vector3 planarCameraOffset = Vector3.ProjectOnPlane(cameraOffset, Vector3.up).normalized;
+            float cameraBehindDot = Vector3.Dot(planarCameraOffset, gameplay.Car.transform.forward);
+            Assert.That(cameraBehindDot, Is.LessThan(-0.5f),
+                "The active driving camera must stay behind the vehicle's forward direction, not at a fixed world-space side angle.");
+
             Vector3 settledPosition = gameplay.Car.transform.position;
             Vector3 startForward = gameplay.Car.transform.forward;
             testKeyboard = InputSystem.AddDevice<Keyboard>();
