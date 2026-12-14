@@ -256,7 +256,8 @@ namespace NeonCity
 
             if (vehicleController != null &&
                 vehicleController.gameObject.activeInHierarchy &&
-                vehicleController.transform.IsChildOf(gameplay.Car.transform))
+                (vehicleController.transform == gameplay.Car.transform ||
+                 vehicleController.transform.IsChildOf(gameplay.Car.transform)))
                 return;
 
             vehicleController = null;
