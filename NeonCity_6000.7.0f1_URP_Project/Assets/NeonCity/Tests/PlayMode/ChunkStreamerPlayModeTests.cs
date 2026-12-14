@@ -175,6 +175,47 @@ namespace NeonCity.Tests
             Assert.That(forwardDistance, Is.GreaterThan(0.5f),
                 "Holding W must move the player vehicle through its PlayerInput action map.");
 
+            var carController = gameplay.Car.GetComponentInChildren<Ezereal.EzerealCarController>(true);
+            Assert.That(carController, Is.Not.Null, "The spawned vehicle must expose its driving controller.");
+
+            carController.vehicleRB.linearVelocity = startForward * 10f;
+            yield return new WaitForFixedUpdate();
+
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.LeftCtrl));
+            yield return null;
+            Assert.That(carController.currentGear, Is.EqualTo(Ezereal.AutomaticGears.Neutral),
+                "The first downshift from Drive must select Neutral.");
+
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
+            yield return null;
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.LeftCtrl));
+            yield return null;
+            Assert.That(carController.currentGear, Is.EqualTo(Ezereal.AutomaticGears.Neutral),
+                "The keyboard gearbox must refuse to engage Reverse while the vehicle is moving.");
+
+            InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
+            carController.vehicleRB.linearVelocity = Vector3.zero;
+            yield return new WaitForFixedUpdate();
+
+            carController.currentGear = Ezereal.AutomaticGears.Reverse;
+            carController.SetMobileThrottle(0.25f);
+            yield return new WaitForFixedUpdate();
+            float expectedReverseTorque = -carController.horsePower * 0.25f;
+            Assert.That(carController.rearLeftWheelCollider.motorTorque,
+                Is.EqualTo(expectedReverseTorque).Within(1f),
+                "Reverse must preserve the analogue throttle value instead of forcing full throttle.");
+            Assert.That(carController.rearRightWheelCollider.motorTorque,
+                Is.EqualTo(expectedReverseTorque).Within(1f));
+
+            carController.currentGear = Ezereal.AutomaticGears.Neutral;
+            yield return new WaitForFixedUpdate();
+            Assert.That(carController.frontLeftWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(carController.frontRightWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(carController.rearLeftWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(carController.rearRightWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            carController.SetMobileThrottle(0f);
+            carController.currentGear = Ezereal.AutomaticGears.Drive;
+
             TrafficSystem traffic = gameplay.GetComponent<TrafficSystem>();
             Assert.That(traffic, Is.Not.Null,
                 "Gameplay configuration enables traffic, so TrafficSystem must be attached.");
