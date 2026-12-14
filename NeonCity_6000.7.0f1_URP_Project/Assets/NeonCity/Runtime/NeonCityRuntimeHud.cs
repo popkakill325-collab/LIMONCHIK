@@ -63,7 +63,7 @@ namespace NeonCity
             panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             panelSettings.name = "Neon City Runtime Panel Settings";
             panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panelSettings.referenceResolution = new Vector2(1920f, 1080f);
+            panelSettings.referenceResolution = new Vector2Int(1920, 1080);
             panelSettings.match = 0.5f;
             panelSettings.sortingOrder = 1000;
             panelSettings.clearColor = false;
