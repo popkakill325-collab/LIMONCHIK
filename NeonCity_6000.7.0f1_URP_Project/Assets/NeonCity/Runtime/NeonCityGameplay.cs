@@ -466,6 +466,7 @@ namespace NeonCity
             }
 
             Car.name = "Player Car";
+            DisableLegacyVehicleScreenOverlay(Car);
             playerBody = body;
             Car.AddComponent<NeonCityAudio>();
             previousPlayerPosition = Car.transform.position;
@@ -490,6 +491,26 @@ namespace NeonCity
 
             startupComplete = true;
             startupRoutine = null;
+        }
+
+        static void DisableLegacyVehicleScreenOverlay(GameObject vehicle)
+        {
+            if (vehicle == null)
+                return;
+
+            // Ezereal ships a full-screen English help canvas with an opaque backdrop.
+            // Keep the separate cockpit Canvas; disable only the screen-space overlay.
+            Transform[] hierarchy = vehicle.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < hierarchy.Length; i++)
+            {
+                Transform item = hierarchy[i];
+                if (!string.Equals(item.name, "Overlay Canvas", StringComparison.Ordinal))
+                    continue;
+
+                item.gameObject.SetActive(false);
+                Debug.Log("[NeonCity] Отключён старый экранный интерфейс Ezereal. Приборная панель в кабине сохранена.", vehicle);
+                return;
+            }
         }
 
         void ReleaseSpawnAnchor(bool restorePreviousTarget)

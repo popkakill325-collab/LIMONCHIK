@@ -5,11 +5,12 @@
     top: 0;
     bottom: 0;
     flex-grow: 1;
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .panel {
     position: absolute;
-    background-color: rgba(5, 14, 26, 0.90);
+    background-color: rgba(7, 16, 27, 0.88);
     border-left-width: 3px;
     border-left-color: rgb(58, 174, 218);
     border-top-width: 1px;
@@ -29,21 +30,21 @@
 }
 
 .metrics-panel {
-    width: 176px;
+    width: 184px;
     height: 68px;
 }
 
 .eyebrow {
     color: rgb(153, 191, 214);
-    font-size: 10px;
+    font-size: 9px;
     -unity-font-style: bold;
     letter-spacing: 1.1px;
 }
 
 .metric {
-    margin-top: 1px;
+    margin-top: 2px;
     color: rgb(135, 235, 183);
-    font-size: 22px;
+    font-size: 21px;
     -unity-font-style: bold;
 }
 
@@ -57,15 +58,10 @@
     min-height: 112px;
 }
 
-.driving-controls-panel {
-    width: 354px;
-    min-height: 190px;
-}
-
 .panel-title {
     margin-bottom: 8px;
     color: rgb(153, 203, 229);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
 }
@@ -80,5 +76,58 @@
     margin-top: 7px;
     color: rgb(135, 235, 183);
     font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.vehicle-panel {
+    right: 18px;
+    top: 18px;
+    width: 214px;
+    height: 126px;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 12px;
+    padding-bottom: 10px;
+}
+
+.speed-row {
+    flex-direction: row;
+    align-items: flex-end;
+    margin-top: 0;
+}
+
+.speed-value {
+    color: rgb(244, 249, 253);
+    font-size: 42px;
+    -unity-font-style: bold;
+}
+
+.speed-unit {
+    margin-left: 7px;
+    margin-bottom: 7px;
+    color: rgb(153, 203, 229);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.gear-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+    padding-top: 5px;
+    border-top-width: 1px;
+    border-top-color: rgba(126, 181, 207, 0.20);
+}
+
+.gear-caption {
+    color: rgb(153, 191, 214);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.gear-value {
+    color: rgb(135, 235, 183);
+    font-size: 21px;
     -unity-font-style: bold;
 }

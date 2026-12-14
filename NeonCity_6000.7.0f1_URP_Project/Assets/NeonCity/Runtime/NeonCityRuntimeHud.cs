@@ -1,3 +1,4 @@
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -5,8 +6,8 @@ using UnityEngine.UIElements;
 namespace NeonCity
 {
     /// <summary>
-    /// Runtime HUD rendered by Unity 6.7 UI Toolkit PanelRenderer.
-    /// The visual layout is authored in NeonCityHUD.uxml / NeonCityHUD.uss.
+    /// Compact Russian runtime HUD rendered by Unity 6.7 UI Toolkit PanelRenderer.
+    /// Layout and visual styling live in editable UXML/USS assets.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class NeonCityRuntimeHud : MonoBehaviour
@@ -20,7 +21,6 @@ namespace NeonCity
         float frameTimeMs = 16.67f;
         float gameplaySearchTimer;
         float uiRefreshTimer;
-        bool showControls = true;
 
         NeonCityExplorer explorer;
         NeonCityGameplay gameplay;
@@ -29,13 +29,21 @@ namespace NeonCity
         GameObject panelObject;
         PanelRenderer panelRenderer;
         PanelSettings panelSettings;
+
         VisualElement uiRoot;
         VisualElement metricsPanel;
         VisualElement explorerPanel;
-        VisualElement drivingControlsPanel;
+        VisualElement vehiclePanel;
+
         Label fpsLabel;
         Label frameTimeLabel;
         Label explorerStatsLabel;
+        Label speedValueLabel;
+        Label gearValueLabel;
+
+        Component vehicleController;
+        FieldInfo currentSpeedField;
+        FieldInfo currentGearField;
 
         int uiVersion = int.MinValue;
 
@@ -58,10 +66,9 @@ namespace NeonCity
                 return;
             }
 
-            // PanelSettings is created once for this runtime panel. The layout and
-            // styling remain separate UXML/USS assets and can be edited in UI Builder.
             panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             panelSettings.name = "Neon City Runtime Panel Settings";
+            panelSettings.renderMode = PanelRenderMode.ScreenSpaceOverlay;
             panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             panelSettings.referenceResolution = new Vector2Int(1920, 1080);
             panelSettings.match = 0.5f;
@@ -87,17 +94,21 @@ namespace NeonCity
             uiVersion = version;
             uiRoot = root;
             uiRoot.pickingMode = PickingMode.Ignore;
+            uiRoot.style.backgroundColor = Color.clear;
 
             metricsPanel = root.Q<VisualElement>("metrics-panel");
             explorerPanel = root.Q<VisualElement>("explorer-panel");
-            drivingControlsPanel = root.Q<VisualElement>("driving-controls-panel");
+            vehiclePanel = root.Q<VisualElement>("vehicle-panel");
+
             fpsLabel = root.Q<Label>("fps-value");
             frameTimeLabel = root.Q<Label>("frame-time-value");
             explorerStatsLabel = root.Q<Label>("explorer-stats");
+            speedValueLabel = root.Q<Label>("speed-value");
+            gearValueLabel = root.Q<Label>("gear-value");
 
-            if (metricsPanel == null || explorerPanel == null ||
-                drivingControlsPanel == null || fpsLabel == null ||
-                frameTimeLabel == null || explorerStatsLabel == null)
+            if (metricsPanel == null || explorerPanel == null || vehiclePanel == null ||
+                fpsLabel == null || frameTimeLabel == null || explorerStatsLabel == null ||
+                speedValueLabel == null || gearValueLabel == null)
             {
                 Debug.LogError("[NeonCity] UI Toolkit HUD layout is missing required named elements.", this);
                 return;
@@ -123,14 +134,6 @@ namespace NeonCity
                     sampleFrames = 0;
                     uiRefreshTimer = 0f;
                 }
-            }
-
-            Keyboard keyboard = Keyboard.current;
-            if (!Application.isMobilePlatform &&
-                keyboard != null && keyboard.f2Key.wasPressedThisFrame)
-            {
-                showControls = !showControls;
-                uiRefreshTimer = 0f;
             }
 
             if (gameplay == null)
@@ -163,7 +166,7 @@ namespace NeonCity
 
             float left = Mathf.Max(18f, safeArea.xMin / screenWidth * 1920f + 18f);
             float top = Mathf.Max(18f, (screenHeight - safeArea.yMax) / screenHeight * 1080f + 18f);
-            float bottom = Mathf.Max(18f, safeArea.yMin / screenHeight * 1080f + 18f);
+            float right = Mathf.Max(18f, (screenWidth - safeArea.xMax) / screenWidth * 1920f + 18f);
 
             metricsPanel.style.left = left;
             metricsPanel.style.top = top;
@@ -174,10 +177,10 @@ namespace NeonCity
                 explorerPanel.style.top = top + 78f;
             }
 
-            if (drivingControlsPanel != null)
+            if (vehiclePanel != null)
             {
-                drivingControlsPanel.style.left = left;
-                drivingControlsPanel.style.bottom = bottom;
+                vehiclePanel.style.right = right;
+                vehiclePanel.style.top = top;
             }
         }
 
@@ -190,10 +193,11 @@ namespace NeonCity
             bool hudVisible = !explorerActive || explorer.showHud;
 
             uiRoot.style.display = hudVisible ? DisplayStyle.Flex : DisplayStyle.None;
-            fpsLabel.text = $"{Mathf.RoundToInt(framesPerSecond)} FPS";
-            frameTimeLabel.text = $"{frameTimeMs:F1} мс";
-
+            metricsPanel.style.display = explorerActive ? DisplayStyle.Flex : DisplayStyle.None;
             explorerPanel.style.display = explorerActive ? DisplayStyle.Flex : DisplayStyle.None;
+
+            fpsLabel.text = $"{Mathf.RoundToInt(framesPerSecond)} КАДР/С";
+            frameTimeLabel.text = $"{frameTimeMs:F1} МС";
 
             if (explorerActive)
             {
@@ -202,15 +206,81 @@ namespace NeonCity
                     : "ИССЛЕДОВАНИЕ МИРА";
             }
 
-            bool canShowDrivingControls =
-                !explorerActive &&
-                !Application.isMobilePlatform &&
-                showControls &&
-                gameplay != null &&
-                gameplay.Car != null;
+            bool inVehicle = !explorerActive && gameplay != null && gameplay.Car != null;
+            vehiclePanel.style.display = inVehicle ? DisplayStyle.Flex : DisplayStyle.None;
+            if (inVehicle)
+                RefreshVehicleTelemetry();
+        }
 
-            drivingControlsPanel.style.display =
-                canShowDrivingControls ? DisplayStyle.Flex : DisplayStyle.None;
+        void RefreshVehicleTelemetry()
+        {
+            BindVehicleController();
+
+            float speedKmh = gameplay != null ? gameplay.PlayerSpeed * 3.6f : 0f;
+            if (vehicleController != null && currentSpeedField != null)
+            {
+                object rawSpeed = currentSpeedField.GetValue(vehicleController);
+                if (rawSpeed is float controllerSpeed && !float.IsNaN(controllerSpeed) &&
+                    !float.IsInfinity(controllerSpeed))
+                    speedKmh = Mathf.Abs(controllerSpeed);
+            }
+
+            speedValueLabel.text = Mathf.RoundToInt(speedKmh).ToString("000");
+
+            string gear = "--";
+            if (vehicleController != null && currentGearField != null)
+            {
+                object rawGear = currentGearField.GetValue(vehicleController);
+                if (rawGear != null)
+                {
+                    string value = rawGear.ToString();
+                    gear = value == "Reverse" ? "R" :
+                           value == "Neutral" ? "N" :
+                           value == "Drive" ? "D" : value;
+                }
+            }
+
+            gearValueLabel.text = gear;
+        }
+
+        void BindVehicleController()
+        {
+            if (gameplay == null || gameplay.Car == null)
+            {
+                vehicleController = null;
+                currentSpeedField = null;
+                currentGearField = null;
+                return;
+            }
+
+            if (vehicleController != null &&
+                vehicleController.gameObject.activeInHierarchy &&
+                vehicleController.transform.IsChildOf(gameplay.Car.transform))
+                return;
+
+            vehicleController = null;
+            currentSpeedField = null;
+            currentGearField = null;
+
+            Component[] components = gameplay.Car.GetComponentsInChildren<Component>(true);
+            for (int i = 0; i < components.Length; i++)
+            {
+                Component candidate = components[i];
+                if (candidate == null || candidate.GetType().Name != "EzerealCarController")
+                    continue;
+
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                Type type = candidate.GetType();
+                FieldInfo speed = type.GetField("currentSpeed", flags);
+                FieldInfo gear = type.GetField("currentGear", flags);
+                if (speed == null || gear == null)
+                    continue;
+
+                vehicleController = candidate;
+                currentSpeedField = speed;
+                currentGearField = gear;
+                return;
+            }
         }
 
         void OnDestroy()

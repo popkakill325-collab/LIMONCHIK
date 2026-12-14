@@ -2,24 +2,29 @@
     <ui:Style src="NeonCityHUD.uss" />
     <ui:VisualElement name="screen" class="screen">
         <ui:VisualElement name="metrics-panel" class="panel metrics-panel">
-            <ui:Label text="NEON CITY" class="eyebrow" />
-            <ui:Label name="fps-value" text="60 FPS" class="metric" />
-            <ui:Label name="frame-time-value" text="16.7 мс" class="secondary" />
+            <ui:Label text="ПРОИЗВОДИТЕЛЬНОСТЬ" class="eyebrow" />
+            <ui:Label name="fps-value" text="60 КАДР/С" class="metric" />
+            <ui:Label name="frame-time-value" text="16.7 МС" class="secondary" />
         </ui:VisualElement>
 
         <ui:VisualElement name="explorer-panel" class="panel explorer-panel">
-            <ui:Label text="ИССЛЕДОВАНИЕ МИРА" class="panel-title" />
+            <ui:Label text="КАМЕРА ИССЛЕДОВАНИЯ" class="panel-title" />
             <ui:Label
                 text="WASD — движение    ПКМ — обзор    Q / E — высота&#10;Shift — ускорение    Колесо — скорость    F3 — скрыть"
                 class="body-copy" />
             <ui:Label name="explorer-stats" text="ЧАНКИ  0     ЗЕРНО  0" class="stats" />
         </ui:VisualElement>
 
-        <ui:VisualElement name="driving-controls-panel" class="panel driving-controls-panel">
-            <ui:Label text="УПРАВЛЕНИЕ" class="panel-title" />
-            <ui:Label
-                text="W / ↑     Газ                         S / ↓     Тормоз&#10;A / ←     Поворот влево       D / →     Поворот вправо&#10;Пробел   Ручной тормоз       Ctrl       Понизить передачу&#10;Shift      Повысить передачу  Alt        Завести / заглушить&#10;V           Сменить камеру       F2         Скрыть подсказки"
-                class="body-copy" />
+        <ui:VisualElement name="vehicle-panel" class="panel vehicle-panel">
+            <ui:Label text="СКОРОСТЬ" class="eyebrow" />
+            <ui:VisualElement class="speed-row">
+                <ui:Label name="speed-value" text="000" class="speed-value" />
+                <ui:Label text="КМ/Ч" class="speed-unit" />
+            </ui:VisualElement>
+            <ui:VisualElement class="gear-row">
+                <ui:Label text="ПЕРЕДАЧА" class="gear-caption" />
+                <ui:Label name="gear-value" text="D" class="gear-value" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

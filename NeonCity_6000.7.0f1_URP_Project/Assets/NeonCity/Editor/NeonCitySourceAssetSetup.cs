@@ -487,6 +487,13 @@ namespace NeonCity.Editor
                     "tb_kanban_shop_2f_01", "tb_kanban_shop_2f_01_b", "tb_kanban_shop_2f_01_c"),
                 LoadMany("KSKAlley/KSK_Bld_Bunsik_01.fbx"));
 
+            // The source pack includes a 3-floor parking garage. It was present in the
+            // imported catalogue but omitted from every district's building candidates.
+            GameObject[] parkingGarage = Japanese("tb_parking_garage_3f_01");
+            downtownLow = Combine(downtownLow, parkingGarage);
+            commercialLow = Combine(commercialLow, parkingGarage);
+            industrialLow = Combine(industrialLow, parkingGarage);
+
             GameObject[] vehicles = LoadMany(
                 "Vehicles/Ambulance.fbx", "Vehicles/Bus.fbx", "Vehicles/Firetruck.fbx",
                 "Vehicles/Hatchback.fbx", "Vehicles/Limousine.fbx", "Vehicles/Monster Truck.fbx",
@@ -669,7 +676,8 @@ namespace NeonCity.Editor
                 !AllAssigned(industrialTall) || !AllAssigned(industrialLow) ||
                 !AllAssigned(greenTall) || !AllAssigned(greenLow) ||
                 !AllAssigned(suburbanTall) || !AllAssigned(suburbanLow) ||
-                !AllAssigned(storefronts) || !AllAssigned(vehicles) || !AllAssigned(trafficVehicles) ||
+                !AllAssigned(storefronts) || !AllAssigned(parkingGarage) ||
+                !AllAssigned(vehicles) || !AllAssigned(trafficVehicles) ||
                 !AllAssigned(trees0) || !AllAssigned(trees1) || !AllAssigned(trees2) || !AllAssigned(trees3) ||
                 !AllAssigned(groundCover) || !AllAssigned(construction) ||
                 !AllAssigned(modulesMansion) || !AllAssigned(modulesDanchi) ||
@@ -727,7 +735,8 @@ namespace NeonCity.Editor
                 "[Neon City] Source art configured: " +
                 sharedTall.Length + " tall building choices, " +
                 sharedLow.Length + " low building choices, " +
-                houses.Length + " houses, " +
+                parkingGarage.Length + " parking-garage model choices, " +
+                houses.Length + " houses, "
                 vehicles.Length + " parked vehicle models, " +
                 trafficVehicles.Length + " road traffic models, " +
                 groundCover.Length + " ground-cover models, " +
