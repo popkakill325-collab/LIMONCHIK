@@ -736,7 +736,7 @@ namespace NeonCity.Editor
                 sharedTall.Length + " tall building choices, " +
                 sharedLow.Length + " low building choices, " +
                 parkingGarage.Length + " parking-garage model choices, " +
-                houses.Length + " houses, "
+                houses.Length + " houses, " +
                 vehicles.Length + " parked vehicle models, " +
                 trafficVehicles.Length + " road traffic models, " +
                 groundCover.Length + " ground-cover models, " +
