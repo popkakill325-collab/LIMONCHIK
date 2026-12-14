@@ -7,7 +7,8 @@ namespace Ezereal
 {
     public class EzerealCarController : MonoBehaviour // This is the main system resposible for car control.
     {
-        const float DirectionChangeSpeedLimit = 2f;
+        // currentSpeed is measured in km/h.
+        const float DirectionChangeSpeedLimitKmhKmh = 2f;
         [Header("Ezereal References")]
 
         [SerializeField] EzerealLightController ezerealLightController;
@@ -384,7 +385,7 @@ namespace Ezereal
         public void ToggleMobileReverse()
         {
             // Avoid selecting reverse while the vehicle is still moving.
-            if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit) return;
+            if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimitKmh) return;
 
             currentAccelerationValue = 0f;
             currentBrakeValue = 0f;
@@ -445,7 +446,7 @@ namespace Ezereal
                     break;
 
                 case AutomaticGears.Neutral:
-                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit)
+                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimitKmh)
                         break;
 
                     currentGear--;
@@ -478,7 +479,7 @@ namespace Ezereal
 
                     break;
                 case AutomaticGears.Neutral:
-                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimit)
+                    if (Mathf.Abs(currentSpeed) > DirectionChangeSpeedLimitKmh)
                         break;
 
                     currentGear++;
