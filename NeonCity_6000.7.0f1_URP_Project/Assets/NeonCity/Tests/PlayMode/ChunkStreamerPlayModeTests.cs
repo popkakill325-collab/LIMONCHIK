@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -175,46 +176,56 @@ namespace NeonCity.Tests
             Assert.That(forwardDistance, Is.GreaterThan(0.5f),
                 "Holding W must move the player vehicle through its PlayerInput action map.");
 
-            var carController = gameplay.Car.GetComponentInChildren<Ezereal.EzerealCarController>(true);
-            Assert.That(carController, Is.Not.Null, "The spawned vehicle must expose its driving controller.");
+            Component carController = FindComponentByTypeName(
+                gameplay.Car,
+                "Ezereal.EzerealCarController");
+            Assert.That(carController, Is.Not.Null,
+                "The spawned vehicle must expose its driving controller.");
 
-            carController.vehicleRB.linearVelocity = startForward * 10f;
+            Rigidbody vehicleBody = ReadControllerField<Rigidbody>(carController, "vehicleRB");
+            Assert.That(vehicleBody, Is.Not.Null,
+                "The driving controller must reference the vehicle Rigidbody.");
+            vehicleBody.linearVelocity = startForward * 10f;
             yield return new WaitForFixedUpdate();
 
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.LeftCtrl));
             yield return null;
-            Assert.That(carController.currentGear, Is.EqualTo(Ezereal.AutomaticGears.Neutral),
+            AssertControllerGear(carController, "Neutral",
                 "The first downshift from Drive must select Neutral.");
 
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
             yield return null;
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(Key.LeftCtrl));
             yield return null;
-            Assert.That(carController.currentGear, Is.EqualTo(Ezereal.AutomaticGears.Neutral),
+            AssertControllerGear(carController, "Neutral",
                 "The keyboard gearbox must refuse to engage Reverse while the vehicle is moving.");
 
             InputSystem.QueueStateEvent(testKeyboard, new KeyboardState());
-            carController.vehicleRB.linearVelocity = Vector3.zero;
+            vehicleBody.linearVelocity = Vector3.zero;
             yield return new WaitForFixedUpdate();
 
-            carController.currentGear = Ezereal.AutomaticGears.Reverse;
-            carController.SetMobileThrottle(0.25f);
+            WriteControllerGear(carController, "Reverse");
+            InvokeControllerMethod(carController, "SetMobileThrottle", 0.25f);
             yield return new WaitForFixedUpdate();
-            float expectedReverseTorque = -carController.horsePower * 0.25f;
-            Assert.That(carController.rearLeftWheelCollider.motorTorque,
+            float horsePower = ReadControllerField<float>(carController, "horsePower");
+            float expectedReverseTorque = -horsePower * 0.25f;
+            WheelCollider rearLeft = ReadControllerField<WheelCollider>(carController, "rearLeftWheelCollider");
+            WheelCollider rearRight = ReadControllerField<WheelCollider>(carController, "rearRightWheelCollider");
+            Assert.That(rearLeft.motorTorque,
                 Is.EqualTo(expectedReverseTorque).Within(1f),
                 "Reverse must preserve the analogue throttle value instead of forcing full throttle.");
-            Assert.That(carController.rearRightWheelCollider.motorTorque,
-                Is.EqualTo(expectedReverseTorque).Within(1f));
+            Assert.That(rearRight.motorTorque, Is.EqualTo(expectedReverseTorque).Within(1f));
 
-            carController.currentGear = Ezereal.AutomaticGears.Neutral;
+            WriteControllerGear(carController, "Neutral");
             yield return new WaitForFixedUpdate();
-            Assert.That(carController.frontLeftWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(carController.frontRightWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(carController.rearLeftWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(carController.rearRightWheelCollider.motorTorque, Is.EqualTo(0f).Within(0.01f));
-            carController.SetMobileThrottle(0f);
-            carController.currentGear = Ezereal.AutomaticGears.Drive;
+            Assert.That(ReadControllerField<WheelCollider>(carController, "frontLeftWheelCollider").motorTorque,
+                Is.EqualTo(0f).Within(0.01f));
+            Assert.That(ReadControllerField<WheelCollider>(carController, "frontRightWheelCollider").motorTorque,
+                Is.EqualTo(0f).Within(0.01f));
+            Assert.That(rearLeft.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(rearRight.motorTorque, Is.EqualTo(0f).Within(0.01f));
+            InvokeControllerMethod(carController, "SetMobileThrottle", 0f);
+            WriteControllerGear(carController, "Drive");
 
             TrafficSystem traffic = gameplay.GetComponent<TrafficSystem>();
             Assert.That(traffic, Is.Not.Null,
@@ -416,6 +427,76 @@ namespace NeonCity.Tests
                    "; target position: " + targetPosition +
                    "; active seed: " + streamer.ActiveSeed +
                    "; loaded coordinates: [" + string.Join("; ", loaded) + "]";
+        }
+
+        static Component FindComponentByTypeName(GameObject root, string fullTypeName)
+        {
+            MonoBehaviour[] behaviours = root.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour != null && behaviour.GetType().FullName == fullTypeName)
+                    return behaviour;
+            }
+
+            return null;
+        }
+
+        static FieldInfo RequireControllerField(Component controller, string fieldName)
+        {
+            Assert.That(controller, Is.Not.Null, "Vehicle controller is missing.");
+            FieldInfo field = controller.GetType().GetField(
+                fieldName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null,
+                "Vehicle controller field '" + fieldName + "' was not found.");
+            return field;
+        }
+
+        static T ReadControllerField<T>(Component controller, string fieldName)
+        {
+            FieldInfo field = RequireControllerField(controller, fieldName);
+            object value = field.GetValue(controller);
+            Assert.That(value, Is.TypeOf<T>(),
+                "Vehicle controller field '" + fieldName + "' has an unexpected type.");
+            return (T)value;
+        }
+
+        static void WriteControllerField(Component controller, string fieldName, object value)
+        {
+            RequireControllerField(controller, fieldName).SetValue(controller, value);
+        }
+
+        static object ControllerGearValue(Component controller, string gearName)
+        {
+            FieldInfo field = RequireControllerField(controller, "currentGear");
+            Assert.That(field.FieldType.IsEnum, Is.True,
+                "The vehicle gearbox state must remain an enum.");
+            return Enum.Parse(field.FieldType, gearName);
+        }
+
+        static void AssertControllerGear(Component controller, string expectedGear, string message)
+        {
+            FieldInfo field = RequireControllerField(controller, "currentGear");
+            Assert.That(field.GetValue(controller), Is.EqualTo(ControllerGearValue(controller, expectedGear)), message);
+        }
+
+        static void WriteControllerGear(Component controller, string gearName)
+        {
+            WriteControllerField(controller, "currentGear", ControllerGearValue(controller, gearName));
+        }
+
+        static void InvokeControllerMethod(Component controller, string methodName, object argument)
+        {
+            MethodInfo method = controller.GetType().GetMethod(
+                methodName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new[] { argument.GetType() },
+                null);
+            Assert.That(method, Is.Not.Null,
+                "Vehicle controller method '" + methodName + "' was not found.");
+            method.Invoke(controller, new[] { argument });
         }
 
         static IEnumerator WaitUntil(Func<bool> condition, float timeoutSeconds, string failureMessage)
