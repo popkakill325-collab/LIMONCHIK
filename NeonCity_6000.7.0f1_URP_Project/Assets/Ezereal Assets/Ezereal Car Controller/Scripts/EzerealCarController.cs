@@ -8,7 +8,7 @@ namespace Ezereal
     public class EzerealCarController : MonoBehaviour // This is the main system resposible for car control.
     {
         // currentSpeed is measured in km/h.
-        const float DirectionChangeSpeedLimitKmhKmh = 2f;
+        const float DirectionChangeSpeedLimitKmh = 2f;
         [Header("Ezereal References")]
 
         [SerializeField] EzerealLightController ezerealLightController;
