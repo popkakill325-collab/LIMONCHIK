@@ -611,49 +611,15 @@ namespace NeonCity
                     float middleX = (x0 + x1) * .5f;
                     float middleZ = (z0 + z1) * .5f;
 
-                    // Large-scale fields define a persistent district identity. Their
-                    // frequency is lower than block-level variation so neighboring blocks
-                    // form coherent urban areas instead of switching style independently.
-                    float densityField = NoiseUtil.Fbm(middleX * .0055f, middleZ * .0055f);
-                    float green = NoiseUtil.Vn(middleX * .008f + 3f, middleZ * .008f + 8f);
-                    float industrial = NoiseUtil.Vn(middleX * .0065f + 5f, middleZ * .0065f + 1f);
-                    float forest = NoiseUtil.Vn(middleX * .007f + 21f, middleZ * .007f + 17f);
-                    float districtField = NoiseUtil.Fbm(middleX * .0018f + 41f, middleZ * .0018f - 19f);
-                    float districtDetail = NoiseUtil.Vn(middleX * .0032f - 7f, middleZ * .0032f + 53f);
-
-                    DistrictType district;
-                    if (green > .79f || forest > .76f)
-                        district = DistrictType.GreenBelt;
-                    else if (industrial > .77f && densityField < .58f)
-                        district = DistrictType.Industrial;
-                    else if (districtField > .69f && densityField > .48f)
-                        district = DistrictType.Downtown;
-                    else if (districtDetail > .62f && densityField > .34f)
-                        district = DistrictType.Commercial;
-                    else if (densityField < .38f)
-                        district = DistrictType.Suburban;
-                    else
-                        district = DistrictType.Residential;
-
+                    // Land use is derived from seeded settlement, market, freight and
+                    // green-space attractors. Noise is retained only for local vegetation
+                    // variation; it no longer decides where the city itself exists.
+                    UrbanProfile urban = UrbanPlanner.Evaluate(middleX, middleZ, NoiseUtil.Seed);
+                    DistrictType district = urban.district;
                     currentDistrict = district;
-
-                    // District identity controls the baseline intensity; local fields
-                    // retain variation inside each district.
-                    float density = densityField;
-                    switch (district)
-                    {
-                        case DistrictType.Downtown: density = Mathf.Max(density, .64f); break;
-                        case DistrictType.Commercial: density = Mathf.Max(density, .48f); break;
-                        case DistrictType.Industrial: density = Mathf.Min(density, .49f); break;
-                        case DistrictType.Suburban: density = Mathf.Min(density, .43f); break;
-                        case DistrictType.GreenBelt: density = Mathf.Min(density, .36f); break;
-                    }
-
-                    bool forestBlock =
-                        (density < .5f && forest > .5f) ||
-                        (density < .34f && forest > .4f);
-
-                    float forestDensity = NoiseUtil.Sst(.46f, .66f, forest) * .5f + .5f;
+                    float density = urban.density;
+                    bool forestBlock = urban.forestBlock;
+                    float forestDensity = urban.forestDensity;
                     var block = new RectF(x0, z0, blockWidth, blockDepth);
 
                     data.blocks.Add(new BlockData
@@ -665,10 +631,26 @@ namespace NeonCity
                     });
 
                     var lots = new List<RectF>();
-                    // Parcels must remain large enough for the authored JapaneseTown footprints.
-                    // Deep recursive splitting produced 8-10 m lots, then BuildBuilding
-                    // rejected every real building that could not fit without scaling.
-                    int subdivisionDepth = district == DistrictType.GreenBelt ? 1 : 2;
+                    // Each district has a block grammar instead of sharing one random
+                    // subdivision rule: freight yards stay as superlots, suburbs breathe,
+                    // while commercial and central blocks keep finer frontage parcels.
+                    int subdivisionDepth;
+                    switch (district)
+                    {
+                        case DistrictType.Industrial:
+                            subdivisionDepth = 0;
+                            break;
+                        case DistrictType.GreenBelt:
+                        case DistrictType.Suburban:
+                            subdivisionDepth = 1;
+                            break;
+                        case DistrictType.Residential:
+                            subdivisionDepth = density >= .52f ? 2 : 1;
+                            break;
+                        default:
+                            subdivisionDepth = 2;
+                            break;
+                    }
                     Split(
                         new RectF(x0 + 3.2f, z0 + 3.2f, blockWidth - 6.4f, blockDepth - 6.4f),
                         0,
@@ -694,7 +676,7 @@ namespace NeonCity
                         {
                             case DistrictType.Downtown:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 16f &&
-                                       data.shops.Count < 3 && roll < .12f
+                                       data.shops.Count < 3 && roll < Mathf.Lerp(.04f, .16f, urban.retailDemand)
                                     ? LotType.Shop
                                     : roll < .88f ? LotType.Building
                                     : roll < .93f ? LotType.Plaza
@@ -704,7 +686,7 @@ namespace NeonCity
 
                             case DistrictType.Commercial:
                                 type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
-                                       data.shops.Count < 4 && roll < .22f
+                                       data.shops.Count < 4 && roll < Mathf.Lerp(.08f, .28f, urban.retailDemand)
                                     ? LotType.Shop
                                     : roll < .88f ? LotType.Building
                                     : roll < .92f ? LotType.Plaza
@@ -736,7 +718,7 @@ namespace NeonCity
 
                             default: // Residential
                                 type = nearRoad && lot.w >= 16f && lot.d >= 14f &&
-                                       data.shops.Count < 2 && roll < .07f
+                                       data.shops.Count < 2 && roll < Mathf.Lerp(.005f, .075f, urban.retailDemand)
                                     ? LotType.Shop
                                     : roll < .88f ? LotType.Building
                                     : roll < .95f ? LotType.House

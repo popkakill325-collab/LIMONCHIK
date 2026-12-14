@@ -369,6 +369,73 @@ namespace NeonCity.Tests
         }
 
         [Test]
+        public void UrbanPlannerIsDeterministicAtNegativeAndPositiveCoordinates()
+        {
+            UrbanProfile first = UrbanPlanner.Evaluate(-1733.25f, 948.5f, 20261214);
+            UrbanProfile repeated = UrbanPlanner.Evaluate(-1733.25f, 948.5f, 20261214);
+
+            Assert.That(repeated.district, Is.EqualTo(first.district));
+            Assert.That(repeated.density, Is.EqualTo(first.density));
+            Assert.That(repeated.retailDemand, Is.EqualTo(first.retailDemand));
+            Assert.That(repeated.forestDensity, Is.EqualTo(first.forestDensity));
+            Assert.That(repeated.forestBlock, Is.EqualTo(first.forestBlock));
+            Assert.That(first.density, Is.InRange(0f, 1f));
+            Assert.That(first.retailDemand, Is.InRange(0f, 1f));
+            Assert.That(first.forestDensity, Is.InRange(.5f, 1f));
+        }
+
+        [Test]
+        public void UrbanAttractorsProduceSpatiallyCoherentDistricts()
+        {
+            const int sampleCount = 41;
+            const float step = 48f;
+            const int seed = 314159;
+            var districts = new DistrictType[sampleCount, sampleCount];
+            int matchingNeighbors = 0;
+            int neighborPairs = 0;
+
+            for (int x = 0; x < sampleCount; x++)
+            {
+                for (int z = 0; z < sampleCount; z++)
+                {
+                    float worldX = (x - sampleCount / 2) * step;
+                    float worldZ = (z - sampleCount / 2) * step;
+                    UrbanProfile profile = UrbanPlanner.Evaluate(worldX, worldZ, seed);
+                    districts[x, z] = profile.district;
+
+                    Assert.That(float.IsNaN(profile.density), Is.False);
+                    Assert.That(profile.density, Is.InRange(0f, 1f));
+                    Assert.That(profile.retailDemand, Is.InRange(0f, 1f));
+                }
+            }
+
+            for (int x = 0; x < sampleCount; x++)
+            {
+                for (int z = 0; z < sampleCount; z++)
+                {
+                    if (x + 1 < sampleCount)
+                    {
+                        neighborPairs++;
+                        if (districts[x, z] == districts[x + 1, z])
+                            matchingNeighbors++;
+                    }
+
+                    if (z + 1 < sampleCount)
+                    {
+                        neighborPairs++;
+                        if (districts[x, z] == districts[x, z + 1])
+                            matchingNeighbors++;
+                    }
+                }
+            }
+
+            Assert.That(
+                matchingNeighbors / (float)neighborPairs,
+                Is.GreaterThan(.35f),
+                "Districts should form neighborhoods, not switch identity block by block.");
+        }
+
+        [Test]
         public void NoiseHashNeverRoundsUpperBoundaryToOne()
         {
             int previousSeed = NoiseUtil.Seed;
